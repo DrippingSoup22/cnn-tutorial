@@ -12,7 +12,7 @@ It grew out of a university project on a grocery-store dataset (`legacy/`, kept 
 | # | Chapter | Status |
 |---|---------|--------|
 | 0 | `chapters/00_data.py`: data and tools: dataset, splits, normalization, augmentation, data loaders, the training harness | written |
-| 1 | A CNN from scratch, one change per step | planned |
+| 1 | `chapters/01_cnn_from_scratch.py`: a CNN from scratch, one change per step, each kept or dropped by the rule | written |
 | 2 | ResNet from scratch | planned |
 | 3 | Transfer learning from a pretrained ResNet | planned |
 
@@ -74,8 +74,9 @@ to diff. Execute one into a notebook with
 and open the result (`chapters/00_data.ipynb`) in Jupyter (`.venv/bin/jupyter lab`). The script
 names the kernel `python3`, which is the one installed in `.venv`; `jupytext --set-kernel -`
 does not work here, because it cannot match the venv's Python to a kernel. Chapter 0 runs in
-under a minute when the data is already downloaded. Because finished runs are cached,
-executing a chapter again does not train again.
+under a minute when the data is already downloaded. Chapter 1 trains 78 runs, about 70
+minutes on an RTX 5080; because finished runs are cached, executing a chapter again does not
+train again (chapter 1 then takes under a minute).
 
 ## Tests
 
