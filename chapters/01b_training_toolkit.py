@@ -123,6 +123,7 @@ datasets = datasets_for({"cutout": None, "trivial_augment": False})
 for label_type, label_datasets in datasets.items():
     sizes = {name: len(dataset) for name, dataset in label_datasets.items()}
     print(f"{label_type:>6}: {label_datasets['train'].num_classes} classes, images per split: {sizes}")
+del datasets, label_datasets  # the cache below keeps only the datasets of the configuration being run
 print("updates per epoch:", STEPS_PER_EPOCH, "| total updates per run:", SHORT_EPOCHS * STEPS_PER_EPOCH, "at",
       SHORT_EPOCHS, "epochs,", LONG_EPOCHS * STEPS_PER_EPOCH, "at", LONG_EPOCHS)
 
@@ -338,7 +339,7 @@ def steps_table():
     return pd.DataFrame({
         "step": [step["name"] for step in steps],
         "category": [CATEGORIES[step["name"]] for step in steps],
-        "change": [step["change"] for step in steps],
+        "change": [str(step["change"]) for step in steps],
         "pilot pick": [PILOT_PICKS.get(step["name"], "-") for step in steps],
         "coarse val acc %": [percent(step["result"], "coarse") for step in steps],
         "fine val acc %": [percent(step["result"], "fine") for step in steps],
@@ -625,7 +626,7 @@ print("KEPT" if use_tta else "DROPPED (the final model is scored without it)")
 # %%
 ensemble_validation = {
     label_type: ensemble_accuracy(final_result, label_type, final_build_model,
-                                  final_datasets[label_type]["validation"], use_tta, RUNS_DIR)
+                                  final_datasets[label_type]["validation"], RUNS_DIR, flip_test_time=use_tta)
     for label_type in LABEL_TYPES
 }
 print("ensemble of the 3 seeds, validation:",

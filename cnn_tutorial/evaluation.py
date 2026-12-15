@@ -98,7 +98,7 @@ def decide_keep(new: ExperimentResult, reference: ExperimentResult) -> Decision:
     verdicts = [comparison.verdict for comparison in comparisons.values()]
     keep = "worse" not in verdicts and "better" in verdicts
     parts = [
-        f"{label_type} {100 * comparison.difference:+.1f} points (threshold {100 * comparison.threshold:.1f}): "
+        f"{label_type} {round(100 * comparison.difference, 1) + 0.0:+.1f} points (threshold {100 * comparison.threshold:.1f}): "
         f"{comparison.verdict}"
         for label_type, comparison in comparisons.items()
     ]
@@ -208,7 +208,7 @@ def _ensemble_probabilities(
 
 def ensemble_accuracy(
     experiment_result: ExperimentResult, label_type: str, build_model: Callable[[int], keras.Model],
-    dataset: LabeledImageDataset, flip_test_time: bool = False, runs_dir: Path = DEFAULT_RUNS_DIR,
+    dataset: LabeledImageDataset, runs_dir: Path = DEFAULT_RUNS_DIR, flip_test_time: bool = False,
 ) -> float:
     """Accuracy of the average of the seeds' predicted probabilities on a dataset.
 
@@ -261,7 +261,7 @@ def evaluate_final_model(
     experiment_result: ExperimentResult, build_model: Callable[[int], keras.Model],
     datasets_by_label_type: dict[str, dict], coarse_label_of_fine_label, runs_dir: Path = DEFAULT_RUNS_DIR,
     flip_test_time: bool = False, with_ensemble: bool = False,
-) -> dict[str, list[float]] | dict[str, list[float] | float]:
+) -> dict[str, list[float] | float]:
     """Test-set accuracy of every seed of an experiment.
 
     Args:
