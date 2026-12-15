@@ -220,15 +220,41 @@ print(f"one validation image is worth {100 / validation_size:.2f} points here")
 #
 # ### THE RULE TO KEEP OR DROP A CHANGE
 #
-# In every chapter we compare the experiment *with* a change against the experiment *without* it, each with 3 seeds on the same validation images. We keep the change only if
+# In every chapter we compare the experiment *with* a change against the experiment *without* it, each with 3 seeds on the same validation images.
+# For each label set we compute the difference of the mean validation accuracies and a threshold:
 #
-# $$\bigl|\text{mean}_{\text{new}} - \text{mean}_{\text{old}}\bigr| > 2 \cdot s_{\text{pooled}}, \qquad s_{\text{pooled}} = \sqrt{\tfrac{s_{\text{new}}^2 + s_{\text{old}}^2}{2}},$$
+# $$\text{difference} = \text{mean}_{\text{new}} - \text{mean}_{\text{old}}, \qquad \text{threshold} = 2 \cdot s_{\text{pooled}}, \qquad s_{\text{pooled}} = \sqrt{\tfrac{s_{\text{new}}^2 + s_{\text{old}}^2}{2}},$$
 #
 # where `mean` is the mean validation accuracy over the seeds and $s$ is the **sample** standard deviation over the seeds (divided by $n-1$, which is what `ddof=1` means in NumPy and pandas, because 3 seeds are a small sample of all possible runs).
-# The same rule is applied to the coarse and to the fine labels, each on its own.
+# The change is **better** on that label set if the difference is above the threshold, **worse** if it is below minus the threshold, and **the same** otherwise.
+# We **keep the change if it is better on at least one label set and worse on none**; otherwise we drop it.
 #
 # This is a rule of thumb, not a statistical test. With 3 seeds the standard error of a difference of two means is $s\sqrt{2/3}$, about 0.82 $s$, so the threshold is about 2.45 standard errors. A $t$ test at the 5% level with 4 degrees of freedom would ask for 2.78.
-# A change that beats the rule is therefore not guaranteed to be real: with no true difference at all, about 7 comparisons in 100 pass it (a 5% test would pass 5 in 100), and three seeds that happen to agree make the threshold very small.
+# The cell below shows what that means in practice. It simulates many comparisons in which every run is the true accuracy plus normal noise with the same spread $s$ on both label sets, and counts how often the rule keeps the change.
+
+# %%
+simulation_generator = np.random.default_rng(0)
+trials = 200_000
+
+
+def keep_rate(true_gain_in_spreads):
+    # shape (trials, label sets, seeds); the noise has standard deviation 1, so the gain is in units of s
+    new = simulation_generator.normal(true_gain_in_spreads, 1, (trials, 2, 3))
+    old = simulation_generator.normal(0, 1, (trials, 2, 3))
+    difference = new.mean(axis=2) - old.mean(axis=2)
+    threshold = 2 * np.sqrt((new.var(axis=2, ddof=1) + old.var(axis=2, ddof=1)) / 2)
+    better, worse = difference > threshold, difference < -threshold
+    return (better.any(axis=1) & ~worse.any(axis=1)).mean()
+
+
+for gain in (0, 1, 2):
+    print(f"true gain of {gain} seed standard deviations on both label sets: kept {keep_rate(gain):.0%} of the time")
+
+# %% [markdown]
+# So the rule is not a guarantee in either direction.
+# A change with no real effect still passes about 7 times in 100, and three seeds that happen to agree make the threshold very small.
+# A real gain as large as the spread of the seeds is kept only about one time in three.
+# With a seed spread near 1 point, which is what we will see, a real gain below 2–3 points is usually *not shown*: when the rule says "the same", read it as "not shown to help with 3 seeds", not as "does not help".
 # We accept this because the rule is simple and the table of every step is always shown, so you can judge a borderline case yourself.
 # A change that helps by less than the noise is not worth the extra complexity anyway.
 
@@ -390,7 +416,9 @@ del loaders  # stops the worker processes
 #
 # **Seeds.** Every run is seeded with its seed: weight initialization, batch order and augmentation depend only on it, not on which other runs happened before.
 # On a GPU the same seed gives the same run only up to small differences, not bit for bit: the GPU libraries pick different algorithms and add numbers in different orders.
-# In a quick check with the tiny model below (3 epochs, 8 workers, the same seed trained twice) the final validation losses differed by a few thousandths.
+# In a short run the differences stay small: with the tiny model below (3 epochs, 8 workers, the same seed trained twice) the final validation losses differed by a few thousandths.
+# Over tens of epochs they grow, with or without batch normalization. The same seed trained twice for 20 epochs gave a final validation accuracy of 33.2% and 34.6% for a small network without batch normalization, and 52.1%, 52.2% and 49.9% (three times) for a larger one with it.
+# This is part of the noise the 3 seeds measure.
 # Forcing exact determinism would slow training down, and we do not need it, because of the cache below.
 #
 # **What is reported.** After training, the harness evaluates the **model it kept** on the validation set and stores that score. If a callback such as `EarlyStopping` restores the best weights, the kept model is the restored one.
@@ -513,7 +541,7 @@ figure = plot_training_curves(smoke_result)
 # %% [markdown]
 # `summarize_experiments` makes the table that grows through every chapter: one row per experiment with the mean and standard deviation of the validation accuracy for both label sets, the number of parameters and the seconds per epoch.
 # The standard deviation is `NaN` here, because we used one seed. The accuracies are fractions between 0 and 1.
-# If you delete the folder `DATA_DIR/runs/00_smoke_test` and execute the chapter again, your numbers will differ slightly from ours, in the third decimal of the accuracy or the loss: as said above, the same seed does not give the same run bit for bit on a GPU.
+# If you delete the folder `DATA_DIR/runs/00_smoke_test` and execute the chapter again, your numbers will differ slightly from ours, in the third decimal of the accuracy or the loss for this 2-epoch run (and by more for long runs): as said above, the same seed does not give the same run bit for bit on a GPU.
 # This is also why the cache matters: it keeps the one run we looked at.
 
 # %%
