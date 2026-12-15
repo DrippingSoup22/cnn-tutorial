@@ -1,0 +1,99 @@
+"""Plots: image grids, training curves of one experiment, comparison of experiments."""
+
+import matplotlib.pyplot as plt
+import numpy
+
+from cnn_tutorial.training import LABEL_TYPES, ExperimentResult
+
+
+def show_image_grid(images, titles, columns: int = 8):
+    """Draw images in a grid.
+
+    Args:
+        images: uint8 images in channels-first layout (N, 3, H, W), array or tensor.
+        titles: one title per image.
+        columns: images per row.
+
+    Returns:
+        The matplotlib figure.
+    """
+    rows = -(-len(images) // columns)
+    figure, axes = plt.subplots(rows, columns, figsize=(1.6 * columns, 1.8 * rows), squeeze=False)
+    for axis in axes.flat:
+        axis.axis("off")
+    for axis, image, title in zip(axes.flat, images, titles):
+        axis.imshow(numpy.asarray(image).transpose(1, 2, 0))
+        axis.set_title(title, fontsize=8)
+    figure.tight_layout()
+    return figure
+
+
+def _per_epoch_statistics(runs, metric: str):
+    """Mean, min and max over the runs still training at each epoch (early stopping can end runs sooner)."""
+    histories = [run.history[metric] for run in runs]
+    columns = [[history[epoch] for history in histories if len(history) > epoch]
+               for epoch in range(max(len(history) for history in histories))]
+    return (numpy.array([numpy.mean(column) for column in columns]),
+            numpy.array([numpy.min(column) for column in columns]),
+            numpy.array([numpy.max(column) for column in columns]))
+
+
+def _draw_curve(axis, runs, metric: str, label: str):
+    mean, lowest, highest = _per_epoch_statistics(runs, metric)
+    epochs = numpy.arange(1, len(mean) + 1)
+    (line,) = axis.plot(epochs, mean, label=label)
+    axis.fill_between(epochs, lowest, highest, alpha=0.2, color=line.get_color())
+
+
+def plot_training_curves(experiment_result: ExperimentResult):
+    """Plot accuracy and loss of one experiment, for coarse and fine labels (2x2 axes).
+
+    Each curve is the mean over seeds with a shaded min-max band. When early stopping makes
+    seeds run for different numbers of epochs, each epoch averages the seeds still running.
+    The titles give the final validation accuracy as mean +- sample std over seeds.
+
+    Args:
+        experiment_result: the experiment to plot.
+
+    Returns:
+        The matplotlib figure.
+    """
+    figure, axes = plt.subplots(2, 2, figsize=(11, 8))
+    for row, label_type in enumerate(LABEL_TYPES):
+        runs = experiment_result.runs_for(label_type)
+        mean = experiment_result.mean_validation_accuracy(label_type)
+        std = experiment_result.std_validation_accuracy(label_type)
+        for column, (metric, name) in enumerate([("accuracy", "accuracy"), ("loss", "loss")]):
+            axis = axes[row, column]
+            _draw_curve(axis, runs, metric, "train")
+            _draw_curve(axis, runs, f"val_{metric}", "validation")
+            title = f"{label_type} {name}"
+            if metric == "accuracy":
+                title += f": validation {mean:.3f} ± {std:.3f}"
+            axis.set(title=title, xlabel="epoch", ylabel=name)
+            axis.legend()
+            axis.grid(alpha=0.3)
+    figure.suptitle(experiment_result.experiment_name)
+    figure.tight_layout()
+    return figure
+
+
+def plot_experiment_comparison(results: list[ExperimentResult], metric: str = "val_accuracy"):
+    """Plot the mean curve over seeds of several experiments, one axes per label type.
+
+    Args:
+        results: the experiments to compare.
+        metric: a key of the run histories, e.g. "val_accuracy" or "val_loss".
+
+    Returns:
+        The matplotlib figure.
+    """
+    figure, axes = plt.subplots(1, 2, figsize=(11, 4.5))
+    for axis, label_type in zip(axes, LABEL_TYPES):
+        for result in results:
+            _draw_curve(axis, result.runs_for(label_type), metric, result.experiment_name)
+        axis.set(title=f"{label_type} {metric}", xlabel="epoch", ylabel=metric)
+        axis.legend()
+        axis.grid(alpha=0.3)
+    figure.tight_layout()
+    return figure
