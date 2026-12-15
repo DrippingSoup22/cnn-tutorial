@@ -1,9 +1,12 @@
 """Plots: image grids, training curves of one experiment, comparison of experiments."""
 
+import math
+
 import matplotlib.pyplot as plt
 import numpy as np
 import torch
 from matplotlib.figure import Figure
+from matplotlib.ticker import MaxNLocator
 
 from cnn_tutorial.training import LABEL_TYPES, ExperimentResult
 
@@ -19,7 +22,7 @@ def show_image_grid(images: np.ndarray | torch.Tensor, titles: list[str], column
     Returns:
         The matplotlib figure.
     """
-    rows = -(-len(images) // columns)
+    rows = math.ceil(len(images) / columns)
     figure, axes = plt.subplots(rows, columns, figsize=(1.6 * columns, 1.8 * rows), squeeze=False)
     for axis in axes.flat:
         axis.axis("off")
@@ -79,6 +82,7 @@ def plot_training_curves(experiment_result: ExperimentResult) -> Figure:
                 spread = "(1 seed)" if np.isnan(std) else f"± {std:.3f}"
                 title += f": validation {mean:.3f} {spread}"
             axis.set(title=title, xlabel="epoch", ylabel=metric)
+            axis.xaxis.set_major_locator(MaxNLocator(integer=True))  # epochs are whole numbers
             axis.legend()
             axis.grid(alpha=0.3)
     figure.suptitle(experiment_result.experiment_name)

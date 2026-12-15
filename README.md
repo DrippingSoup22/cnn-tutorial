@@ -38,14 +38,13 @@ You need Python 3.14.
 ```bash
 python -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cu132
 pip install -e . --no-deps
 ```
 
 `requirements.txt` pins `torch==2.15.0+cu132` and `torchvision==0.29.2+cu132`. The `+cu132`
 builds (CUDA 13.2) are not on PyPI; they are on PyTorch's own wheel index
-(`https://download.pytorch.org/whl/cu132`), so `pip` needs `--extra-index-url
-https://download.pytorch.org/whl/cu132` on the `pip install -r` line. We checked that this
+(`https://download.pytorch.org/whl/cu132`), which is why the install line above names it. We checked that this
 index lists these versions for Python 3.14 on Linux and Windows, but we did not repeat a clean
 install from scratch, so treat that line as the expected procedure, not a tested one.
 A GPU is needed for the real training runs (the tutorial was written on an RTX 5080), and the
@@ -58,7 +57,7 @@ torch wheels depend on.
 Everything outside the repository lives in one folder, `~/data/cnn-tutorial` by default. Set
 `CNN_TUTORIAL_DATA_DIR` to use another one.
 
-- `downloads/`: the CIFAR-100 archive and its extracted files (about 170 MB, downloaded once).
+- `downloads/`: the CIFAR-100 archive and its extracted files (about 340 MB: the 169 MB archive and its extracted files, downloaded once).
 - `runs/<experiment>/<label type>/seed_<n>/`: the saved runs (history, result, weights). A run
   that exists is not trained again; see chapter 0.
 
@@ -93,8 +92,8 @@ The data tests use the real CIFAR-100 files, so they download it the first time.
 - **Keras uses the wrong backend.** Keras needs `KERAS_BACKEND=torch` before it is imported.
   Importing `cnn_tutorial` first does it (and stops with an error if Keras already uses
   another backend).
-- **A script that uses data loaders hangs or fails with a `RuntimeError` about starting a new
-  process.** The loader workers start with `forkserver`, which imports your main script again.
+- **A script that uses data loaders fails with `RuntimeError: An attempt has been made to start a new
+  process ...` (and the main process then ends with a `ConnectionResetError`).** The loader workers start with `forkserver`, which imports your main script again.
   Put the code of a plain script under `if __name__ == "__main__":`. Notebooks do not need this.
 - **Leftover processes after a hard kill.** If a run is killed with `SIGKILL`, its loader worker
   processes can stay alive. Check with `pgrep -af forkserver` that they are leftovers (no run

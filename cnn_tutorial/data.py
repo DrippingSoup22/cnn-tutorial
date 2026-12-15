@@ -309,7 +309,7 @@ def build_data_loaders(
         datasets: The dict from `build_datasets`.
         batch_size: Images per batch.
         num_workers: Worker processes of the training loader. Evaluation loaders use none:
-            they do no augmentation, and workers would restart at every validation pass.
+            they do no augmentation, and workers that are not persistent would restart at every validation pass.
         seed: Seed of the training loader's shuffling and augmentation.
 
     Returns:
