@@ -161,13 +161,15 @@ def _callback_settings(callback) -> dict:
 
 
 def _compute_fingerprint(
-    model, optimizer, loss, callbacks, epochs, batch_size, datasets, num_workers
+    model, optimizer, loss, callbacks, epochs, batch_size, datasets, num_workers, batch_transform=None
 ) -> str:
     """Hash everything that defines a run except its seed.
 
     The hash covers the model architecture, optimizer and loss settings, callbacks, epochs,
     batch size, the training transform, the training and validation images and labels, and
-    whether loader workers are used. Weights are left out: they depend on the seed.
+    whether loader workers are used and the batch transform. Weights are left out: they depend
+    on the seed. The batch transform enters only when there is one, so the fingerprints of runs
+    made without it stay what they were.
     """
     data_hash = hashlib.sha256()
     for name in ("train", "validation"):
@@ -184,6 +186,8 @@ def _compute_fingerprint(
         "data": data_hash.hexdigest(),
         "loader_uses_workers": num_workers > 0,  # the augmentation randomness differs
     }
+    if batch_transform is not None:
+        definition["batch_transform"] = _without_addresses(repr(batch_transform))
     encoded = json.dumps(definition, sort_keys=True, default=str).encode()
     return hashlib.sha256(encoded).hexdigest()
 
@@ -210,6 +214,7 @@ def train_one_run(
     runs_dir: Path = DEFAULT_RUNS_DIR,
     num_workers: int = 8,
     verbose: int = 2,
+    batch_transform: Callable | None = None,
 ) -> RunResult:
     """Train one model on one label type with one seed, or load the cached run.
 
@@ -241,6 +246,10 @@ def train_one_run(
         runs_dir: Folder that holds all experiments.
         num_workers: Worker processes of the training loader.
         verbose: Keras's log level during training: 2 prints one line per epoch, 0 nothing.
+        batch_transform: Optional `(images, labels) -> (images, labels)` applied to every training
+            batch, e.g. `v2.MixUp(alpha=1.0, num_classes=K)` (see `build_data_loaders`). Its `repr`
+            enters the fingerprint (so give it one with its settings; the torchvision ones do),
+            and only when it is not None.
 
     Returns:
         The `RunResult`, with its history.
@@ -256,7 +265,8 @@ def train_one_run(
     model = _build_fresh_model(build_model, num_classes)
     optimizer = build_optimizer()
     callbacks = build_callbacks()
-    fingerprint = _compute_fingerprint(model, optimizer, loss, callbacks, epochs, batch_size, datasets, num_workers)
+    fingerprint = _compute_fingerprint(
+        model, optimizer, loss, callbacks, epochs, batch_size, datasets, num_workers, batch_transform)
 
     if (seed_dir / "result.json").exists() and not retrain:
         cached = _read_run_result(seed_dir)
@@ -269,7 +279,8 @@ def train_one_run(
 
     set_global_seed(seed)
     model = _build_fresh_model(build_model, num_classes)  # rebuilt after seeding: the seed fixes the weights
-    loaders = build_data_loaders(datasets, batch_size=batch_size, num_workers=num_workers, seed=seed)
+    loaders = build_data_loaders(
+        datasets, batch_size=batch_size, num_workers=num_workers, seed=seed, batch_transform=batch_transform)
     model.compile(optimizer=optimizer, loss=loss, metrics=["accuracy"])
     timer = _EpochTimer()
     history = model.fit(
@@ -331,15 +342,20 @@ def run_experiment(
     runs_dir: Path = DEFAULT_RUNS_DIR,
     num_workers: int = 8,
     verbose: int = 2,
+    batch_transform: Callable | None = None,
+    label_types: tuple[str, ...] = LABEL_TYPES,
 ) -> ExperimentResult:
     """Run (or load from the cache) every seed on both label sets.
 
     Args:
         experiment_name: Folder name of the experiment.
         build_model, build_optimizer, loss, build_callbacks, epochs, batch_size, retrain,
-            runs_dir, num_workers, verbose: As in `train_one_run`.
+            runs_dir, num_workers, verbose, batch_transform: As in `train_one_run`.
         datasets_by_label_type: Maps "coarse" and "fine" to the dict from `build_datasets`.
         seeds: One run per seed and label type.
+        label_types: The label sets to run, e.g. `("fine",)` for a pilot. An experiment without
+            coarse runs must not be given to `summarize_experiments`, `compare_experiments`,
+            `plot_training_curves` or `plot_steps`, which need both.
 
     Returns:
         An `ExperimentResult` with all runs, coarse seeds first.
@@ -348,8 +364,9 @@ def run_experiment(
         train_one_run(
             experiment_name, label_type, seed, build_model, build_optimizer, loss, build_callbacks,
             datasets_by_label_type[label_type], epochs, batch_size, retrain, runs_dir, num_workers, verbose,
+            batch_transform,
         )
-        for label_type in LABEL_TYPES
+        for label_type in label_types
         for seed in seeds
     ]
     return ExperimentResult(experiment_name, tuple(runs))

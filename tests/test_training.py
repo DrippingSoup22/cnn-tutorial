@@ -6,6 +6,7 @@ from pathlib import Path
 import cnn_tutorial  # sets the Keras backend: must come before importing keras
 import keras
 import matplotlib
+import numpy as np
 import pytest
 import torch
 
@@ -16,7 +17,7 @@ from torchvision.transforms import v2
 from cnn_tutorial.data import LabeledImageDataset, build_training_transform
 from cnn_tutorial.plotting import plot_experiment_comparison, plot_training_curves, show_image_grid
 from cnn_tutorial.training import (
-    ExperimentResult, load_weights_for_evaluation, run_experiment, summarize_experiments,
+    ExperimentResult, _compute_fingerprint, load_weights_for_evaluation, run_experiment, summarize_experiments,
 )
 
 NUM_CLASSES = {"coarse": 4, "fine": 8}
@@ -161,3 +162,50 @@ def test_plots_show_mean_and_std_or_a_single_seed_and_handle_runs_of_different_l
     assert plot_training_curves(single_seed).axes[0].get_title() == "coarse accuracy: validation 0.246 (1 seed)"
     assert len(plot_experiment_comparison([experiment, single_seed]).axes) == 2
     assert show_image_grid(torch.randint(0, 256, (5, 3, 8, 8), dtype=torch.uint8), list("abcde"), columns=3).axes
+
+
+def fingerprint_of(batch_transform=None):
+    keras.backend.clear_session()
+    return _compute_fingerprint(
+        build_model(8), keras.optimizers.Adam(0.01), keras.losses.CategoricalCrossentropy(), build_callbacks(), 2, 32,
+        make_datasets(8), 0, batch_transform)
+
+
+def test_fingerprint_without_a_batch_transform_is_what_commit_c7520e1_computed():
+    # Computed once with training.py of c7520e1 (before batch_transform existed) on this very definition.
+    assert fingerprint_of() == "43e53727f9e256dcb49ca3e80f2bcb6c546fb827f578113b392759d26ad3e45f"
+
+
+def test_the_batch_transform_changes_the_fingerprint_through_its_own_settings():
+    fingerprints = {fingerprint_of(v2.MixUp(alpha=alpha, num_classes=8)) for alpha in (0.2, 1.0)}
+    assert len(fingerprints | {fingerprint_of()}) == 3
+    assert fingerprint_of(v2.MixUp(alpha=0.2, num_classes=8)) == fingerprint_of(v2.MixUp(alpha=0.2, num_classes=8))
+
+
+def test_a_run_with_a_batch_transform_trains_with_workers_and_only_fine_labels(tmp_path):
+    result = run(tmp_path, seeds=(0,), num_workers=2, label_types=("fine",),
+                 batch_transform=v2.MixUp(alpha=1.0, num_classes=8))
+    assert [(r.label_type, r.epochs_run) for r in result.runs] == [("fine", 2)]
+    assert not (tmp_path / "tiny" / "coarse").exists()
+    with pytest.raises(ValueError, match="retrain=True"):  # the cached run belongs to this batch transform only
+        run(tmp_path, seeds=(0,), num_workers=2, label_types=("fine",))
+
+
+def test_ema_weights_are_what_fit_leaves_in_the_model_and_what_is_saved(tmp_path):
+    optimizers = []
+
+    def build_optimizer():
+        optimizers.append(keras.optimizers.Adam(0.01, use_ema=True, ema_momentum=0.9))
+        return optimizers[-1]
+
+    run_experiment(
+        "ema", build_model, build_optimizer, keras.losses.CategoricalCrossentropy(),
+        lambda: [keras.callbacks.SwapEMAWeights()], {"fine": make_datasets(8)}, epochs=3, seeds=(0,), batch_size=32, runs_dir=tmp_path, num_workers=0, label_types=("fine",))
+    model = load_weights_for_evaluation("ema", "fine", 0, build_model, runs_dir=tmp_path)
+    averages = [keras.ops.convert_to_numpy(v) for v in optimizers[-1]._model_variables_moving_average]
+    weights = [keras.ops.convert_to_numpy(v) for v in model.trainable_variables]
+    assert all(np.allclose(w, a) for w, a in zip(weights, averages))
+    raw = run(tmp_path / "raw", seeds=(0,), epochs=3, label_types=("fine",), callbacks=lambda: [])
+    raw_model = load_weights_for_evaluation("tiny", "fine", 0, build_model, runs_dir=tmp_path / "raw")
+    assert not all(np.allclose(keras.ops.convert_to_numpy(a), keras.ops.convert_to_numpy(b))
+                   for a, b in zip(raw_model.trainable_variables, model.trainable_variables))

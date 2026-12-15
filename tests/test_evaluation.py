@@ -10,8 +10,8 @@ import torch
 matplotlib.use("Agg")
 
 from cnn_tutorial.evaluation import (
-    Comparison, _coarse_accuracy, coarse_accuracy_of_fine_runs, compare_experiments, decide_keep, evaluate_final_model, evaluate_run,
-    untrained_loss,
+    Comparison, _coarse_accuracy, coarse_accuracy_of_fine_runs, compare_experiments, decide_keep, ensemble_accuracy, evaluate_experiment_runs,
+    evaluate_final_model, evaluate_run, untrained_loss,
 )
 from cnn_tutorial.plotting import plot_steps, plot_training_curves
 from cnn_tutorial.training import ExperimentResult, RunResult, load_weights_for_evaluation
@@ -163,3 +163,46 @@ def test_curve_and_step_plots_handle_nan_and_a_reference():
     assert [label.get_text() for label in steps.axes[0].get_xticklabels()] == ["reference", "new"]
     with pytest.raises(ValueError, match="kept"):
         plot_steps([REFERENCE], [True, False])
+
+
+def test_flip_test_time_averages_the_softmax_of_the_image_and_its_mirror(tiny):
+    result, directory = tiny
+    dataset = make_datasets(NUM_CLASSES["fine"])["validation"]
+    model = load_weights_for_evaluation("tiny", "fine", 0, build_model, directory)
+    images = torch.stack([dataset[index][0] for index in range(len(dataset))])
+    by_hand = (model.predict(images, verbose=0) + model.predict(images.flip(dims=[3]), verbose=0)) / 2
+    expected = np.mean(np.argmax(by_hand, axis=1) == dataset.labels.numpy())
+    assert evaluate_run("tiny", "fine", 0, build_model, dataset, directory, flip_test_time=True) == pytest.approx(expected)
+    assert evaluate_experiment_runs(result, "fine", build_model, dataset, directory, flip_test_time=True)[0] == pytest.approx(expected)
+    assert len(evaluate_experiment_runs(result, "fine", build_model, dataset, directory)) == 2
+
+
+def test_ensemble_of_one_run_is_the_run_and_of_two_averages_their_softmax(tiny):
+    result, directory = tiny
+    dataset = make_datasets(NUM_CLASSES["fine"])["validation"]
+    single = ExperimentResult("tiny", result.runs_for("fine")[:1])
+    for flip in (False, True):
+        assert ensemble_accuracy(single, "fine", build_model, dataset, flip, directory) == pytest.approx(
+            evaluate_run("tiny", "fine", 0, build_model, dataset, directory, flip))
+    images = torch.stack([dataset[index][0] for index in range(len(dataset))])
+    mean = np.mean([load_weights_for_evaluation("tiny", "fine", seed, build_model, directory).predict(images, verbose=0)
+                    for seed in (0, 1)], axis=0)
+    assert ensemble_accuracy(result, "fine", build_model, dataset, runs_dir=directory) == pytest.approx(
+        np.mean(np.argmax(mean, axis=1) == dataset.labels.numpy()))
+
+
+def test_final_model_with_flip_and_ensemble_keeps_the_per_seed_lists(tiny):
+    result, directory = tiny
+    datasets = {label: make_datasets(count) for label, count in NUM_CLASSES.items()}
+    scores = evaluate_final_model(result, build_model, datasets, np.arange(8) // 2, directory, flip_test_time=True, with_ensemble=True)
+    assert scores["fine"][0] == pytest.approx(evaluate_run("tiny", "fine", 0, build_model, datasets["fine"]["test"], directory, True))
+    assert scores["fine_ensemble"] == pytest.approx(ensemble_accuracy(result, "fine", build_model, datasets["fine"]["test"], True, directory))
+    assert {"coarse_ensemble", "fine_as_coarse_ensemble"} <= scores.keys() and len(scores["coarse"]) == 2
+
+
+def test_a_reference_with_another_number_of_epochs_is_drawn_on_its_own_epochs():
+    def history(epochs):
+        return {name: [1.0] * epochs for name in ("accuracy", "loss", "val_accuracy", "val_loss")}
+    figure = plot_training_curves(fake_experiment("long", [0.5, 0.6], [0.3, 0.4], history(100)),
+                                  reference=fake_experiment("short", [0.5, 0.6], [0.3, 0.4], history(40)))
+    assert [len(line.get_xdata()) for line in figure.axes[0].lines] == [100, 100, 40]

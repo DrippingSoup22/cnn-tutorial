@@ -7,6 +7,7 @@ from typing import Callable
 
 import keras
 import numpy as np
+import torch
 from torch.utils.data import DataLoader
 
 from cnn_tutorial.data import LabeledImageDataset
@@ -125,14 +126,22 @@ def untrained_loss(
     return float(keras.ops.convert_to_numpy(loss(labels, model.predict(images, verbose=0))))
 
 
-def _predicted_classes(
+def _predicted_probabilities(
     experiment_name: str, label_type: str, seed: int, build_model: Callable[[int], keras.Model],
-    dataset: LabeledImageDataset, runs_dir: Path,
+    dataset: LabeledImageDataset, runs_dir: Path, flip_test_time: bool = False,
 ) -> np.ndarray:
-    """Class with the highest predicted probability for every image of the dataset, in order."""
+    """Predicted class probabilities of a cached run's model for every image of the dataset, in order.
+
+    The model must end in a softmax (every factory of this tutorial does). With `flip_test_time`
+    the result is the mean of the probabilities of the image and of its mirror image.
+    """
     model = load_weights_for_evaluation(experiment_name, label_type, seed, build_model, runs_dir)
-    loader = DataLoader(dataset, batch_size=PREDICTION_BATCH_SIZE, shuffle=False, num_workers=0)
-    return np.argmax(model.predict(loader, verbose=0), axis=1)
+    images = torch.cat([batch for batch, _ in DataLoader(dataset, batch_size=PREDICTION_BATCH_SIZE, num_workers=0)])
+    probabilities = model.predict(images, batch_size=PREDICTION_BATCH_SIZE, verbose=0)
+    if flip_test_time:
+        mirrored = torch.flip(images, dims=[3])  # dim 3 is the width in channels_first
+        probabilities = (probabilities + model.predict(mirrored, batch_size=PREDICTION_BATCH_SIZE, verbose=0)) / 2
+    return probabilities
 
 
 def _true_classes(dataset: LabeledImageDataset) -> np.ndarray:
@@ -140,9 +149,14 @@ def _true_classes(dataset: LabeledImageDataset) -> np.ndarray:
     return dataset.labels.numpy()
 
 
+def _accuracy(probabilities: np.ndarray, dataset: LabeledImageDataset) -> float:
+    """Fraction of images whose most probable class is the true one."""
+    return float(np.mean(np.argmax(probabilities, axis=1) == _true_classes(dataset)))
+
+
 def evaluate_run(
     experiment_name: str, label_type: str, seed: int, build_model: Callable[[int], keras.Model],
-    dataset: LabeledImageDataset, runs_dir: Path = DEFAULT_RUNS_DIR,
+    dataset: LabeledImageDataset, runs_dir: Path = DEFAULT_RUNS_DIR, flip_test_time: bool = False,
 ) -> float:
     """Accuracy of a cached run's saved model on a dataset.
 
@@ -154,12 +168,60 @@ def evaluate_run(
         build_model: The factory the run used.
         dataset: The images to score, with the labels of `label_type`.
         runs_dir: Folder that holds all experiments.
+        flip_test_time: Test-time augmentation: average the softmax of each image and of its
+            horizontal mirror image.
 
     Returns:
         The fraction of images classified correctly.
     """
-    predicted = _predicted_classes(experiment_name, label_type, seed, build_model, dataset, runs_dir)
-    return float(np.mean(predicted == _true_classes(dataset)))
+    return _accuracy(
+        _predicted_probabilities(experiment_name, label_type, seed, build_model, dataset, runs_dir, flip_test_time),
+        dataset)
+
+
+def evaluate_experiment_runs(
+    experiment_result: ExperimentResult, label_type: str, build_model: Callable[[int], keras.Model],
+    dataset: LabeledImageDataset, runs_dir: Path = DEFAULT_RUNS_DIR, flip_test_time: bool = False,
+) -> list[float]:
+    """Accuracy of every seed of an experiment on a dataset (with or without flip TTA).
+
+    Returns:
+        One accuracy per run of `label_type`, in seed order. Arguments as in `evaluate_run`.
+    """
+    return [
+        evaluate_run(run.experiment_name, label_type, run.seed, build_model, dataset, runs_dir, flip_test_time)
+        for run in experiment_result.runs_for(label_type)
+    ]
+
+
+def _ensemble_probabilities(
+    experiment_result: ExperimentResult, label_type: str, build_model: Callable[[int], keras.Model],
+    dataset: LabeledImageDataset, runs_dir: Path, flip_test_time: bool,
+) -> np.ndarray:
+    """Mean over the seeds' models of their predicted probabilities."""
+    return np.mean([
+        _predicted_probabilities(
+            run.experiment_name, label_type, run.seed, build_model, dataset, runs_dir, flip_test_time)
+        for run in experiment_result.runs_for(label_type)
+    ], axis=0)
+
+
+def ensemble_accuracy(
+    experiment_result: ExperimentResult, label_type: str, build_model: Callable[[int], keras.Model],
+    dataset: LabeledImageDataset, flip_test_time: bool = False, runs_dir: Path = DEFAULT_RUNS_DIR,
+) -> float:
+    """Accuracy of the average of the seeds' predicted probabilities on a dataset.
+
+    Args:
+        experiment_result: The experiment whose runs of `label_type` form the ensemble.
+        label_type, build_model, dataset, runs_dir, flip_test_time: As in `evaluate_run`.
+
+    Returns:
+        The fraction of images the ensemble classifies correctly.
+    """
+    return _accuracy(
+        _ensemble_probabilities(experiment_result, label_type, build_model, dataset, runs_dir, flip_test_time),
+        dataset)
 
 
 def _coarse_accuracy(predicted_fine: np.ndarray, coarse_label_of_fine_label, fine_dataset) -> float:
@@ -171,6 +233,7 @@ def _coarse_accuracy(predicted_fine: np.ndarray, coarse_label_of_fine_label, fin
 def coarse_accuracy_of_fine_runs(
     experiment_result: ExperimentResult, build_model: Callable[[int], keras.Model],
     fine_dataset: LabeledImageDataset, coarse_label_of_fine_label, runs_dir: Path = DEFAULT_RUNS_DIR,
+    flip_test_time: bool = False,
 ) -> list[float]:
     """Coarse accuracy of the fine models: each prediction is mapped to its superclass.
 
@@ -180,13 +243,15 @@ def coarse_accuracy_of_fine_runs(
         fine_dataset: Images with fine labels; the coarse truth is the mapping of the fine label.
         coarse_label_of_fine_label: Array or sequence giving the coarse class of each fine class.
         runs_dir: Folder that holds all experiments.
+        flip_test_time: As in `evaluate_run`.
 
     Returns:
         One accuracy per fine run, in seed order.
     """
     return [
         _coarse_accuracy(
-            _predicted_classes(run.experiment_name, "fine", run.seed, build_model, fine_dataset, runs_dir),
+            np.argmax(_predicted_probabilities(
+                run.experiment_name, "fine", run.seed, build_model, fine_dataset, runs_dir, flip_test_time), axis=1),
             coarse_label_of_fine_label, fine_dataset)
         for run in experiment_result.runs_for("fine")
     ]
@@ -195,7 +260,8 @@ def coarse_accuracy_of_fine_runs(
 def evaluate_final_model(
     experiment_result: ExperimentResult, build_model: Callable[[int], keras.Model],
     datasets_by_label_type: dict[str, dict], coarse_label_of_fine_label, runs_dir: Path = DEFAULT_RUNS_DIR,
-) -> dict[str, list[float]]:
+    flip_test_time: bool = False, with_ensemble: bool = False,
+) -> dict[str, list[float]] | dict[str, list[float] | float]:
     """Test-set accuracy of every seed of an experiment.
 
     Args:
@@ -205,19 +271,34 @@ def evaluate_final_model(
             "test" datasets are scored.
         coarse_label_of_fine_label: The fine to coarse class mapping.
         runs_dir: Folder that holds all experiments.
+        flip_test_time: Average the softmax of each image and of its mirror image (all scores).
+        with_ensemble: Also score the average of the seeds' probabilities.
 
     Returns:
         A dict with "coarse", "fine" and "fine_as_coarse" (the fine models scored on the coarse
-        classes), each a list with one accuracy per seed.
+        classes), each a list with one accuracy per seed. With `with_ensemble`, three more keys
+        "coarse_ensemble", "fine_ensemble" and "fine_as_coarse_ensemble", each ONE float.
     """
     test_sets = {label_type: datasets_by_label_type[label_type]["test"] for label_type in LABEL_TYPES}
-    accuracies = {"coarse": [], "fine": [], "fine_as_coarse": []}
-    for run in experiment_result.runs_for("coarse"):
-        accuracies["coarse"].append(evaluate_run(
-            run.experiment_name, "coarse", run.seed, build_model, test_sets["coarse"], runs_dir))
-    for run in experiment_result.runs_for("fine"):
-        predicted = _predicted_classes(  # once, for both scores
-            run.experiment_name, "fine", run.seed, build_model, test_sets["fine"], runs_dir)
-        accuracies["fine"].append(float(np.mean(predicted == _true_classes(test_sets["fine"]))))
-        accuracies["fine_as_coarse"].append(_coarse_accuracy(predicted, coarse_label_of_fine_label, test_sets["fine"]))
+    probabilities = {
+        label_type: [
+            _predicted_probabilities(
+                run.experiment_name, label_type, run.seed, build_model, test_sets[label_type], runs_dir,
+                flip_test_time)
+            for run in experiment_result.runs_for(label_type)]
+        for label_type in LABEL_TYPES
+    }
+    accuracies = {
+        "coarse": [_accuracy(p, test_sets["coarse"]) for p in probabilities["coarse"]],
+        "fine": [_accuracy(p, test_sets["fine"]) for p in probabilities["fine"]],
+        "fine_as_coarse": [
+            _coarse_accuracy(np.argmax(p, axis=1), coarse_label_of_fine_label, test_sets["fine"])
+            for p in probabilities["fine"]],
+    }
+    if with_ensemble:
+        mean_coarse, mean_fine = (np.mean(probabilities[label_type], axis=0) for label_type in LABEL_TYPES)
+        accuracies["coarse_ensemble"] = _accuracy(mean_coarse, test_sets["coarse"])
+        accuracies["fine_ensemble"] = _accuracy(mean_fine, test_sets["fine"])
+        accuracies["fine_as_coarse_ensemble"] = _coarse_accuracy(
+            np.argmax(mean_fine, axis=1), coarse_label_of_fine_label, test_sets["fine"])
     return accuracies

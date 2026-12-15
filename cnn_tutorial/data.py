@@ -9,7 +9,7 @@ from typing import Callable
 import keras
 import numpy as np
 import torch
-from torch.utils.data import DataLoader, Dataset
+from torch.utils.data import DataLoader, Dataset, default_collate
 from torchvision.transforms import v2
 
 import cnn_tutorial  # noqa: F401  (sets up the backend and the image data format)
@@ -193,6 +193,38 @@ def build_training_transform(augmentation_steps: list) -> v2.Compose:
     return v2.Compose([*augmentation_steps, v2.ToDtype(torch.float32, scale=True)])
 
 
+class Cutout:
+    """Cutout (DeVries & Taylor 2017, section 3.2): paint one square of the image with a fixed colour.
+
+    The square's centre is uniform over the whole image, so near the border part of the square
+    falls outside and is clipped (the paper found this clipping important). Put it after
+    `v2.ToDtype` in the augmentation, so the image is a float tensor in [0, 1]. It lives in the
+    package because `forkserver` workers pickle the transform.
+
+    Args:
+        side: Side of the square in pixels.
+        fill: Colour of the square on the [0, 1] scale: one number, or one per channel (e.g. the
+            channel means, which are zero after the model's normalization).
+    """
+
+    def __init__(self, side: int, fill: float | tuple[float, ...] = 0.0):
+        self.side = side
+        self.fill = fill
+
+    def __call__(self, image: torch.Tensor) -> torch.Tensor:
+        """Return a copy of a float (C, H, W) image with the square painted."""
+        height, width = image.shape[-2:]
+        top = int(torch.randint(height, ())) - self.side // 2
+        left = int(torch.randint(width, ())) - self.side // 2
+        image = image.clone()
+        fill = torch.as_tensor(self.fill, dtype=image.dtype).reshape(-1, 1, 1)  # one number or one per channel
+        image[:, max(top, 0):top + self.side, max(left, 0):left + self.side] = fill
+        return image
+
+    def __repr__(self) -> str:
+        return f"Cutout(side={self.side}, fill={self.fill})"
+
+
 def build_evaluation_transform() -> v2.Compose:
     """The conversion to float32 in [0, 1] and nothing else (no augmentation).
 
@@ -290,9 +322,24 @@ def build_datasets(
     }
 
 
+class _CollateWithBatchTransform:
+    """Default collation, then a batch transform such as MixUp or CutMix on the one-hot labels.
+
+    A module-level class, not a closure, so `forkserver` workers can pickle it.
+    """
+
+    def __init__(self, batch_transform: Callable):
+        self.batch_transform = batch_transform
+
+    def __call__(self, batch: list) -> tuple[torch.Tensor, torch.Tensor]:
+        images, labels = default_collate(batch)
+        images, labels = self.batch_transform(images, labels)
+        return images, labels.float()  # soft labels, float32
+
+
 def build_data_loaders(
     datasets: dict[str, LabeledImageDataset], batch_size: int = 128, num_workers: int = 8,
-    seed: int = 0,
+    seed: int = 0, batch_transform: Callable | None = None,
 ) -> dict[str, DataLoader]:
     """Data loaders for the train, validation and test datasets.
 
@@ -300,10 +347,12 @@ def build_data_loaders(
     when it starts, so a loader reused across runs would carry on the augmentation
     randomness of the earlier runs.
 
-    The same seed gives the same batches only for the same kind of loader: with
-    `num_workers > 0` the augmentation randomness comes from the loader's generator (and the
-    result is the same for any worker count above 0), with `num_workers=0` it comes from the
-    global random state, which `set_global_seed` sets from the run seed.
+    The same seed gives the same batches only for the same `num_workers`. Without workers
+    (`num_workers=0`) the augmentation randomness comes from the global random state, which
+    `set_global_seed` sets from the run seed. With workers it comes from the loader's generator,
+    but each worker gets its own seed and its own share of the batches, so the augmentations
+    (and the batch transform's mixing) differ between worker counts: use the same count (a
+    different count is a different run, though not a better one).
 
     Args:
         datasets: The dict from `build_datasets`.
@@ -311,6 +360,10 @@ def build_data_loaders(
         num_workers: Worker processes of the training loader. Evaluation loaders use none:
             they do no augmentation, and workers that are not persistent would restart at every validation pass.
         seed: Seed of the training loader's shuffling and augmentation.
+        batch_transform: Optional function `(images, labels) -> (images, labels)` applied to every
+            training batch after the default collation, e.g. `v2.MixUp(alpha=1.0, num_classes=K)` or
+            `v2.CutMix(...)`. It receives the float images and the one-hot labels of shape (B, K);
+            the labels it returns are float32 soft labels. Validation and test loaders never use it.
 
     Returns:
         A dict with the same keys as `datasets`. The training loader shuffles and drops the
@@ -329,6 +382,7 @@ def build_data_loaders(
         generator=torch.Generator().manual_seed(seed),
         num_workers=num_workers,
         pin_memory=True,
+        collate_fn=None if batch_transform is None else _CollateWithBatchTransform(batch_transform),
         persistent_workers=num_workers > 0,
         multiprocessing_context="forkserver" if num_workers > 0 else None,
     )

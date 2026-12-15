@@ -1,8 +1,14 @@
+import pickle
+
 import numpy as np
 import pytest
 import torch
+from torchvision.transforms import v2
 
 from cnn_tutorial.data import (
+    Cutout,
+    LabeledImageDataset,
+    _CollateWithBatchTransform,
     build_data_loaders,
     build_datasets,
     build_normalization_layer,
@@ -128,3 +134,36 @@ def test_loaders_with_the_same_seed_give_the_same_first_augmented_batch(cifar, s
     assert images_a.shape == (64, 3, 32, 32) and labels_a.shape == (64, 100)
     assert torch.equal(images_a, images_b) and torch.equal(labels_a, labels_b)
     assert not torch.equal(images_a, first_batch(1)[0])
+
+
+def test_cutout_paints_a_clipped_square_of_the_given_colour_and_has_a_repr():
+    cutout = Cutout(side=8, fill=(0.2, 0.5, 0.8))
+    image = torch.ones(3, 32, 32)
+    sizes = set()
+    for _ in range(200):
+        out = cutout(image)
+        painted = (out != 1).any(dim=0)
+        rows, columns = painted.any(dim=1).sum().item(), painted.any(dim=0).sum().item()
+        assert painted.sum() == rows * columns and rows <= 8 and columns <= 8  # one rectangle, at most 8 x 8
+        assert torch.equal(out[:, painted], torch.tensor([0.2, 0.5, 0.8]).reshape(3, 1).expand(3, rows * columns))
+        sizes.add((rows, columns))
+    assert (8, 8) in sizes and any(rows < 8 or columns < 8 for rows, columns in sizes)  # whole squares and clipped ones
+    assert image.eq(1).all()  # the input is not modified
+    assert repr(cutout) == "Cutout(side=8, fill=(0.2, 0.5, 0.8))"
+    assert (Cutout(32, 0.5)(image) == 0.5).sum() >= 3 * 16 * 16  # the centre is inside: at least a quarter is painted
+
+
+@pytest.mark.parametrize("batch_transform", [v2.MixUp(alpha=1.0, num_classes=6), v2.CutMix(alpha=1.0, num_classes=6)])
+def test_batch_transform_collate_gives_soft_labels_and_is_picklable(batch_transform):
+    torch.manual_seed(0)  # CutMix can draw a box that mixes nothing
+    dataset = LabeledImageDataset(
+        torch.randint(0, 256, (16, 3, 8, 8), dtype=torch.uint8), torch.arange(16) % 6, 6, v2.ToDtype(torch.float32, scale=True))
+    collate = pickle.loads(pickle.dumps(_CollateWithBatchTransform(batch_transform)))  # forkserver pickles it
+    images, labels = collate([dataset[index] for index in range(8)])
+    assert images.shape == (8, 3, 8, 8) and labels.shape == (8, 6) and labels.dtype == torch.float32
+    assert torch.allclose(labels.sum(dim=1), torch.ones(8))
+    assert ((labels > 0) & (labels < 1)).any()  # something was mixed
+    loaders = build_data_loaders(
+        {"train": dataset, "validation": dataset, "test": dataset}, batch_size=8, num_workers=0, batch_transform=batch_transform)
+    assert next(iter(loaders["train"]))[1].shape == (8, 6)
+    assert next(iter(loaders["validation"]))[1].eq(0).sum() == 8 * 5  # evaluation loaders: plain one-hot labels
