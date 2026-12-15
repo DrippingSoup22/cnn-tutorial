@@ -96,10 +96,12 @@ def set_global_seed(seed: int) -> None:
     """Seed Python, NumPy and torch (through Keras) so a run is reproducible.
 
     This also fixes the augmentation randomness of a loader without workers (`num_workers=0`).
-    On a GPU the same seed gives the same run only approximately, not bit for bit (a short
-    check with a tiny model gave validation losses that differed by a few 1e-3): cuDNN picks
-    algorithms and atomic operations reorder sums. Deterministic algorithms would cost speed and
-    are not worth it here; the cache on disk is what makes a finished experiment reproducible.
+    On a GPU the same seed gives the same run only approximately, not bit for bit: cuDNN picks
+    algorithms and atomic operations reorder sums. The differences are tiny in a short run (a
+    tiny model over 3 epochs: validation losses a few 1e-3 apart) but grow over tens of epochs,
+    with or without batch normalization (20 epochs: final validation accuracies a point or two
+    apart). Deterministic algorithms would cost speed and are not worth it here; the cache on
+    disk is what makes a finished experiment reproducible.
 
     Args:
         seed: The seed.
@@ -207,6 +209,7 @@ def train_one_run(
     retrain: bool = False,
     runs_dir: Path = DEFAULT_RUNS_DIR,
     num_workers: int = 8,
+    verbose: int = 2,
 ) -> RunResult:
     """Train one model on one label type with one seed, or load the cached run.
 
@@ -237,6 +240,7 @@ def train_one_run(
         retrain: Train again and overwrite even if a cached run exists.
         runs_dir: Folder that holds all experiments.
         num_workers: Worker processes of the training loader.
+        verbose: Keras's log level during training: 2 prints one line per epoch, 0 nothing.
 
     Returns:
         The `RunResult`, with its history.
@@ -274,7 +278,7 @@ def train_one_run(
         epochs=epochs,
         shuffle=False,  # the DataLoader shuffles; Keras only warns about its own flag
         callbacks=callbacks + [timer],
-        verbose=2,
+        verbose=verbose,
     ).history
     validation_scores = model.evaluate(loaders["validation"], return_dict=True, verbose=0)
     del loaders  # stops the persistent workers
@@ -326,13 +330,14 @@ def run_experiment(
     retrain: bool = False,
     runs_dir: Path = DEFAULT_RUNS_DIR,
     num_workers: int = 8,
+    verbose: int = 2,
 ) -> ExperimentResult:
     """Run (or load from the cache) every seed on both label sets.
 
     Args:
         experiment_name: Folder name of the experiment.
         build_model, build_optimizer, loss, build_callbacks, epochs, batch_size, retrain,
-            runs_dir, num_workers: As in `train_one_run`.
+            runs_dir, num_workers, verbose: As in `train_one_run`.
         datasets_by_label_type: Maps "coarse" and "fine" to the dict from `build_datasets`.
         seeds: One run per seed and label type.
 
@@ -342,7 +347,7 @@ def run_experiment(
     runs = [
         train_one_run(
             experiment_name, label_type, seed, build_model, build_optimizer, loss, build_callbacks,
-            datasets_by_label_type[label_type], epochs, batch_size, retrain, runs_dir, num_workers,
+            datasets_by_label_type[label_type], epochs, batch_size, retrain, runs_dir, num_workers, verbose,
         )
         for label_type in LABEL_TYPES
         for seed in seeds
@@ -359,7 +364,8 @@ def load_weights_for_evaluation(
 ) -> keras.Model:
     """Rebuild a model and load the weights saved by a run, e.g. for the final test evaluation.
 
-    It does not check the run's fingerprint: `build_model` must be the factory the run used.
+    It does not check the run's fingerprint: `build_model` must be the factory the run used. It
+    only checks that the parameter count matches, which catches most wrong factories.
 
     Args:
         experiment_name, label_type, seed: Identify the run.
@@ -368,10 +374,17 @@ def load_weights_for_evaluation(
 
     Returns:
         The model with the saved weights (not compiled).
+
+    Raises:
+        ValueError: If the rebuilt model's parameter count differs from the run's.
     """
     seed_dir = Path(runs_dir) / experiment_name / label_type / f"seed_{seed}"
     result = _read_run_result(seed_dir)
     model = _build_fresh_model(build_model, result.num_classes)
+    if model.count_params() != result.parameter_count:
+        raise ValueError(
+            f"The rebuilt model has {model.count_params()} parameters, but the run '{experiment_name}' "
+            f"({label_type}, seed {seed}) has {result.parameter_count}: build_model is not the factory it used.")
     model.load_weights(seed_dir / "model.weights.h5")
     return model
 
