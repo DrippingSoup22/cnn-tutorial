@@ -73,18 +73,47 @@ def test_normalization_layer_standardizes_a_channels_first_batch(cifar, split):
 
 
 @pytest.mark.parametrize("label_type, num_classes", [("coarse", 20), ("fine", 100)])
-def test_dataset_item_has_right_shape_range_and_one_hot_label(cifar, split, label_type, num_classes):
+def test_dataset_items_match_the_source_data(cifar, split, label_type, num_classes):
+    train_indices, validation_indices = split
     datasets = build_datasets(cifar, label_type, *split, build_training_transform([]))
-    assert [len(datasets[name]) for name in ("train", "validation", "test")] == [45000, 5000, 10000]
-    image, label = datasets["test"][0]
-    assert image.shape == (3, 32, 32) and image.dtype == torch.float32
-    assert 0 <= image.min() and image.max() <= 1
-    assert label.shape == (num_classes,) and label.sum() == 1 and label.dtype == torch.float32
+    sources = {  # dataset name: (source images, source labels, index of each item in them)
+        "train": (cifar.train_images, getattr(cifar, f"train_{label_type}_labels"), train_indices),
+        "validation": (cifar.train_images, getattr(cifar, f"train_{label_type}_labels"), validation_indices),
+        "test": (cifar.test_images, getattr(cifar, f"test_{label_type}_labels"), np.arange(10000)),
+    }
+    for name, (images, labels, indices) in sources.items():
+        assert len(datasets[name]) == len(indices)
+        for item in (0, 1, 123, len(indices) - 1):
+            image, label = datasets[name][item]
+            assert image.shape == (3, 32, 32) and image.dtype == torch.float32
+            assert np.array_equal((image * 255).round().byte().numpy(), images[indices[item]])
+            assert label.shape == (num_classes,) and label.dtype == torch.float32
+            assert label.argmax() == labels[indices[item]] and label.sum() == 1
+
+
+def test_only_the_training_dataset_augments(cifar, split):
+    datasets = build_datasets(
+        cifar, "fine", *split, build_training_transform(standard_cifar_augmentation()))
+    items = range(10)
+    differs = {name: any(not torch.equal(datasets[name][item][0], datasets[name][item][0]) for item in items)
+               for name in datasets}
+    assert differs == {"train": True, "validation": False, "test": False}
 
 
 def test_unknown_label_type_is_rejected(cifar, split):
     with pytest.raises(ValueError):
         build_datasets(cifar, "medium", *split, build_training_transform([]))
+
+
+def test_split_with_too_many_validation_images_per_class_is_rejected(cifar):
+    with pytest.raises(ValueError, match="Class 0 has 500 images"):
+        split_train_validation(cifar.train_fine_labels, validation_per_class=500)
+
+
+def test_loader_with_fewer_training_images_than_the_batch_size_is_rejected(cifar, split):
+    datasets = build_datasets(cifar, "fine", *split, build_training_transform([]))
+    with pytest.raises(ValueError, match="batch_size"):
+        build_data_loaders(datasets, batch_size=45001, num_workers=0)
 
 
 def test_loaders_with_the_same_seed_give_the_same_first_augmented_batch(cifar, split):

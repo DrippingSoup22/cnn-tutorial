@@ -14,8 +14,8 @@ from pathlib import Path
 from typing import Callable
 
 import keras
-import numpy
-import pandas
+import numpy as np
+import pandas as pd
 import torch
 
 from cnn_tutorial.data import DATA_DIR, build_data_loaders
@@ -66,7 +66,13 @@ class ExperimentResult:
 
 
 def set_global_seed(seed: int) -> None:
-    """Seed Python, NumPy and torch (through Keras) so a run is reproducible."""
+    """Seed Python, NumPy and torch (through Keras) so a run is reproducible.
+
+    This also fixes the augmentation randomness of a loader without workers (`num_workers=0`).
+    On a GPU the same seed gives the same run to about 1e-4, not bit for bit: cuDNN picks
+    algorithms and atomic operations reorder sums. Deterministic algorithms would cost speed and
+    are not worth it here; the cache on disk is what makes a finished experiment reproducible.
+    """
     keras.utils.set_random_seed(seed)
 
 
@@ -85,35 +91,54 @@ class _EpochTimer(keras.callbacks.Callback):
 
 
 def _build_fresh_model(build_model: Callable, num_classes: int) -> keras.Model:
+    """Build a model after `keras.backend.clear_session()`, which resets Keras's global state
+    (layer names, seed generators) for the whole kernel: models built earlier keep working
+    but share nothing with the new one."""
     # clear_session resets Keras's layer-name counters ("conv2d_7"), which would otherwise
     # change model.to_json() (and so the fingerprint) depending on what was built before.
     keras.backend.clear_session()
     return build_model(num_classes)
 
 
+def _without_addresses(text: str) -> str:
+    """Remove ` at 0x...` memory addresses, which differ between processes."""
+    return re.sub(r" at 0x[0-9a-fA-F]+", "", text)
+
+
 def _callback_settings(callback) -> dict:
-    """Class name plus the constructor arguments that are plain values (patience, factor, ...)."""
+    """Class name plus the constructor arguments that are plain values (patience, factor, ...)
+    or functions (a learning-rate schedule), the latter as their source code."""
     settings = {"class": type(callback).__name__}
-    for name in inspect.signature(type(callback).__init__).parameters:
+    for name in list(inspect.signature(type(callback).__init__).parameters)[1:]:  # skip self
         value = getattr(callback, name, None)
         if isinstance(value, (bool, int, float, str, type(None))):
             settings[name] = value
+        elif inspect.isfunction(value):
+            try:
+                settings[name] = _without_addresses(inspect.getsource(value))
+            except OSError:  # no source file, e.g. a function typed into a console
+                settings[name] = value.__qualname__
     return settings
 
 
-def _compute_fingerprint(model, optimizer, loss, callbacks, epochs, batch_size, datasets) -> str:
+def _compute_fingerprint(
+    model, optimizer, loss, callbacks, epochs, batch_size, datasets, num_workers
+) -> str:
     """Hash everything that defines a run except its seed."""
-    # A default object repr contains a memory address, which differs between processes.
-    transform_description = re.sub(r" at 0x[0-9a-fA-F]+", "", repr(datasets["train"].transform))
+    data_hash = hashlib.sha256()
+    for name in ("train", "validation"):
+        data_hash.update(datasets[name].images.numpy().tobytes())
+        data_hash.update(datasets[name].labels.numpy().tobytes())
     definition = {
         "model": model.to_json(),
         "optimizer": optimizer.get_config(),
-        "loss": loss.get_config() if hasattr(loss, "get_config") else str(loss),
+        "loss": loss.get_config() if hasattr(loss, "get_config") else getattr(loss, "__name__", str(loss)),
         "callbacks": [_callback_settings(callback) for callback in callbacks],
         "epochs": epochs,
         "batch_size": batch_size,
-        "training_transform": transform_description,
-        "training_images": len(datasets["train"]),
+        "training_transform": _without_addresses(repr(datasets["train"].transform)),
+        "data": data_hash.hexdigest(),
+        "loader_uses_workers": num_workers > 0,  # the augmentation randomness differs
     }
     encoded = json.dumps(definition, sort_keys=True, default=str).encode()
     return hashlib.sha256(encoded).hexdigest()
@@ -131,7 +156,7 @@ def train_one_run(
     seed: int,
     build_model: Callable[[int], keras.Model],
     build_optimizer: Callable[[], keras.optimizers.Optimizer],
-    loss,
+    loss: keras.losses.Loss | Callable,
     build_callbacks: Callable[[], list],
     datasets: dict,
     epochs: int,
@@ -147,7 +172,13 @@ def train_one_run(
     runs happened. Results are saved under runs_dir/experiment_name/label_type/seed_N/. The
     result is the validation score of the kept model (after any EarlyStopping restore), not the
     best epoch. A cached run is returned only if its fingerprint matches the definition given
-    now; otherwise this raises an error instead of returning stale numbers.
+    now (model, optimizer, loss, callbacks, epochs, batch size, augmentation, the training and
+    validation data, and whether workers are used); otherwise this raises an error instead of
+    returning stale numbers.
+
+    The same seed gives the same run for the same `num_workers`: with workers (any count above 0)
+    the augmentation follows the loader's seed, without workers the global seed (see
+    `build_data_loaders`). On a GPU runs agree only to about 1e-4 (see `set_global_seed`).
 
     Args:
         experiment_name: folder name of the experiment.
@@ -155,7 +186,7 @@ def train_one_run(
         seed: seeds initialization, shuffling and augmentation.
         build_model: builds a fresh model given the number of classes.
         build_optimizer: builds a fresh optimizer.
-        loss: a Keras loss object (stateless, so shared between runs).
+        loss: a Keras loss object (stateless, so shared between runs) or a loss function.
         build_callbacks: builds a fresh list of callbacks.
         datasets: dict with "train", "validation" and "test" datasets (from build_datasets).
         epochs: number of epochs (early stopping may end sooner).
@@ -167,12 +198,14 @@ def train_one_run(
     Returns:
         The RunResult, with its history.
     """
+    if epochs < 1:
+        raise ValueError(f"epochs must be at least 1, not {epochs}")
     seed_dir = Path(runs_dir) / experiment_name / label_type / f"seed_{seed}"
     num_classes = datasets["train"].num_classes
     model = _build_fresh_model(build_model, num_classes)
     optimizer = build_optimizer()
     callbacks = build_callbacks()
-    fingerprint = _compute_fingerprint(model, optimizer, loss, callbacks, epochs, batch_size, datasets)
+    fingerprint = _compute_fingerprint(model, optimizer, loss, callbacks, epochs, batch_size, datasets, num_workers)
 
     if (seed_dir / "result.json").exists() and not retrain:
         cached = _read_run_result(seed_dir)
@@ -237,7 +270,7 @@ def run_experiment(
     experiment_name: str,
     build_model: Callable[[int], keras.Model],
     build_optimizer: Callable[[], keras.optimizers.Optimizer],
-    loss,
+    loss: keras.losses.Loss | Callable,
     build_callbacks: Callable[[], list],
     datasets_by_label_type: dict[str, dict],
     epochs: int,
@@ -279,6 +312,8 @@ def load_weights_for_evaluation(
 ) -> keras.Model:
     """Rebuild a model and load the weights saved by a run, e.g. for the final test evaluation.
 
+    It does not check the run's fingerprint: `build_model` must be the factory the run used.
+
     Args:
         experiment_name, label_type, seed: identify the run.
         build_model: the same factory the run used.
@@ -294,7 +329,7 @@ def load_weights_for_evaluation(
     return model
 
 
-def summarize_experiments(results: list[ExperimentResult]) -> pandas.DataFrame:
+def summarize_experiments(results: list[ExperimentResult]) -> pd.DataFrame:
     """Tabulate experiments, one row each.
 
     Args:
@@ -305,6 +340,9 @@ def summarize_experiments(results: list[ExperimentResult]) -> pandas.DataFrame:
         coarse and fine validation accuracy, the parameter count per label type and the mean
         over runs of the median seconds per epoch.
     """
+    names = [result.experiment_name for result in results]
+    if len(set(names)) < len(names):
+        raise ValueError(f"experiment names must be unique, got {names}")
     rows = {}
     for result in results:
         row = {}
@@ -313,6 +351,6 @@ def summarize_experiments(results: list[ExperimentResult]) -> pandas.DataFrame:
             row[f"{label_type}_accuracy_std"] = result.std_validation_accuracy(label_type)
         for label_type in LABEL_TYPES:
             row[f"{label_type}_parameters"] = result.runs_for(label_type)[0].parameter_count
-        row["seconds_per_epoch"] = numpy.mean([run.median_seconds_per_epoch for run in result.runs])
+        row["seconds_per_epoch"] = np.mean([run.median_seconds_per_epoch for run in result.runs])
         rows[result.experiment_name] = row
-    return pandas.DataFrame.from_dict(rows, orient="index")
+    return pd.DataFrame.from_dict(rows, orient="index")

@@ -10,3 +10,6 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
 packages = ["cnn_tutorial"]
+
+[tool.pytest.ini_options]
+filterwarnings = ["ignore:__array__ implementation doesn't accept a copy keyword:DeprecationWarning"]

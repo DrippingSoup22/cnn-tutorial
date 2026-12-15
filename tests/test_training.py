@@ -1,49 +1,63 @@
 import dataclasses
 import subprocess
 import sys
+from pathlib import Path
 
 import cnn_tutorial  # sets the Keras backend: must come before importing keras
 import keras
 import matplotlib
-import numpy
 import pytest
 import torch
 
 matplotlib.use("Agg")
 
+from torchvision.transforms import v2
+
 from cnn_tutorial.data import LabeledImageDataset, build_training_transform
 from cnn_tutorial.plotting import plot_experiment_comparison, plot_training_curves, show_image_grid
 from cnn_tutorial.training import (
-    ExperimentResult, load_weights_for_evaluation, run_experiment, set_global_seed,
-    summarize_experiments, train_one_run,
+    ExperimentResult, load_weights_for_evaluation, run_experiment, summarize_experiments,
 )
 
 NUM_CLASSES = {"coarse": 4, "fine": 8}
 
 
-def make_datasets(num_classes, num_images=160):
-    generator = torch.Generator().manual_seed(0)
-    transform = build_training_transform([])
-    return {name: LabeledImageDataset(
-                torch.randint(0, 256, (num_images, 3, 8, 8), dtype=torch.uint8, generator=generator),
-                torch.randint(0, num_classes, (num_images,), generator=generator), num_classes, transform)
-            for name in ("train", "validation", "test")}
+def make_datasets(num_classes, validation_seed=1, augmentation=(), num_images=160):
+    def make(seed, transform):
+        generator = torch.Generator().manual_seed(seed)
+        return LabeledImageDataset(
+            torch.randint(0, 256, (num_images, 3, 8, 8), dtype=torch.uint8, generator=generator),
+            torch.randint(0, num_classes, (num_images,), generator=generator), num_classes, transform)
+
+    evaluation_transform = build_training_transform([])
+    return {"train": make(0, build_training_transform(list(augmentation))),
+            "validation": make(validation_seed, evaluation_transform), "test": make(2, evaluation_transform)}
 
 
 def build_model(num_classes, filters=4):
     return keras.Sequential([
         keras.Input((3, 8, 8)),
-        keras.layers.Conv2D(filters, 3, activation="relu"),
+        keras.layers.Conv2D(filters, 3),
+        keras.layers.BatchNormalization(axis=1),
+        keras.layers.ReLU(),
         keras.layers.GlobalAveragePooling2D(),
+        keras.layers.Dropout(0.3),
         keras.layers.Dense(num_classes, activation="softmax"),
     ])
 
 
-def run(tmp_path, name="tiny", epochs=2, seeds=(0, 1), filters=4, **arguments):
+def build_callbacks(patience=2, schedule=lambda epoch: 0.01):
+    return [keras.callbacks.EarlyStopping(patience=patience), keras.callbacks.LearningRateScheduler(schedule)]
+
+
+def run(tmp_path, name="tiny", epochs=2, seeds=(0, 1), filters=4, learning_rate=0.01,
+        loss=keras.losses.CategoricalCrossentropy(), callbacks=build_callbacks, augmentation=(),
+        validation_seed=1, batch_size=32, num_workers=0, **arguments):
     return run_experiment(
-        name, lambda num_classes: build_model(num_classes, filters), lambda: keras.optimizers.Adam(0.01),
-        keras.losses.CategoricalCrossentropy(), lambda: [], {label: make_datasets(count) for label, count in NUM_CLASSES.items()},
-        epochs=epochs, seeds=seeds, batch_size=32, runs_dir=tmp_path, num_workers=0, **arguments)
+        name, lambda num_classes: build_model(num_classes, filters),
+        lambda: keras.optimizers.Adam(learning_rate), loss, callbacks,
+        {label: make_datasets(count, validation_seed, augmentation) for label, count in NUM_CLASSES.items()},
+        epochs=epochs, seeds=seeds, batch_size=batch_size, runs_dir=tmp_path, num_workers=num_workers, **arguments)
 
 
 def test_run_writes_files_and_second_call_is_cached(tmp_path, monkeypatch):
@@ -58,36 +72,49 @@ def test_run_writes_files_and_second_call_is_cached(tmp_path, monkeypatch):
     assert cached == result and len(cached.runs[0].history["val_loss"]) == 2
 
 
-def test_changed_definition_raises_unless_retrain(tmp_path):
+@pytest.fixture(scope="module")
+def cached_run_dir(tmp_path_factory):
+    directory = tmp_path_factory.mktemp("cached")
+    run(directory, seeds=(0,))
+    return directory
+
+
+@pytest.mark.parametrize("change", [
+    dict(filters=6),
+    dict(epochs=3),
+    dict(learning_rate=0.02),
+    dict(loss=keras.losses.CategoricalCrossentropy(label_smoothing=0.1)),
+    dict(callbacks=lambda: build_callbacks(patience=3)),
+    dict(callbacks=lambda: build_callbacks(schedule=lambda epoch: 0.02)),
+    dict(augmentation=[v2.RandomHorizontalFlip()]),
+    dict(validation_seed=2),  # same sizes, other validation images
+    dict(num_workers=2),
+], ids=lambda change: next(iter(change)))
+def test_changed_definition_raises(cached_run_dir, change):
+    with pytest.raises(ValueError, match="retrain=True"):
+        run(cached_run_dir, seeds=(0,), **change)
+
+
+def test_retrain_overwrites_a_changed_definition(tmp_path):
     run(tmp_path, seeds=(0,))
-    with pytest.raises(ValueError, match="retrain=True"):
-        run(tmp_path, seeds=(0,), filters=6)
-    with pytest.raises(ValueError, match="retrain=True"):
-        run(tmp_path, seeds=(0,), epochs=3)
     assert run(tmp_path, seeds=(0,), epochs=3, retrain=True).runs[0].epochs_run == 3
 
 
-def test_fingerprint_is_the_same_in_a_fresh_process(tmp_path):
-    run(tmp_path, seeds=(0,))
+@pytest.mark.parametrize("loss", ["keras.losses.CategoricalCrossentropy()", "keras.losses.categorical_crossentropy"])
+def test_fingerprint_is_the_same_in_a_fresh_process(tmp_path, loss):
+    run(tmp_path, seeds=(0,), loss=eval(loss))
     script = (
-        "import sys, pathlib; sys.path.insert(0, 'tests'); import cnn_tutorial; import test_training as t, keras\n"
-        f"t.run(pathlib.Path({str(tmp_path)!r}), seeds=(0,))"  # raises if the fingerprint differs
+        "import sys, pathlib; sys.path.insert(0, sys.argv[1]); import cnn_tutorial; import test_training as t, keras\n"
+        f"t.run(pathlib.Path({str(tmp_path)!r}), seeds=(0,), loss={loss})"  # raises if the fingerprint differs
     )
-    subprocess.run([sys.executable, "-c", script], check=True)
+    subprocess.run([sys.executable, "-c", script, str(Path(__file__).parent)], check=True)
 
 
 def test_a_seed_result_does_not_depend_on_other_runs(tmp_path):
-    both = run(tmp_path / "both", seeds=(0, 1))
-    alone = run(tmp_path / "alone", seeds=(1,))
+    options = dict(augmentation=[v2.RandomHorizontalFlip()], num_workers=2)
+    both = run(tmp_path / "both", seeds=(0, 1), **options)
+    alone = run(tmp_path / "alone", seeds=(1,), **options)
     assert alone.runs_for("fine")[0].history == both.runs_for("fine")[1].history
-
-
-def test_same_seed_gives_same_initial_weights():
-    initial_weights = []
-    for _ in range(2):
-        set_global_seed(3)
-        initial_weights.append(build_model(4).get_weights())
-    assert all(numpy.array_equal(a, b) for a, b in zip(*initial_weights))
 
 
 def test_saved_weights_reload_to_the_same_validation_score(tmp_path):
@@ -99,21 +126,38 @@ def test_saved_weights_reload_to_the_same_validation_score(tmp_path):
         result.runs_for("fine")[0].validation_accuracy)
 
 
-def fake_experiment(tmp_path, name, accuracies):
+def test_invalid_arguments_are_rejected(tmp_path):
+    with pytest.raises(ValueError, match="epochs"):
+        run(tmp_path, epochs=0)
+    with pytest.raises(ValueError, match="batch_size"):
+        run(tmp_path, batch_size=161)
+
+
+def fake_experiment(tmp_path, name, accuracies, history_lengths=(2,)):
     base = run(tmp_path, name=name, seeds=(0,)).runs[0]
-    runs = tuple(dataclasses.replace(base, label_type=label_type, seed=seed, validation_accuracy=accuracy)
-                 for label_type in ("coarse", "fine") for seed, accuracy in enumerate(accuracies))
+    runs = tuple(
+        dataclasses.replace(
+            base, label_type=label_type, seed=seed, validation_accuracy=accuracy,
+            history={key: values[:history_lengths[seed % len(history_lengths)]] for key, values in base.history.items()})
+        for label_type in ("coarse", "fine") for seed, accuracy in enumerate(accuracies))
     return ExperimentResult(name, runs)
 
 
-def test_summary_reports_mean_and_sample_std(tmp_path):
-    table = summarize_experiments([fake_experiment(tmp_path, "a", [0.5, 0.6, 0.7])])
+def test_summary_reports_mean_and_sample_std_and_rejects_duplicate_names(tmp_path):
+    experiment = fake_experiment(tmp_path, "a", [0.5, 0.6, 0.7])
+    table = summarize_experiments([experiment])
     assert table.loc["a", "fine_accuracy_mean"] == pytest.approx(0.6)
     assert table.loc["a", "coarse_accuracy_std"] == pytest.approx(0.1)  # sample std (ddof=1)
+    with pytest.raises(ValueError, match="unique"):
+        summarize_experiments([experiment, experiment])
 
 
-def test_plots_run_on_a_tiny_result(tmp_path):
-    experiment = run(tmp_path, seeds=(0, 1))
-    assert plot_training_curves(experiment).axes
-    assert plot_experiment_comparison([experiment, experiment]).axes
+def test_plots_show_mean_and_std_or_a_single_seed_and_handle_runs_of_different_length(tmp_path):
+    experiment = fake_experiment(tmp_path, "a", [0.5, 0.7], history_lengths=(2, 1))  # seed 1 stopped early
+    figure = plot_training_curves(experiment)
+    assert figure.axes[0].get_title() == "coarse accuracy: validation 0.600 ± 0.141"
+    assert len(figure.axes[0].lines[0].get_xdata()) == 2
+    single_seed = fake_experiment(tmp_path, "b", [0.246])
+    assert plot_training_curves(single_seed).axes[0].get_title() == "coarse accuracy: validation 0.246 (1 seed)"
+    assert len(plot_experiment_comparison([experiment, single_seed]).axes) == 2
     assert show_image_grid(torch.randint(0, 256, (5, 3, 8, 8), dtype=torch.uint8), list("abcde"), columns=3).axes

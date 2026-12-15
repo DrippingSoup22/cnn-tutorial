@@ -4,6 +4,7 @@ import os
 import pickle
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Callable
 
 import keras
 import numpy as np
@@ -13,7 +14,8 @@ from torchvision.transforms import v2
 
 import cnn_tutorial  # noqa: F401  (sets up the backend and the image data format)
 
-DATA_DIR = Path(os.environ.get("CNN_TUTORIAL_DATA_DIR", "~/data/cnn-tutorial")).expanduser()
+# `or`, so an empty variable means the default; resolve(), so a relative value cannot silently depend on the cwd later.
+DATA_DIR = Path(os.environ.get("CNN_TUTORIAL_DATA_DIR") or "~/data/cnn-tutorial").expanduser().resolve()
 
 CIFAR100_URL = "https://www.cs.toronto.edu/~kriz/cifar-100-python.tar.gz"
 # Published on https://www.cs.toronto.edu/~kriz/cifar.html
@@ -48,6 +50,8 @@ def load_cifar100(data_dir: Path = DATA_DIR) -> Cifar100:
     Returns:
         The images, labels and class names as a `Cifar100`.
     """
+    # Keras get_file silently falls back to /tmp/.keras when the cache folder does not exist.
+    (data_dir / "downloads").mkdir(parents=True, exist_ok=True)
     # get_file checks the md5 of the archive before extracting it. That matters because
     # the files are pickles, and unpickling a tampered file can run arbitrary code.
     # With extract=True and a name without extension, fname is the extraction folder.
@@ -108,6 +112,13 @@ def split_train_validation(
     Returns:
         Sorted `(train_indices, validation_indices)`, disjoint.
     """
+    labels, counts = np.unique(fine_labels, return_counts=True)
+    smallest_class = counts.argmin()
+    if validation_per_class >= counts[smallest_class]:
+        raise ValueError(
+            f"Class {labels[smallest_class]} has {counts[smallest_class]} images: cannot hold out "
+            f"{validation_per_class} of them and keep some for training."
+        )
     generator = np.random.default_rng(seed)
     validation_indices = np.concatenate(
         [
@@ -197,7 +208,7 @@ class LabeledImageDataset(Dataset):
         transform: Applied to each image when it is fetched.
     """
 
-    def __init__(self, images: torch.Tensor, labels: torch.Tensor, num_classes: int, transform):
+    def __init__(self, images: torch.Tensor, labels: torch.Tensor, num_classes: int, transform: Callable):
         self.images = images
         self.labels = labels
         self.num_classes = num_classes
@@ -216,7 +227,7 @@ def build_datasets(
     label_type: str,
     train_indices: np.ndarray,
     validation_indices: np.ndarray,
-    training_transform,
+    training_transform: Callable,
 ) -> dict[str, LabeledImageDataset]:
     """The train, validation and test datasets for one label set.
 
@@ -242,7 +253,7 @@ def build_datasets(
 
     evaluation_transform = build_evaluation_transform()
 
-    def make_dataset(images: np.ndarray, labels: np.ndarray, transform) -> LabeledImageDataset:
+    def make_dataset(images: np.ndarray, labels: np.ndarray, transform: Callable) -> LabeledImageDataset:
         return LabeledImageDataset(
             torch.from_numpy(images), torch.from_numpy(labels), len(class_names), transform)
 
@@ -266,6 +277,11 @@ def build_data_loaders(
     when it starts, so a loader reused across runs would carry on the augmentation
     randomness of the earlier runs.
 
+    The same seed gives the same batches only for the same kind of loader: with
+    `num_workers > 0` the augmentation randomness comes from the loader's generator (and the
+    result is the same for any worker count above 0), with `num_workers=0` it comes from the
+    global random state, which `set_global_seed` sets from the run seed.
+
     Args:
         datasets: The dict from `build_datasets`.
         batch_size: Images per batch.
@@ -277,6 +293,11 @@ def build_data_loaders(
         A dict with the same keys as `datasets`. The training loader shuffles and drops the
         last incomplete batch (a tiny batch hurts batch norm); the others keep every image.
     """
+    if len(datasets["train"]) < batch_size:
+        raise ValueError(
+            f"batch_size {batch_size} is larger than the {len(datasets['train'])} training images, "
+            "so the training loader (which drops the last incomplete batch) would have no batches."
+        )
     train_loader = DataLoader(
         datasets["train"],
         batch_size=batch_size,

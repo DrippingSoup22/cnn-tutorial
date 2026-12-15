@@ -1,12 +1,14 @@
 """Plots: image grids, training curves of one experiment, comparison of experiments."""
 
 import matplotlib.pyplot as plt
-import numpy
+import numpy as np
+import torch
+from matplotlib.figure import Figure
 
 from cnn_tutorial.training import LABEL_TYPES, ExperimentResult
 
 
-def show_image_grid(images, titles, columns: int = 8):
+def show_image_grid(images: np.ndarray | torch.Tensor, titles: list[str], columns: int = 8) -> Figure:
     """Draw images in a grid.
 
     Args:
@@ -22,7 +24,7 @@ def show_image_grid(images, titles, columns: int = 8):
     for axis in axes.flat:
         axis.axis("off")
     for axis, image, title in zip(axes.flat, images, titles):
-        axis.imshow(numpy.asarray(image).transpose(1, 2, 0))
+        axis.imshow(np.asarray(image).transpose(1, 2, 0))
         axis.set_title(title, fontsize=8)
     figure.tight_layout()
     return figure
@@ -33,24 +35,25 @@ def _per_epoch_statistics(runs, metric: str):
     histories = [run.history[metric] for run in runs]
     columns = [[history[epoch] for history in histories if len(history) > epoch]
                for epoch in range(max(len(history) for history in histories))]
-    return (numpy.array([numpy.mean(column) for column in columns]),
-            numpy.array([numpy.min(column) for column in columns]),
-            numpy.array([numpy.max(column) for column in columns]))
+    return (np.array([np.mean(column) for column in columns]),
+            np.array([np.min(column) for column in columns]),
+            np.array([np.max(column) for column in columns]))
 
 
 def _draw_curve(axis, runs, metric: str, label: str):
     mean, lowest, highest = _per_epoch_statistics(runs, metric)
-    epochs = numpy.arange(1, len(mean) + 1)
+    epochs = np.arange(1, len(mean) + 1)
     (line,) = axis.plot(epochs, mean, label=label)
     axis.fill_between(epochs, lowest, highest, alpha=0.2, color=line.get_color())
 
 
-def plot_training_curves(experiment_result: ExperimentResult):
+def plot_training_curves(experiment_result: ExperimentResult) -> Figure:
     """Plot accuracy and loss of one experiment, for coarse and fine labels (2x2 axes).
 
     Each curve is the mean over seeds with a shaded min-max band. When early stopping makes
     seeds run for different numbers of epochs, each epoch averages the seeds still running.
-    The titles give the final validation accuracy as mean +- sample std over seeds.
+    The titles give the final validation accuracy as mean ± sample std over seeds, or
+    "(1 seed)" instead of the std when there is only one.
 
     Args:
         experiment_result: the experiment to plot.
@@ -63,14 +66,15 @@ def plot_training_curves(experiment_result: ExperimentResult):
         runs = experiment_result.runs_for(label_type)
         mean = experiment_result.mean_validation_accuracy(label_type)
         std = experiment_result.std_validation_accuracy(label_type)
-        for column, (metric, name) in enumerate([("accuracy", "accuracy"), ("loss", "loss")]):
+        for column, metric in enumerate(("accuracy", "loss")):
             axis = axes[row, column]
             _draw_curve(axis, runs, metric, "train")
             _draw_curve(axis, runs, f"val_{metric}", "validation")
-            title = f"{label_type} {name}"
+            title = f"{label_type} {metric}"
             if metric == "accuracy":
-                title += f": validation {mean:.3f} ± {std:.3f}"
-            axis.set(title=title, xlabel="epoch", ylabel=name)
+                spread = "(1 seed)" if np.isnan(std) else f"± {std:.3f}"
+                title += f": validation {mean:.3f} {spread}"
+            axis.set(title=title, xlabel="epoch", ylabel=metric)
             axis.legend()
             axis.grid(alpha=0.3)
     figure.suptitle(experiment_result.experiment_name)
@@ -78,7 +82,9 @@ def plot_training_curves(experiment_result: ExperimentResult):
     return figure
 
 
-def plot_experiment_comparison(results: list[ExperimentResult], metric: str = "val_accuracy"):
+def plot_experiment_comparison(
+    results: list[ExperimentResult], metric: str = "val_accuracy"
+) -> Figure:
     """Plot the mean curve over seeds of several experiments, one axes per label type.
 
     Args:
