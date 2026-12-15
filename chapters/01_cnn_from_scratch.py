@@ -154,13 +154,18 @@ def optimizer_builder(config):
     return build_optimizer
 
 
+def loss_of(config):
+    """Cross-entropy, with label smoothing when the configuration asks for it."""
+    return keras.losses.CategoricalCrossentropy(label_smoothing=config["label_smoothing"])
+
+
 def train_config(name, config, seeds=(0, 1, 2)):
     """Run (or load from the cache) the experiment `name` for a configuration: all seeds, both label sets."""
     return run_experiment(
         experiment_name=name,
         build_model=model_builder(config),
         build_optimizer=optimizer_builder(config),
-        loss=keras.losses.CategoricalCrossentropy(label_smoothing=config["label_smoothing"]),
+        loss=loss_of(config),
         build_callbacks=lambda: [],
         datasets_by_label_type=DATASETS[config["augmentation"]],
         epochs=EPOCHS,
@@ -175,8 +180,7 @@ def print_starting_loss(config):
     """Print the loss of the untrained model next to ln(K), for both label sets."""
     for label_type, datasets in DATASETS[config["augmentation"]].items():
         num_classes = datasets["train"].num_classes
-        loss = keras.losses.CategoricalCrossentropy(label_smoothing=config["label_smoothing"])
-        starting_loss = untrained_loss(model_builder(config), datasets["validation"], loss, seed=0)
+        starting_loss = untrained_loss(model_builder(config), datasets["validation"], loss_of(config), seed=0)
         print(f"{label_type:>6}: ln({num_classes}) = {math.log(num_classes):.2f} | loss of the untrained model = {starting_loss:.2f}")
 
 
@@ -187,6 +191,7 @@ steps = []  # one dict per step: name, change, result, kept
 
 
 def parameter_count(result, label_type="fine"):
+    """Trainable and frozen parameters of an experiment's model (all seeds share one architecture)."""
     return result.runs_for(label_type)[0].parameter_count
 
 
@@ -409,12 +414,12 @@ run_step("dropout", {"dropout_rate": 0.3}, check_starting_loss=True)
 # %%
 # Adam's weight decay is decoupled: every update multiplies a weight by (1 - learning_rate * weight_decay), so over
 # the run the weights shrink by about exp(-sum of learning_rate * weight_decay). We choose weight_decay so that
-# the sum is about 1 at the peak learning rate; a cosine schedule averages half the peak, so its total is about 0.5.
+# the sum is 1 at the peak learning rate (weights shrink to about exp(-1) = 0.37); a cosine schedule averages half
+# the peak, so its sum is about 0.5 (weights shrink to about 0.61).
 peak_learning_rate = current_config["learning_rate"]
 total_steps = EPOCHS * STEPS_PER_EPOCH
-weight_decay = float(f"{1 / (peak_learning_rate * total_steps):.1g}")  # one significant digit
-print(f"peak learning rate {peak_learning_rate} x {total_steps} steps; weight decay 1 / (lr x steps) = "
-      f"{1 / (peak_learning_rate * total_steps):.2e}, rounded to {weight_decay}")
+weight_decay = float(f"{1 / (peak_learning_rate * total_steps):.3g}")  # 3 significant digits keep it readable
+print(f"peak learning rate {peak_learning_rate} x {total_steps} steps: weight decay = 1 / (lr x steps) = {weight_decay}")
 average_learning_rate_factor = 0.5 if current_config["schedule"] == "cosine" else 1.0
 total_shrink = math.exp(-average_learning_rate_factor * peak_learning_rate * weight_decay * total_steps)
 print(f"schedule {current_config['schedule']}: total shrink of the weights over the run is about {total_shrink:.2f}")
@@ -448,13 +453,14 @@ validation_scores = {
 }
 
 
-def percent(accuracies):
+def mean_and_std_percent(accuracies):
+    """'mean ± sample std' of accuracies, in percent."""
     return f"{100 * np.mean(accuracies):.1f} ± {100 * np.std(accuracies, ddof=1):.1f}"
 
 
 final_table = pd.DataFrame({
-    "validation %": {name: percent(accuracies) for name, accuracies in validation_scores.items()},
-    "test %": {name: percent(test_scores[name]) for name in validation_scores},
+    "validation %": {name: mean_and_std_percent(accuracies) for name, accuracies in validation_scores.items()},
+    "test %": {name: mean_and_std_percent(test_scores[name]) for name in validation_scores},
 })
 final_table["test - validation (points)"] = [
     round(100 * (np.mean(test_scores[name]) - np.mean(validation_scores[name])), 1) for name in validation_scores]

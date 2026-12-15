@@ -10,7 +10,7 @@ import torch
 matplotlib.use("Agg")
 
 from cnn_tutorial.evaluation import (
-    Comparison, coarse_accuracy_of_fine_runs, compare_experiments, decide_keep, evaluate_final_model, evaluate_run,
+    Comparison, _coarse_accuracy, coarse_accuracy_of_fine_runs, compare_experiments, decide_keep, evaluate_final_model, evaluate_run,
     untrained_loss,
 )
 from cnn_tutorial.plotting import plot_steps, plot_training_curves
@@ -38,12 +38,27 @@ REFERENCE = fake_experiment("reference", [0.50, 0.48, 0.52], [0.30, 0.28, 0.32])
     ([0.55, 0.53, 0.57], 0.05, "better"),  # 0.05 > 0.04
     ([0.45, 0.43, 0.47], -0.05, "worse"),
     ([0.54, 0.52, 0.56], 0.04, "same"),    # exactly the threshold is not better
+    ([0.46, 0.44, 0.48], -0.04, "same"),   # and exactly minus the threshold is not worse
 ])
 def test_compare_experiments_on_hand_computed_numbers(coarse, expected_difference, verdict):
     comparison = compare_experiments(fake_experiment("new", coarse, [0.3] * 2 + [0.31]), REFERENCE, "coarse")
     assert comparison.difference == pytest.approx(expected_difference)
     assert comparison.threshold == pytest.approx(0.04)
     assert comparison.verdict == verdict
+
+
+def test_a_float_zero_difference_is_reported_as_zero():
+    new = fake_experiment("new", [0.52, 0.44, 0.57], [0.30, 0.28, 0.32])
+    reference = fake_experiment("reference", [0.48, 0.48, 0.57], [0.30, 0.28, 0.32])
+    decision = decide_keep(new, reference)
+    assert decision.comparisons["coarse"].difference == 0.0
+    assert "coarse +0.0 points" in decision.reason
+
+
+def test_coarse_accuracy_maps_prediction_and_truth_through_the_hierarchy():
+    # fine classes 0, 1 are coarse 0 and fine 2, 3 are coarse 1; by hand: right, right, right, wrong
+    fine_dataset = type("FakeDataset", (), {"labels": torch.tensor([1, 0, 3, 0])})()
+    assert _coarse_accuracy(np.array([0, 1, 2, 3]), [0, 0, 1, 1], fine_dataset) == 0.75
 
 
 def test_threshold_pools_the_two_standard_deviations():

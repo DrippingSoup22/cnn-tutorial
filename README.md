@@ -23,6 +23,7 @@ cnn_tutorial/      the package the chapters use
   data.py          download, splits, statistics, transforms, datasets, data loaders
   training.py      seeds, the training harness with its on-disk cache, result tables
   plotting.py      image grids, training curves, comparison of experiments
+  evaluation.py    the keep/drop rule, starting loss, accuracy of saved models on any split
 chapters/          one jupytext script (.py) per chapter, and the executed notebook (.ipynb)
 tests/             pytest tests of the package
 legacy/            the original notebook

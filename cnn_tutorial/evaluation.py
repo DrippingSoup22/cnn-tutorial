@@ -2,13 +2,11 @@
 
 import dataclasses
 import math
-import statistics
 from pathlib import Path
 from typing import Callable
 
 import keras
 import numpy as np
-import torch
 from torch.utils.data import DataLoader
 
 from cnn_tutorial.data import LabeledImageDataset
@@ -18,6 +16,7 @@ from cnn_tutorial.training import (
 )
 
 PREDICTION_BATCH_SIZE = 1000  # no training memory is needed, so a large batch is faster
+DECIMALS = 9  # accuracies are multiples of 1/5000; rounding removes float noise, so +threshold and -threshold behave alike
 
 
 @dataclasses.dataclass(frozen=True)
@@ -78,6 +77,8 @@ def compare_experiments(new: ExperimentResult, reference: ExperimentResult, labe
         spreads.append(result.std_validation_accuracy(label_type))
     difference = new.mean_validation_accuracy(label_type) - reference.mean_validation_accuracy(label_type)
     threshold = 2 * math.sqrt((spreads[0] ** 2 + spreads[1] ** 2) / 2)
+    difference = round(difference, DECIMALS) + 0.0  # + 0.0 turns -0.0 into 0.0
+    threshold = round(threshold, DECIMALS)
     verdict = "better" if difference > threshold else "worse" if difference < -threshold else "same"
     return Comparison(difference, threshold, verdict)
 
@@ -135,7 +136,7 @@ def _predicted_classes(
 
 
 def _true_classes(dataset: LabeledImageDataset) -> np.ndarray:
-    """The integer class labels of a dataset (the argmax of its one-hot labels)."""
+    """The integer class labels of a dataset (the loader one-hot encodes them only when it serves them)."""
     return dataset.labels.numpy()
 
 
