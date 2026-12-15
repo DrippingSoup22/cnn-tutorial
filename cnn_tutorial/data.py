@@ -26,8 +26,14 @@ CIFAR100_MD5 = "eb9058c3a382ffc7106e4002c42a8d85"
 class Cifar100:
     """The CIFAR-100 images and both label sets.
 
-    Images are uint8 arrays of shape (N, 3, 32, 32), channels first. Labels are int64 arrays.
-    `coarse_label_of_fine_label[fine]` is the superclass of a fine class.
+    Attributes:
+        train_images, test_images: uint8 arrays of shape (N, 3, 32, 32), channels first
+            (50,000 and 10,000 images).
+        train_fine_labels, test_fine_labels: int64 arrays with the fine class (0-99) of every image.
+        train_coarse_labels, test_coarse_labels: int64 arrays with the superclass (0-19) of every image.
+        fine_class_names, coarse_class_names: The 100 and the 20 class names, indexed by label.
+        coarse_label_of_fine_label: int64 array of 100 entries; entry `f` is the superclass of
+            fine class `f`.
     """
 
     train_images: np.ndarray
@@ -45,7 +51,7 @@ def load_cifar100(data_dir: Path = DATA_DIR) -> Cifar100:
     """Download CIFAR-100 into `data_dir / "downloads"` (once) and load it.
 
     Args:
-        data_dir: Folder that holds the downloads.
+        data_dir: Folder whose `downloads` subfolder holds the archive; created if missing.
 
     Returns:
         The images, labels and class names as a `Cifar100`.
@@ -164,8 +170,10 @@ def build_normalization_layer(mean: np.ndarray, std: np.ndarray) -> keras.layers
 
 
 def standard_cifar_augmentation() -> list:
-    """The usual CIFAR recipe (He et al. 2016): random 32 px crop of the 4 px padded image, and
-    a random horizontal flip.
+    """The usual CIFAR augmentation (He et al. 2016, "Deep Residual Learning for Image Recognition").
+
+    Pads the image with 4 px on every side, takes a random 32 x 32 crop, then flips it
+    horizontally with probability 0.5.
 
     Returns:
         A list of torchvision v2 transforms for `build_training_transform`.
@@ -197,9 +205,10 @@ def build_evaluation_transform() -> v2.Compose:
 class LabeledImageDataset(Dataset):
     """Images and one-hot labels, transformed one image at a time.
 
-    One-hot (not integer) labels, because label smoothing, MixUp and CutMix need them.
-    It lives in the package because DataLoader workers are started with `forkserver`,
-    which pickles the dataset: classes defined in a notebook cell cannot be pickled.
+    Labels are one-hot (not integers) because label smoothing, MixUp and CutMix need them.
+    The class lives in the package because DataLoader workers are started with `forkserver`,
+    which pickles the dataset and the transform: a class defined in a notebook cell cannot
+    be pickled that way.
 
     Args:
         images: uint8 tensor of shape (N, 3, H, W).
@@ -215,9 +224,23 @@ class LabeledImageDataset(Dataset):
         self.transform = transform
 
     def __len__(self) -> int:
+        """Return the number of images."""
         return len(self.images)
 
     def __getitem__(self, index: int) -> tuple[torch.Tensor, torch.Tensor]:
+        """Return one image and its label.
+
+        The transform runs here, each time the image is fetched, so a random augmentation
+        gives a different result at every epoch.
+
+        Args:
+            index: Position of the image.
+
+        Returns:
+            The transformed image (the transform decides dtype and shape; with the transforms of
+            this package float32 in [0, 1]) and its one-hot label as a float32 vector of
+            length `num_classes`.
+        """
         one_hot_label = torch.nn.functional.one_hot(self.labels[index], self.num_classes).float()
         return self.transform(self.images[index]), one_hot_label
 

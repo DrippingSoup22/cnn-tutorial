@@ -1,0 +1,106 @@
+# CNN tutorial
+
+A tutorial that trains convolutional neural networks on CIFAR-100 one change at a time and
+checks, with several seeds, whether each change really helps. Every image has two labels, so
+every model is trained twice: on the 20 coarse classes and on the 100 fine classes. Keras 3 on
+the PyTorch backend; each chapter is a Jupyter notebook generated from a Python script.
+
+It grew out of a university project on a grocery-store dataset (`legacy/`, kept for reference).
+
+## Chapters
+
+| # | Chapter | Status |
+|---|---------|--------|
+| 0 | `chapters/00_data.py`: data and tools: dataset, splits, normalization, augmentation, data loaders, the training harness | written |
+| 1 | A CNN from scratch, one change per step | planned |
+| 2 | ResNet from scratch | planned |
+| 3 | Transfer learning from a pretrained ResNet | planned |
+
+## Layout
+
+```
+cnn_tutorial/      the package the chapters use
+  data.py          download, splits, statistics, transforms, datasets, data loaders
+  training.py      seeds, the training harness with its on-disk cache, result tables
+  plotting.py      image grids, training curves, comparison of experiments
+chapters/          one jupytext script (.py) per chapter, and the executed notebook (.ipynb)
+tests/             pytest tests of the package
+legacy/            the original notebook
+```
+
+The package must hold everything the data loader workers receive (datasets, transforms),
+because workers are started with `forkserver`, which pickles what it sends.
+
+## Setup
+
+You need Python 3.14.
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+pip install -e . --no-deps
+```
+
+`requirements.txt` pins `torch==2.15.0+cu132` and `torchvision==0.29.2+cu132`. The `+cu132`
+builds (CUDA 13.2) are not on PyPI; they are on PyTorch's own wheel index
+(`https://download.pytorch.org/whl/cu132`), so `pip` needs `--extra-index-url
+https://download.pytorch.org/whl/cu132` on the `pip install -r` line. We checked that this
+index lists these versions for Python 3.14 on Linux and Windows, but we did not repeat a clean
+install from scratch, so treat that line as the expected procedure, not a tested one.
+A GPU is needed for the real training runs (the tutorial was written on an RTX 5080), and the
+NVIDIA driver must support CUDA 13.2.
+The `cuda-*` and `nvidia-*` packages in `requirements.txt` are the CUDA libraries that these
+torch wheels depend on.
+
+## Where data and results go
+
+Everything outside the repository lives in one folder, `~/data/cnn-tutorial` by default. Set
+`CNN_TUTORIAL_DATA_DIR` to use another one.
+
+- `downloads/`: the CIFAR-100 archive and its extracted files (about 170 MB, downloaded once).
+- `runs/<experiment>/<label type>/seed_<n>/`: the saved runs (history, result, weights). A run
+  that exists is not trained again; see chapter 0.
+
+## Run a chapter
+
+Chapters are written as jupytext "percent" scripts (`chapters/NN_name.py`): easy to edit and
+to diff. Execute one into a notebook with
+
+```bash
+.venv/bin/jupytext --to ipynb --execute chapters/00_data.py
+```
+
+and open the result (`chapters/00_data.ipynb`) in Jupyter (`.venv/bin/jupyter lab`). The script
+names the kernel `python3`, which is the one installed in `.venv`; `jupytext --set-kernel -`
+does not work here, because it cannot match the venv's Python to a kernel. Chapter 0 runs in
+under a minute when the data is already downloaded. Because finished runs are cached,
+executing a chapter again does not train again.
+
+## Tests
+
+```bash
+.venv/bin/python -m pytest -q
+```
+
+The data tests use the real CIFAR-100 files, so they download it the first time.
+
+## Troubleshooting
+
+- **The first run is slow at "Downloading data".** The archive is 169 MB, and the
+  server at the University of Toronto can be slow (we saw about 75 KB/s). Wait; the download
+  happens once and its checksum is verified.
+- **Keras uses the wrong backend.** Keras needs `KERAS_BACKEND=torch` before it is imported.
+  Importing `cnn_tutorial` first does it (and stops with an error if Keras already uses
+  another backend).
+- **A script that uses data loaders hangs or fails with a `RuntimeError` about starting a new
+  process.** The loader workers start with `forkserver`, which imports your main script again.
+  Put the code of a plain script under `if __name__ == "__main__":`. Notebooks do not need this.
+- **Leftover processes after a hard kill.** If a run is killed with `SIGKILL`, its loader worker
+  processes can stay alive. Check with `pgrep -af forkserver` that they are leftovers (no run
+  is going on) and stop them with `pkill -f forkserver`.
+- **A `.tmp_seed_*` folder in `runs/`.** It is the remains of an interrupted run. It is never
+  read as a result and can be deleted.
+- **"The definition of experiment ... changed".** A saved run no longer matches the model,
+  optimizer, data or settings you passed. Use a new experiment name, or pass `retrain=True` to
+  overwrite the saved run.

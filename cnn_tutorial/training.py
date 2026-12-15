@@ -26,7 +26,26 @@ DEFAULT_RUNS_DIR = DATA_DIR / "runs"
 
 @dataclasses.dataclass(frozen=True)
 class RunResult:
-    """One finished run: the kept model's validation scores, the per-epoch history and metadata."""
+    """One finished run: the kept model's validation scores, the per-epoch history and metadata.
+
+    Attributes:
+        experiment_name: Name of the experiment folder.
+        label_type: "coarse" or "fine".
+        seed: Seed of the run.
+        fingerprint: Hash of the run's definition (everything except the seed); see
+            `train_one_run`.
+        num_classes: Number of classes of the label type.
+        validation_loss, validation_accuracy: Scores of the model that was kept, measured on the
+            validation set after training (after any EarlyStopping restore). Not the best epoch.
+        epochs_run: Epochs actually trained (early stopping may end before `epochs`).
+        median_seconds_per_epoch: Median wall-clock seconds of an epoch, validation pass
+            included. The first epoch also pays for the worker start-up, which the median hides.
+        parameter_count: Weights of the model, trainable or not.
+        history: Per-epoch values of every metric Keras logged ("loss", "accuracy", "val_loss",
+            "val_accuracy", ...).
+        keras_version, torch_version: Library versions the run used.
+        date: UTC time the run finished, ISO 8601.
+    """
 
     experiment_name: str
     label_type: str
@@ -46,21 +65,29 @@ class RunResult:
 
 @dataclasses.dataclass(frozen=True)
 class ExperimentResult:
-    """All runs of one experiment (every seed, both label types)."""
+    """All runs of one experiment (every seed, both label types).
+
+    Attributes:
+        experiment_name: Name of the experiment.
+        runs: The runs, one per seed and label type.
+    """
 
     experiment_name: str
     runs: tuple[RunResult, ...]
 
     def runs_for(self, label_type: str) -> tuple[RunResult, ...]:
-        """Return the runs of one label type ("coarse" or "fine")."""
+        """Return the runs of one label type ("coarse" or "fine"), one per seed."""
         return tuple(run for run in self.runs if run.label_type == label_type)
 
     def mean_validation_accuracy(self, label_type: str) -> float:
-        """Return the mean over seeds of the final validation accuracy."""
+        """Return the mean over seeds of the kept model's validation accuracy for a label type."""
         return statistics.fmean(run.validation_accuracy for run in self.runs_for(label_type))
 
     def std_validation_accuracy(self, label_type: str) -> float:
-        """Return the sample standard deviation (ddof=1) over seeds; NaN with a single seed."""
+        """Return the sample standard deviation (ddof=1) over seeds of the validation accuracy.
+
+        It is NaN with a single seed.
+        """
         accuracies = [run.validation_accuracy for run in self.runs_for(label_type)]
         return statistics.stdev(accuracies) if len(accuracies) > 1 else float("nan")
 
@@ -69,15 +96,19 @@ def set_global_seed(seed: int) -> None:
     """Seed Python, NumPy and torch (through Keras) so a run is reproducible.
 
     This also fixes the augmentation randomness of a loader without workers (`num_workers=0`).
-    On a GPU the same seed gives the same run to about 1e-4, not bit for bit: cuDNN picks
+    On a GPU the same seed gives the same run only approximately, not bit for bit (a short
+    check with a tiny model gave validation losses that differed by a few 1e-3): cuDNN picks
     algorithms and atomic operations reorder sums. Deterministic algorithms would cost speed and
     are not worth it here; the cache on disk is what makes a finished experiment reproducible.
+
+    Args:
+        seed: The seed.
     """
     keras.utils.set_random_seed(seed)
 
 
 class _EpochTimer(keras.callbacks.Callback):
-    """Records the wall-clock seconds of every epoch."""
+    """Keras callback that records the wall-clock seconds of every epoch (validation pass included)."""
 
     def __init__(self):
         super().__init__()
@@ -91,11 +122,14 @@ class _EpochTimer(keras.callbacks.Callback):
 
 
 def _build_fresh_model(build_model: Callable, num_classes: int) -> keras.Model:
-    """Build a model after `keras.backend.clear_session()`, which resets Keras's global state
-    (layer names, seed generators) for the whole kernel: models built earlier keep working
-    but share nothing with the new one."""
-    # clear_session resets Keras's layer-name counters ("conv2d_7"), which would otherwise
-    # change model.to_json() (and so the fingerprint) depending on what was built before.
+    """Build a model after `keras.backend.clear_session()`.
+
+    `clear_session` resets Keras's global state (layer-name counters, seed generators) for the
+    whole Python process, so call this only between runs: models built earlier keep working,
+    but new layers are named from scratch.
+    """
+    # The name counters ("conv2d_7") end up in model.to_json(), and so in the fingerprint,
+    # unless they are reset: the same model would get a different fingerprint after other runs.
     keras.backend.clear_session()
     return build_model(num_classes)
 
@@ -106,8 +140,11 @@ def _without_addresses(text: str) -> str:
 
 
 def _callback_settings(callback) -> dict:
-    """Class name plus the constructor arguments that are plain values (patience, factor, ...)
-    or functions (a learning-rate schedule), the latter as their source code."""
+    """Describe a callback: its class name, its constructor arguments that are plain values
+    (patience, factor, ...), and those that are functions (a learning-rate schedule) as source code.
+
+    Arguments of any other kind are not part of the description.
+    """
     settings = {"class": type(callback).__name__}
     for name in list(inspect.signature(type(callback).__init__).parameters)[1:]:  # skip self
         value = getattr(callback, name, None)
@@ -124,7 +161,12 @@ def _callback_settings(callback) -> dict:
 def _compute_fingerprint(
     model, optimizer, loss, callbacks, epochs, batch_size, datasets, num_workers
 ) -> str:
-    """Hash everything that defines a run except its seed."""
+    """Hash everything that defines a run except its seed.
+
+    The hash covers the model architecture, optimizer and loss settings, callbacks, epochs,
+    batch size, the training transform, the training and validation images and labels, and
+    whether loader workers are used. Weights are left out: they depend on the seed.
+    """
     data_hash = hashlib.sha256()
     for name in ("train", "validation"):
         data_hash.update(datasets[name].images.numpy().tobytes())
@@ -145,6 +187,7 @@ def _compute_fingerprint(
 
 
 def _read_run_result(seed_dir: Path) -> RunResult:
+    """Load a saved run (`result.json` and `history.json`) from its seed folder."""
     result = json.loads((seed_dir / "result.json").read_text())
     history = json.loads((seed_dir / "history.json").read_text())
     return RunResult(history=history, **result)
@@ -178,25 +221,29 @@ def train_one_run(
 
     The same seed gives the same run for the same `num_workers`: with workers (any count above 0)
     the augmentation follows the loader's seed, without workers the global seed (see
-    `build_data_loaders`). On a GPU runs agree only to about 1e-4 (see `set_global_seed`).
+    `build_data_loaders`). On a GPU runs agree only approximately (see `set_global_seed`).
 
     Args:
-        experiment_name: folder name of the experiment.
+        experiment_name: Folder name of the experiment.
         label_type: "coarse" or "fine".
-        seed: seeds initialization, shuffling and augmentation.
-        build_model: builds a fresh model given the number of classes.
-        build_optimizer: builds a fresh optimizer.
-        loss: a Keras loss object (stateless, so shared between runs) or a loss function.
-        build_callbacks: builds a fresh list of callbacks.
-        datasets: dict with "train", "validation" and "test" datasets (from build_datasets).
-        epochs: number of epochs (early stopping may end sooner).
-        batch_size: batch size of the loaders.
-        retrain: train again and overwrite even if a cached run exists.
-        runs_dir: folder holding all experiments.
-        num_workers: workers of the training loader.
+        seed: Seed of the weight initialization, the shuffling and the augmentation.
+        build_model: Builds a fresh model given the number of classes.
+        build_optimizer: Builds a fresh optimizer.
+        loss: A Keras loss object (stateless, so shared between runs) or a loss function.
+        build_callbacks: Builds a fresh list of callbacks.
+        datasets: Dict with "train", "validation" and "test" datasets (from `build_datasets`).
+        epochs: Number of epochs (early stopping may end sooner).
+        batch_size: Batch size of the loaders.
+        retrain: Train again and overwrite even if a cached run exists.
+        runs_dir: Folder that holds all experiments.
+        num_workers: Worker processes of the training loader.
 
     Returns:
-        The RunResult, with its history.
+        The `RunResult`, with its history.
+
+    Raises:
+        ValueError: If `epochs` is below 1, or if a cached run exists with a different fingerprint
+            and `retrain` is False.
     """
     if epochs < 1:
         raise ValueError(f"epochs must be at least 1, not {epochs}")
@@ -283,14 +330,14 @@ def run_experiment(
     """Run (or load from the cache) every seed on both label sets.
 
     Args:
-        experiment_name: folder name of the experiment.
+        experiment_name: Folder name of the experiment.
         build_model, build_optimizer, loss, build_callbacks, epochs, batch_size, retrain,
-            runs_dir, num_workers: as in train_one_run.
-        datasets_by_label_type: maps "coarse" and "fine" to the dict from build_datasets.
-        seeds: one run per seed and label type.
+            runs_dir, num_workers: As in `train_one_run`.
+        datasets_by_label_type: Maps "coarse" and "fine" to the dict from `build_datasets`.
+        seeds: One run per seed and label type.
 
     Returns:
-        An ExperimentResult with all runs.
+        An `ExperimentResult` with all runs, coarse seeds first.
     """
     runs = [
         train_one_run(
@@ -315,9 +362,9 @@ def load_weights_for_evaluation(
     It does not check the run's fingerprint: `build_model` must be the factory the run used.
 
     Args:
-        experiment_name, label_type, seed: identify the run.
-        build_model: the same factory the run used.
-        runs_dir: folder holding all experiments.
+        experiment_name, label_type, seed: Identify the run.
+        build_model: The same factory the run used.
+        runs_dir: Folder that holds all experiments.
 
     Returns:
         The model with the saved weights (not compiled).
@@ -333,12 +380,15 @@ def summarize_experiments(results: list[ExperimentResult]) -> pd.DataFrame:
     """Tabulate experiments, one row each.
 
     Args:
-        results: the experiments to show.
+        results: The experiments to show; their names must be unique.
 
     Returns:
         A DataFrame indexed by experiment name with the mean and sample std over seeds of the
         coarse and fine validation accuracy, the parameter count per label type and the mean
         over runs of the median seconds per epoch.
+
+    Raises:
+        ValueError: If two experiments share a name.
     """
     names = [result.experiment_name for result in results]
     if len(set(names)) < len(names):

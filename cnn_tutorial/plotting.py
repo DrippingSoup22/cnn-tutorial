@@ -31,7 +31,10 @@ def show_image_grid(images: np.ndarray | torch.Tensor, titles: list[str], column
 
 
 def _per_epoch_statistics(runs, metric: str):
-    """Mean, min and max over the runs still training at each epoch (early stopping can end runs sooner)."""
+    """Per-epoch mean, min and max of a metric over the runs still training at that epoch.
+
+    Early stopping can end runs at different epochs, so later epochs average fewer runs.
+    """
     histories = [run.history[metric] for run in runs]
     columns = [[history[epoch] for history in histories if len(history) > epoch]
                for epoch in range(max(len(history) for history in histories))]
@@ -41,6 +44,7 @@ def _per_epoch_statistics(runs, metric: str):
 
 
 def _draw_curve(axis, runs, metric: str, label: str):
+    """Draw the mean curve of a metric over runs with a shaded min-max band."""
     mean, lowest, highest = _per_epoch_statistics(runs, metric)
     epochs = np.arange(1, len(mean) + 1)
     (line,) = axis.plot(epochs, mean, label=label)
@@ -56,7 +60,7 @@ def plot_training_curves(experiment_result: ExperimentResult) -> Figure:
     "(1 seed)" instead of the std when there is only one.
 
     Args:
-        experiment_result: the experiment to plot.
+        experiment_result: The experiment to plot.
 
     Returns:
         The matplotlib figure.
@@ -88,8 +92,8 @@ def plot_experiment_comparison(
     """Plot the mean curve over seeds of several experiments, one axes per label type.
 
     Args:
-        results: the experiments to compare.
-        metric: a key of the run histories, e.g. "val_accuracy" or "val_loss".
+        results: The experiments to compare.
+        metric: A key of the run histories, e.g. "val_accuracy" or "val_loss".
 
     Returns:
         The matplotlib figure.
