@@ -161,15 +161,16 @@ def _callback_settings(callback) -> dict:
 
 
 def _compute_fingerprint(
-    model, optimizer, loss, callbacks, epochs, batch_size, datasets, num_workers, batch_transform=None
+    model, optimizer, loss, callbacks, epochs, batch_size, datasets, num_workers, batch_transform=None,
+    jit_compile=False,
 ) -> str:
     """Hash everything that defines a run except its seed.
 
     The hash covers the model architecture, optimizer and loss settings, callbacks, epochs,
     batch size, the training transform, the training and validation images and labels, and
     whether loader workers are used and the batch transform. Weights are left out: they depend
-    on the seed. The batch transform enters only when there is one, so the fingerprints of runs
-    made without it stay what they were.
+    on the seed. The batch transform enters only when there is one, and compiled training only
+    when it is on, so the fingerprints of runs made without them stay what they were.
     """
     data_hash = hashlib.sha256()
     for name in ("train", "validation"):
@@ -188,6 +189,8 @@ def _compute_fingerprint(
     }
     if batch_transform is not None:
         definition["batch_transform"] = _without_addresses(repr(batch_transform))
+    if jit_compile:
+        definition["jit_compile"] = True
     encoded = json.dumps(definition, sort_keys=True, default=str).encode()
     return hashlib.sha256(encoded).hexdigest()
 
@@ -215,6 +218,7 @@ def train_one_run(
     num_workers: int = 8,
     verbose: int = 2,
     batch_transform: Callable | None = None,
+    jit_compile: bool = False,
 ) -> RunResult:
     """Train one model on one label type with one seed, or load the cached run.
 
@@ -250,6 +254,9 @@ def train_one_run(
             batch, e.g. `v2.MixUp(alpha=1.0, num_classes=K)` (see `build_data_loaders`). Its `repr`
             enters the fingerprint (so give it one with its settings; the torchvision ones do),
             and only when it is not None.
+        jit_compile: Compile the training and validation steps with `torch.compile` (Keras's
+            `jit_compile=True`): faster for deep networks of small layers, about 20-120 s of
+            compilation per run. Enters the fingerprint only when True.
 
     Returns:
         The `RunResult`, with its history.
@@ -257,6 +264,8 @@ def train_one_run(
     Raises:
         ValueError: If `epochs` is below 1, or if a cached run exists with a different fingerprint
             and `retrain` is False.
+        RuntimeError: If `jit_compile` is True but Keras turned compilation off (it does so
+            silently when a layer does not support it).
     """
     if epochs < 1:
         raise ValueError(f"epochs must be at least 1, not {epochs}")
@@ -266,7 +275,7 @@ def train_one_run(
     optimizer = build_optimizer()
     callbacks = build_callbacks()
     fingerprint = _compute_fingerprint(
-        model, optimizer, loss, callbacks, epochs, batch_size, datasets, num_workers, batch_transform)
+        model, optimizer, loss, callbacks, epochs, batch_size, datasets, num_workers, batch_transform, jit_compile)
 
     if (seed_dir / "result.json").exists() and not retrain:
         cached = _read_run_result(seed_dir)
@@ -281,7 +290,9 @@ def train_one_run(
     model = _build_fresh_model(build_model, num_classes)  # rebuilt after seeding: the seed fixes the weights
     loaders = build_data_loaders(
         datasets, batch_size=batch_size, num_workers=num_workers, seed=seed, batch_transform=batch_transform)
-    model.compile(optimizer=optimizer, loss=loss, metrics=["accuracy"])
+    model.compile(optimizer=optimizer, loss=loss, metrics=["accuracy"], jit_compile=jit_compile)
+    if model.jit_compile != jit_compile:
+        raise RuntimeError("Keras turned jit_compile off for this model (a layer does not support it)")
     timer = _EpochTimer()
     history = model.fit(
         loaders["train"],
@@ -344,13 +355,14 @@ def run_experiment(
     verbose: int = 2,
     batch_transform: Callable | None = None,
     label_types: tuple[str, ...] = LABEL_TYPES,
+    jit_compile: bool = False,
 ) -> ExperimentResult:
     """Run (or load from the cache) every seed on both label sets.
 
     Args:
         experiment_name: Folder name of the experiment.
         build_model, build_optimizer, loss, build_callbacks, epochs, batch_size, retrain,
-            runs_dir, num_workers, verbose, batch_transform: As in `train_one_run`.
+            runs_dir, num_workers, verbose, batch_transform, jit_compile: As in `train_one_run`.
         datasets_by_label_type: Maps "coarse" and "fine" to the dict from `build_datasets`.
         seeds: One run per seed and label type.
         label_types: The label sets to run, e.g. `("fine",)` for a pilot. An experiment without
@@ -364,7 +376,7 @@ def run_experiment(
         train_one_run(
             experiment_name, label_type, seed, build_model, build_optimizer, loss, build_callbacks,
             datasets_by_label_type[label_type], epochs, batch_size, retrain, runs_dir, num_workers, verbose,
-            batch_transform,
+            batch_transform, jit_compile,
         )
         for label_type in label_types
         for seed in seeds

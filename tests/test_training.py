@@ -164,11 +164,11 @@ def test_plots_show_mean_and_std_or_a_single_seed_and_handle_runs_of_different_l
     assert show_image_grid(torch.randint(0, 256, (5, 3, 8, 8), dtype=torch.uint8), list("abcde"), columns=3).axes
 
 
-def fingerprint_of(batch_transform=None):
+def fingerprint_of(batch_transform=None, jit_compile=False):
     keras.backend.clear_session()
     return _compute_fingerprint(
         build_model(8), keras.optimizers.Adam(0.01), keras.losses.CategoricalCrossentropy(), build_callbacks(), 2, 32,
-        make_datasets(8), 0, batch_transform)
+        make_datasets(8), 0, batch_transform, jit_compile)
 
 
 def test_fingerprint_without_a_batch_transform_is_what_commit_c7520e1_computed():
@@ -209,3 +209,31 @@ def test_ema_weights_are_what_fit_leaves_in_the_model_and_what_is_saved(tmp_path
     raw_model = load_weights_for_evaluation("tiny", "fine", 0, build_model, runs_dir=tmp_path / "raw")
     assert not all(np.allclose(keras.ops.convert_to_numpy(a), keras.ops.convert_to_numpy(b))
                    for a, b in zip(raw_model.trainable_variables, model.trainable_variables))
+
+
+def test_compiled_training_changes_the_fingerprint_only_when_on():
+    assert fingerprint_of(jit_compile=False) == fingerprint_of()
+    assert fingerprint_of(jit_compile=True) != fingerprint_of()
+
+
+def test_a_compiled_run_trains_and_a_layer_without_compile_support_is_refused(tmp_path):
+    result = run(tmp_path, seeds=(0,), label_types=("fine",), jit_compile=True)
+    assert [(r.label_type, r.epochs_run) for r in result.runs] == [("fine", 2)]
+
+    class NotCompilable(keras.layers.Layer):
+        def __init__(self, **kwargs):
+            super().__init__(**kwargs)
+            self.supports_jit = False
+
+        def call(self, x):
+            return x
+
+    def build_uncompilable(num_classes):
+        return keras.Sequential([keras.Input((3, 8, 8)), NotCompilable(), keras.layers.Flatten(),
+                                 keras.layers.Dense(num_classes, activation="softmax")])
+
+    with pytest.raises(RuntimeError, match="jit_compile off"):
+        run_experiment("uncompilable", build_uncompilable, lambda: keras.optimizers.Adam(0.01),
+                       keras.losses.CategoricalCrossentropy(), lambda: [], {"fine": make_datasets(8)}, epochs=1,
+                       seeds=(0,), batch_size=32, runs_dir=tmp_path, num_workers=0, label_types=("fine",),
+                       jit_compile=True)
