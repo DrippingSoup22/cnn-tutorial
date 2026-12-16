@@ -15,12 +15,16 @@
 # # CNN TUTORIAL:<br>TRAINING CONVOLUTIONAL NETWORKS ONE CHANGE AT A TIME
 # ## CHAPTER 1.5: THE TRAINING TOOLKIT
 #
-# _TODO writer: opening. Chapter 1 ended limited by size and budget, not by memorizing (training 0.77 against validation 0.67, validation still rising at epoch 40). The goal of this chapter: the best plain CNN under a size cap (about 5M parameters, at most 9 convolutions), with a complete toolkit of training tools, each one tuned fairly by a small pilot and judged by the rule of chapter 0. End with the catalog of every tool and the test result._
+# In chapter 1 we built a small convolutional network for CIFAR-100, one change at a time. It ended at 67.4% (coarse labels) and 53.9% (fine labels) on the validation set, and 66.9% and 54.5% on the test set.
+# Its curves said something precise: training accuracy about 0.77 against 0.67 for validation on the coarse labels, and validation still rising at epoch 40. The network was no longer mainly memorizing; it was limited by its size and its budget.
+# This chapter asks how far the same kind of network can go. It stays a plain stack of convolutions, with no residual connections and no pretrained weights, and it stays handmade: at most about 5 million parameters and 9 convolution layers. We call this the size cap.
+# Inside the cap we build a toolkit. Every training tool we can think of gets a step or, failing that, a line in the catalog, and each step says which part of the pipeline it changes: the input data, the network, the optimization (how the weights are updated) or the prediction (what we do with the trained network when it answers).
 
 # %% [markdown]
 # ## SETUP
 #
-# _TODO writer: same setup as chapter 1. Name the environment variables: `CNN_TUTORIAL_RUNS_DIR`, `CHAPTER15_PREFIX` (15), `CHAPTER15_SHORT_EPOCHS` (40), `CHAPTER15_LONG_EPOCHS` (100)._
+# The setup is the one of chapters 0 and 1: Keras 3 on the PyTorch backend, the `channels_first` image layout, and the backend chosen before Keras is imported.
+# Environment variables let us run the notebook without editing it: they set the runs folder, the experiment prefix and the two epoch budgets (40 for steps 0 to 3, 100 from step 4).
 
 # %%
 import os
@@ -88,7 +92,7 @@ print(f"experiment prefix: {PREFIX} | epochs: {SHORT_EPOCHS} (steps 0-3) and {LO
 # %% [markdown]
 # ## DATA
 #
-# _TODO writer: same data as chapters 0 and 1 (stratified split 45,000 / 5,000 / 10,000, channel statistics from the training images, both label sets). The training pipeline now depends on the configuration (crop and flip, optional TrivialAugment, optional Cutout), so each dataset is built when a step needs it, and only the latest one is kept in memory._
+# The data is the one of chapters 0 and 1: the same stratified split (45,000 training, 5,000 validation and 10,000 test images), channel statistics from the training images only, and both label sets, coarse (20 classes) and fine (100). The training pipeline now depends on the configuration, so each dataset is built when a step needs it.
 
 # %%
 cifar = load_cifar100()
@@ -130,12 +134,32 @@ print("updates per epoch:", STEPS_PER_EPOCH, "| total updates per run:", SHORT_E
 # %% [markdown]
 # ## THE PLAN AND THE RULES
 #
-# _TODO writer: the plan as a list of the 14 steps (he_init, batch_norm, learning_rate, epochs, schedule, size, weight_decay, optimizer, dropout, cutout, trivial_augment, mixing, ema, tta) plus the seed ensemble as an extra, each with the part it changes (the input data, the network, the optimization, the prediction). The rule is the one of chapter 0, unchanged. Changes to the protocol, fixed before any result: (1) every tool is tuned by a pilot (one seed, 100; fine labels only; the budget of the step; the candidates fixed in advance; the best final validation accuracy wins; the pilot is a rough choice, not a decision; the main experiment then runs the picked value and the rule decides); (2) the epochs step is a protocol change, always kept; (3) size cap: about 5M parameters, at most 9 convolutions; (4) inference tools (TTA, ensemble) are judged or reported on the final model; (5) test set touched once, at the end; (6) the tools not tested are listed with the reason in the catalog at the end._
+# We start from chapter 1's final network and change one thing at a time. Step 0 trains it again; steps 1 to 14 are:
+# 1. He initialization (the network: its starting weights);
+# 2. batch normalization, second look (the network);
+# 3. learning rate, second look (the optimization);
+# 4. epochs, 40 to 100 (the optimization; a protocol change, see below);
+# 5. cosine schedule with warmup, second look (the optimization);
+# 6. network size, width and depth together (the network);
+# 7. weight decay, second look (the optimization);
+# 8. SGD with Nesterov momentum instead of Adam (the optimization);
+# 9. dropout, second look (the network);
+# 10. Cutout (the input data);
+# 11. TrivialAugment (the input data);
+# 12. MixUp or CutMix (the input data);
+# 13. an exponential moving average of the weights (the optimization);
+# 14. test-time augmentation (the prediction).
+# After step 14 comes an extra, the ensemble of the three seeds (also the prediction).
+# The rule is the one of chapter 0: 3 seeds on both label sets, compared with the last change we kept, which we keep if it is better than the noise (two pooled standard deviations) on at least one label set and worse on none.
+# Some things are new, fixed before we saw any result. Every tool with a knob gets a pilot: each candidate value, fixed in advance, is trained once (seed 100, used by no main experiment) on the fine labels only, and the best final validation accuracy wins. One seed is noisy, so this is a rough choice: the main experiment runs the pick with 3 seeds and the rule decides. The epochs step is a protocol change, not a tool: the budget goes from 40 to 100 epochs and stays. A candidate outside the size cap is never run.
+#
 
 # %% [markdown]
 # ## THE FACTORIES
 #
-# _TODO writer: as chapter 1. `build_cnn` now has a kernel initializer, `size` = (widths, convolutions per block), the head is always global average pooling. `train_config` builds the datasets, the optimizer (Adam or SGD with Nesterov momentum, optional decoupled weight decay, constant or cosine schedule with warmup, optional EMA) and, for MixUp / CutMix, the batch transform. A step changes exactly one entry (`run_step` checks it; the two knobs of one tool, `size` and `optimizer`, are single entries: `optimizer` is the pair (name, learning rate)). `pilot` runs the candidate values with one seed on the fine labels and returns the best._
+# The factories are those of chapter 1, grown to hold the new tools: a configuration is still a plain dictionary, and `START_CONFIG` is chapter 1's final network.
+# `build_cnn` takes a `size` (widths, convolutions per block) and an `initialization`; the optimizer factory builds Adam or Nesterov SGD with an optional cosine schedule, warmup, weight decay and moving average; MixUp and CutMix mix each training batch.
+#
 
 # %%
 def build_cnn(num_classes, size, initialization, batch_norm, dropout_rate, mean, std):
@@ -384,7 +408,8 @@ def run_step(name, change, check_starting_loss=False, judged=True):
 # %% [markdown]
 # ## STEP 0: START
 #
-# _TODO writer: chapter 1's final configuration, trained again under a new name (the chapters stay independent): (32, 64, 128) with two convolutions per block, global average pooling, a dense layer of 128, crop and flip, label smoothing 0.1, Adam 0.001 constant, 40 epochs, no batch normalization. Say it reproduces chapter 1 (validation 67.4 / 53.9, test 66.9 / 54.5) within the noise, and that the starting loss check is as in chapter 1._
+# We start from chapter 1's final configuration, trained again under a new name so that each chapter can run alone: three blocks of two convolutions with widths (32, 64, 128), global average pooling, a dense layer of 128 units, crop and flip, label smoothing 0.1, Adam at a constant 0.001, 40 epochs, no batch normalization.
+# It is the reference of step 1, and we expect it to reproduce chapter 1 within the noise. The starting-loss check is the one of chapter 1: an untrained network spreads its probability evenly, so its loss should be about ln K, 3.00 for 20 classes and 4.61 for 100.
 
 # %%
 print_starting_loss(current_config)
@@ -400,23 +425,32 @@ print(f"validation accuracy: coarse {100 * start_result.mean_validation_accuracy
 print("chapter 1 reported 67.4% and 53.9% for the same configuration")
 
 # %% [markdown]
-# _TODO writer: results of step 0 (reproduction of chapter 1 within the noise; the diagnosis: training about 0.77 against validation 0.67 on the coarse labels, validation still rising at epoch 40)._
+# The check passes: the untrained loss is 3.00 and 4.61. The network has 306,100 parameters (coarse) and 316,420 (fine) and reaches 67.2% and 53.1%, against 67.4% and 53.9% in chapter 1.
+# The differences, -0.2 and -0.8 points, are inside the noise (the seed-to-seed standard deviation is 1.1 and 0.8 points), as expected: GPU arithmetic is not exactly repeatable, as chapter 0 showed.
+# The figure repeats the opening diagnosis: training accuracy near 0.77 (coarse) and 0.66 (fine) against 0.67 and 0.53 for validation, which is still creeping up at epoch 40. The gap is moderate, so we try the cheapest change first, the starting weights.
 
 # %% [markdown]
 # ## STEP 1: HE INITIALIZATION
 #
-# _TODO writer: category: network. In general: the starting weights decide how the signal and the gradient scale from layer to layer; He et al. 2015 scale them for ReLU (normal with variance 2 / fan_in) where Keras defaults to Glorot (made for symmetric activations). Here: the kernel initializer of the convolutions and the hidden dense layer goes from `glorot_uniform` to `he_normal`; no knob, so no pilot. The init changes the starting values, so check the starting loss again._
+# This step changes the network, but only its starting values. He et al. (2015) chose the scale for ReLU networks: normally distributed weights with variance 2 / fan_in, where fan_in is the number of inputs of a unit. Keras defaults to Glorot initialization, made for symmetric activations such as tanh. Here the convolutions and the hidden dense layer go from `glorot_uniform` to `he_normal`.
+# A trial run showed that He weights with a Glorot output layer started at a loss of 5.38 (coarse) and 8.13 (fine) instead of ln K, so the step pairs He weights with a zero output layer: all logits start at 0 and the loss is exactly ln K. This is one scheme, not two changes.
+# The change: `initialization` goes from "glorot" to "he". The weights changed, so we check the starting loss again.
 
 # %%
 run_step("he_init", {"initialization": "he"}, check_starting_loss=True)
 
 # %% [markdown]
-# _TODO writer: results of step 1._
+# The check passes: 3.00 and 4.61, exactly ln K.
+# The result is the same: coarse -0.3 points (threshold 1.6), fine -0.6 (threshold 1.9). Dropped. Validation ends at 66.9% and 52.5%, against 67.2% and 53.1%, and in the figure the curves lie on the grey ones from the first epoch to the last.
+# This is a neutral result, and the network goes on with the Keras default. Next, batch normalization, which chapter 1 dropped.
 
 # %% [markdown]
 # ## STEP 2: BATCH NORMALIZATION (SECOND LOOK)
 #
-# _TODO writer: category: network. In general: BN (Ioffe and Szegedy 2015) renormalizes each channel per batch. What changed since chapter 1 (where it was dropped on a 45k-parameter network): the network is seven times larger and has twice the convolutions. No knob, so no pilot. The axis check as in chapter 1. If BN is dropped here: say that BN's main benefit, a higher learning rate (Ioffe and Szegedy section 4.2.1), is tested in step 3 on the network without it, and that the size candidates with 8 or 9 convolutions in step 6 are then run without BN._
+# This step changes the network. Batch normalization (Ioffe & Szegedy 2015) recenters and rescales each channel after a convolution to mean 0 and spread 1 over the current batch, then applies a learned scale and shift, which usually makes training steadier.
+# Chapter 1 dropped it on a network of 45,000 parameters (coarse -1.9 points, worse; fine the same): it learned faster and then overfit sooner. We guessed it might help a bigger network, and this one is seven times larger with twice the convolutions.
+# It goes after each convolution and before the ReLU, and we drop the convolution's bias because the learned shift replaces it. The cell below repeats the axis check of chapter 1: Keras normalizes the last axis by default, the image width in our `channels_first` layout, so we pass `axis=1` and assert it.
+# The change: `batch_norm` goes from False to True.
 
 # %%
 # The check of chapter 1: Keras batch normalization defaults to axis=-1, the image width under channels_first.
@@ -431,12 +465,18 @@ run_step("batch_norm", {"batch_norm": True})
 print("batch normalization in the configuration:", current_config["batch_norm"])
 
 # %% [markdown]
-# _TODO writer: results of step 2, and what it means for steps 3 and 6 (see the contingency above)._
+# Batch normalization is kept this time: fine +2.7 points (threshold 1.7), better; coarse +0.4 (threshold 1.5), the same. Validation goes to 67.6% and 55.8%. An epoch is slower, 2.20 s against 1.64 s, and 1,344 parameters are added.
+# The figure shows the pattern of chapter 1. The network learns faster: the validation curve is above the grey one for the first 12 to 20 epochs (coarse about 12, fine about 20), and the training accuracy ends higher, about 0.82 against 0.77 (coarse) and 0.72 against 0.66 (fine). The validation curve zigzags more.
+# What changed is the end. In chapter 1 the reference caught up and passed it; now the new curve stays level on the coarse labels and ends above on the fine ones. The verdict went from dropped to kept. Our guess is that the bigger, deeper network gains more from having its signal kept in range.
+# Ioffe and Szegedy's main claim is that batch normalization allows much higher learning rates (their section 4.2.1). That is the next question.
 
 # %% [markdown]
 # ## STEP 3: LEARNING RATE (SECOND LOOK)
 #
-# _TODO writer: category: optimization. In general: the step size of Adam. Chapter 1 dropped 0.003 (one pilot, small network that overfit sooner); now the network is bigger and the budget is still 40 epochs. Pilot: 0.002, 0.004, 0.008 (the current 0.001 is not in the pilot: the rule decides). The main experiment always runs for the pilot's best, even if it looks worse than the reference._
+# This step changes the optimization. The learning rate is the size of the step Adam takes at each update: too small and training is slow, too large and it overshoots or diverges. We have used 0.001 since chapter 1.
+# Chapter 1 dropped 0.003 on a network that overfit sooner. Now the network is bigger and has batch normalization, which should tolerate larger steps.
+# The pilot tries 0.002, 0.004 and 0.008 (the current 0.001 is not in it: the rule decides about that one), and the main experiment runs the pick.
+# The change: `optimizer` goes from ("adam", 0.001) to ("adam", the pick).
 
 # %%
 picked_learning_rate = pilot("learning_rate", "optimizer", [("adam", rate) for rate in (0.002, 0.004, 0.008)])
@@ -445,23 +485,31 @@ picked_learning_rate = pilot("learning_rate", "optimizer", [("adam", rate) for r
 run_step("learning_rate", {"optimizer": picked_learning_rate})
 
 # %% [markdown]
-# _TODO writer: results of step 3 (what changed since chapter 1, and whether the verdict changed)._
+# The pilot ranks the values opposite to what we hoped: the smaller, the better. 0.002 gives 56.6%, 0.004 gives 55.1% and 0.008 gives 54.0%. We take 0.002. So batch normalization did not allow a higher rate here: the pilot's best is the smallest of the three.
+# With 3 seeds it is kept: coarse +2.3 points (threshold 1.3), better; fine +0.1 (threshold 2.3), the same. Validation goes to 69.9% and 55.9%.
+# The verdict changed since chapter 1, where 0.003 was dropped, but the value is different (0.002), the context is bigger (a longer pilot budget and batch normalization), and the gain is on the coarse labels only. In the figure the training accuracy is higher (about 0.83 on the coarse labels) and the noisy validation curve is a little above the grey one.
 
 # %% [markdown]
 # ## STEP 4: EPOCHS (A PROTOCOL CHANGE)
 #
-# _TODO writer: category: optimization. Not a tool: the budget goes from 40 to 100 epochs from here on, always kept; the user allows more epochs. The 3-seed result becomes the new reference whatever the rule says; the comparison with the 40-epoch reference is printed for information and NOT judged: at a constant learning rate a longer budget may plateau, it pays with a schedule (next step). 100 is chosen for cost (a pilot of the budget would always pick the longest). Done on the small 318k network, about 220 s per run. Last epoch scored, no early stopping. The figure shows both curves._
+# This step is a change of protocol, not a tool. The budget goes from 40 to 100 epochs, here and in every later step.
+# We always keep it: the result becomes the new reference whatever the rule says, and the comparison with the 40-epoch reference is printed only for information. We do not judge it because at a constant rate a longer budget may simply plateau; it pays when the rate is lowered along the way, which is the next step. 100 is chosen for cost: a pilot over the budget would always pick the longest value.
+# We run it on the small network, where it is cheap. The change: `epochs` goes from 40 to 100.
 
 # %%
 run_step("epochs", {"epochs": LONG_EPOCHS}, judged=False)
 
 # %% [markdown]
-# _TODO writer: results of step 4 (both curves; whether the longer budget plateaued)._
+# For information, the 100-epoch runs are +1.1 points (coarse, threshold 1.4) and +2.0 (fine, threshold 2.5) above the 40-epoch reference: the same, within the noise. Validation goes to 70.9% and 57.9%, and this experiment is the reference from here on.
+# The figure says why the gain is small: the validation curve follows the grey one until epoch 40 and then goes almost flat (about 0.70 to 0.71 on the coarse labels and 0.57 to 0.58 on the fine ones from epoch 45 to 100), while the training accuracy keeps rising, to about 0.91 (coarse) and 0.84 (fine), so the gap widens.
 
 # %% [markdown]
 # ## STEP 5: COSINE SCHEDULE WITH WARMUP (SECOND LOOK)
 #
-# _TODO writer: category: optimization. In general: lower the learning rate along the run (cosine to 0, Loshchilov and Hutter 2017), optionally after a linear warmup from 0 to the peak. Chapter 1 dropped cosine at 40 epochs on a small network; now there are 100. The knob of this tool is the warmup: 0 or 5 epochs (pilot values). Peak = the current learning rate. Warmup matters more for SGD at a large learning rate (Goyal et al. 2017), which inherits the schedule in step 8._
+# This step changes the optimization. The cosine schedule (Loshchilov & Hutter 2017) follows half a cosine wave from the peak rate down to 0 at the last update: large steps early, tiny steps late. An optional warmup starts the rate at 0 and raises it linearly to the peak over the first updates. Goyal et al. (2017) used a warmup for SGD at large rates (with very large batches); we keep the 5 epochs without testing them again for SGD, which inherits this schedule in step 8.
+# Chapter 1 dropped the cosine schedule at 40 epochs (coarse -1.1 points, worse; fine the same) and guessed that a schedule pays when the budget is long. Now it is, and we have just seen a plateau. The peak is the current rate, 0.002; the pilot compares no warmup with 5 epochs.
+# The cell below checks it on a toy case.
+# The change: `schedule` goes from "constant" to ("cosine", the pick).
 
 # %%
 # The check of the schedule: warmup 100 updates to the peak 0.1, then a cosine to 0 at update 1000.
@@ -478,12 +526,17 @@ picked_schedule = pilot("schedule", "schedule", [("cosine", 0), ("cosine", WARMU
 run_step("schedule", {"schedule": picked_schedule})
 
 # %% [markdown]
-# _TODO writer: results of step 5._
+# The pilot cannot tell the two apart: 62.1% with no warmup and 62.3% with 5 epochs. We take 5 epochs, as the pilot rule says.
+# The main result is the largest gain so far: coarse +4.2 points (threshold 0.9), fine +4.5 (threshold 1.8). Validation goes to 75.2% and 62.3%, and an epoch takes 2.33 s.
+# In the figure the new validation curve follows the grey one for about 40 epochs, then keeps rising while the grey one is flat; it is smooth, and it settles as the rate goes to 0. The training accuracy reaches 0.94 (coarse) and 0.88 (fine).
+# So the verdict has changed since chapter 1, for the reason we guessed there: the budget is long enough for the small steps at the end to pay. The gap between training and validation is still 19 points on the coarse labels. Before regularizing it, we give the network more room.
 
 # %% [markdown]
 # ## STEP 6: NETWORK SIZE
 #
-# _TODO writer: category: network. Chapter 1 added width and depth; this is the one step that re-tunes both together for the new regime (a tuning of an existing tool, not a second addition), growing the network up to the handmade cap (about 5M parameters, at most 9 convolutions). Candidates (widths, convolutions per block): (64,128,256)x2; (48,96,192)x3; (64,128,256)x3; (64,128,256,512)x2; the hidden dense layer stays 128. (48,96,192)x3 against (64,128,256)x2 is a deeper-against-wider pair at about equal size. Pilot at the budget of the step with the kept schedule; the best accuracy wins, no tie-break. If BN was dropped, the candidates run without it._
+# This step changes the network. Chapter 1 added depth and width and found that more room helped every time. Now the network has batch normalization, a long budget and a schedule that lets it settle, so the right size may differ. This one step re-tunes width and depth together: a tuning of a tool we already have, not a second addition.
+# We grow the network up to the size cap. The candidates, (widths, convolutions per block) and fixed in advance, are (64, 128, 256) with 2 convolutions per block; (48, 96, 192) with 3; (64, 128, 256) with 3; and (64, 128, 256, 512) with 2. The hidden dense layer stays at 128 units. The first two have about the same number of parameters, so they ask a clean question: deeper or wider?
+# The pilot trains each candidate for 100 epochs with the schedule we kept, and the best accuracy wins: we want the highest accuracy the cap allows. The change: `size` goes from ((32, 64, 128), 2) to the pick.
 
 # %%
 SIZE_CANDIDATES = [((64, 128, 256), 2), ((48, 96, 192), 3), ((64, 128, 256), 3), ((64, 128, 256, 512), 2)]
@@ -494,12 +547,18 @@ picked_size = pilot("size", "size", SIZE_CANDIDATES)
 run_step("size", {"size": picked_size})
 
 # %% [markdown]
-# _TODO writer: results of step 6 (the pilot lines, the pick, the main result, parameters and seconds per epoch)._
+# The pilot ranks the candidates roughly by size: 66.1% for (64, 128, 256) x 2 (1.19 million parameters), 68.0% for (48, 96, 192) x 3 (1.12 million), 70.7% for (64, 128, 256) x 3 (1.97 million) and 71.7% for (64, 128, 256, 512) x 2 (4.77 million). There is one exception: the deeper 1.12 million network beat the wider 1.19 million one, by 1.9 points (one seed, so a hint, not a result). The pick is the biggest network, with 8 convolutions. It is a one-seed choice at the edge of the grid: a larger value was not tried, and nothing larger was allowed, so a bigger network might do better.
+# The main experiment gives the largest single gain of the chapter: coarse +6.4 points (threshold 0.8), fine +9.4 (threshold 0.9). Validation goes to 81.6% and 71.8%. The parameters grow from 317,764 to 4,769,700, about 15 times, and an epoch takes 3.78 s instead of 2.33 s.
+# The figure shows the other side: the training accuracy is close to 1.00 from about epoch 60 on both label sets, while validation is at 0.82 (coarse) and 0.72 (fine). The network now memorizes the training set. Capacity worked, and the regularizers finally have something to do. Weight decay comes first.
 
 # %% [markdown]
 # ## STEP 7: WEIGHT DECAY (SECOND LOOK)
 #
-# _TODO writer: category: optimization. In general: shrink the weights a little at every update (Loshchilov and Hutter 2019, decoupled). Chapter 1 dropped one untuned value on a small network. Strength by the total shrink S = sum of lr_t x wd over the run (weights shrink by about exp(-S)); wd = S / sum of lr_t, from the actual schedule. Facts: Keras decay is decoupled (`var -= var * wd * lr`, momentum never sees it); the standard SGD recipe (lr 0.1, coupled 5e-4, momentum 0.9 amplifies it about 10 times) corresponds to S about 9; AdamW's recommended normalized range corresponds to S about 2-5. The pilot grid S = 1, 3, 10 brackets both. The printed lines show wd and exp(-S)._
+# This step changes the optimization. Weight decay (Loshchilov & Hutter 2019) keeps the weights small by shrinking every weight a little at each update, so a large weight survives only if the gradient keeps pushing it up. Adam's decay is decoupled: it is applied to the weight directly, not mixed into the gradient.
+# Chapter 1 dropped one untuned value (S = 1, see below), on a network that was not memorizing. Now it does.
+# We set the strength by the total shrink S: if nothing pushed back, a weight would shrink over the run to exp(-S) of its size, so exp(-S) is the shrink with no gradient. The decay is wd = S divided by the sum of the learning rates over the run, from the actual schedule, and the printed lines show wd and exp(-S). Keras decays every trainable variable (biases, batch normalization scale and shift, the zero output layer), and we leave that as it is.
+# The pilot tries S = 1, 3 and 10. At our 100-epoch cosine schedule, the standard SGD recipe (rate 0.1, a coupled decay of 5e-4, momentum 0.9 amplifying it about 10 times) corresponds to an S of about 9, and the range recommended for AdamW to an S of about 2 to 5, so the grid brackets both.
+# The change: `weight_decay_shrink` goes from None to the pick.
 
 # %%
 picked_shrink = pilot("weight_decay", "weight_decay_shrink", [1, 3, 10])
@@ -508,12 +567,17 @@ picked_shrink = pilot("weight_decay", "weight_decay_shrink", [1, 3, 10])
 run_step("weight_decay", {"weight_decay_shrink": picked_shrink})
 
 # %% [markdown]
-# _TODO writer: results of step 7._
+# The pilot gives 72.5% for S = 1 (wd 0.0285), 72.1% for S = 3 (wd 0.0855) and 74.0% for S = 10 (wd 0.285). S = 10 is a very strong decay (with no gradient a weight would shrink to 0.00005 of its size). We pick it, the edge of the grid.
+# The main result is kept: coarse +1.7 points (threshold 0.7), fine +1.9 (threshold 0.5). Validation goes to 83.3% and 73.7%.
+# The figure has an unusual shape. For about 60 epochs the validation curve lies well below the reference and is noisy; then it climbs, crosses the grey curve near epoch 80 and ends above it, and the training accuracy reaches 1.00 only near epoch 85, instead of 60. Our guess: while the rate is high, the strong decay keeps the weights small and moving, and only when the cosine brings the rate down do they settle.
+# The verdict has changed since chapter 1, which used S = 1, probably because the network memorizes now and the value is much stronger (we did not test S = 1 on 3 seeds here; its pilot scored 72.5% against 71.8% for the reference).
 
 # %% [markdown]
 # ## STEP 8: OPTIMIZER
 #
-# _TODO writer: category: optimization. In general: Adam adapts a step per weight; SGD with momentum takes one global step along a smoothed gradient, and often generalizes better on image classification when its learning rate is tuned. Here Adam is replaced by SGD with Nesterov momentum 0.9 (fixed, not tuned), the schedule of step 5 applies (with its warmup), and the total shrink S of step 7 is kept (if step 7 was dropped there is no decay); wd is recomputed for each learning rate from S. Pilot over the learning rate: 0.05, 0.1, 0.2. The printed lines show wd and exp(-S)._
+# This step changes the optimization. Adam gives every weight its own step size, adapted from the history of its gradients. SGD with momentum takes one global step along a smoothed gradient, and often generalizes a little better when its rate is tuned.
+# Here Adam is replaced by SGD with Nesterov momentum 0.9 (Keras docs), fixed and not tuned. The cosine schedule with its 5-epoch warmup applies unchanged: Goyal et al. (2017) used a warmup for SGD at large rates (with very large batches), and we keep our 5 epochs without testing them again. The total shrink S = 10 is kept, and wd is recomputed for each rate so that S stays the same.
+# The pilot tries rates 0.05, 0.1 and 0.2. The change: `optimizer` goes from ("adam", 0.002) to ("sgd", the pick).
 
 # %%
 picked_sgd = pilot("optimizer", "optimizer", [("sgd", rate) for rate in (0.05, 0.1, 0.2)])
@@ -522,12 +586,17 @@ picked_sgd = pilot("optimizer", "optimizer", [("sgd", rate) for rate in (0.05, 0
 run_step("optimizer", {"optimizer": picked_sgd})
 
 # %% [markdown]
-# _TODO writer: results of step 8._
+# The pilot says the bigger the rate, the better: 72.7% for 0.05, 73.5% for 0.1 and 74.4% for 0.2 (the decay values 0.0114, 0.0057 and 0.00285 keep S at 10). We pick 0.2, the edge of the grid.
+# The main result is the same: coarse +0.0 points (threshold 0.7), fine +0.5 (threshold 0.6), just below its threshold. Dropped. Validation ends at 83.3% and 74.2%, against 83.3% and 73.7%, and an epoch takes 3.73 s.
+# In the figure the two curves are nearly on top of each other, down to the 1.00 training accuracy: with the schedule and the weight decay in place, the optimizer makes little difference here. We keep Adam.
+# The gap is still large, 17 points on the coarse labels and 26 on the fine ones, and the head is the cheapest place to try to close it.
 
 # %% [markdown]
 # ## STEP 9: DROPOUT (SECOND LOOK)
 #
-# _TODO writer: category: network. In general: switch off a random fraction of the units of the hidden dense layer at every update (Srivastava et al. 2014). Chapter 1 dropped 0.3 on a small network. The head has 128 units, so the grid is low: 0.1 and 0.3 (0.5 would leave about 64 units for 100 classes). Starting loss check as in chapter 1 (dropout is off when predicting)._
+# This step changes the network. Dropout (Srivastava et al. 2014) switches off a random fraction of the units of a layer at every training update, so no unit can count on a particular partner and the network has to spread what it knows. At prediction time all units are on.
+# Chapter 1 dropped a rate of 0.3 on a small network that did not memorize. Now it does, which is the situation dropout was made for. We place it after the hidden dense layer, as before. The grid is low (0.1 and 0.3) because the head has only 128 units: 0.5 would leave about 64 for 100 classes.
+# The change: `dropout_rate` goes from 0.0 to the pick.
 
 # %%
 picked_dropout = pilot("dropout", "dropout_rate", [0.1, 0.3])
@@ -536,12 +605,19 @@ picked_dropout = pilot("dropout", "dropout_rate", [0.1, 0.3])
 run_step("dropout", {"dropout_rate": picked_dropout}, check_starting_loss=True)
 
 # %% [markdown]
-# _TODO writer: results of step 9._
+# The pilot gives 72.9% for 0.1 and 74.2% for 0.3. We pick 0.3, the top of the grid and the value of chapter 1. The starting-loss check passes: 3.00 and 4.61.
+# The main result is the same: coarse +0.0 points (threshold 0.8), fine -0.2 (threshold 0.5). Dropped. Validation ends at 83.3% and 73.4%.
+# In the figure the training accuracy is a little lower for most of the run, but it still reaches 1.00 and the validation curve lies on the grey one. The verdict is the same as in chapter 1, although the network memorizes now and the rate was tuned.
+# Our guess is where the memorizing happens. The head holds about 79,000 of the 4.77 million parameters (fine labels). The rest is in the 8 convolutions, which dropout on the head does not reach, and perhaps weight decay already regularizes them (it acts on the head too).
+# Dropout gave nothing more, and we turn to the input data.
 
 # %% [markdown]
 # ## STEP 10: CUTOUT
 #
-# _TODO writer: category: data. In general: erase a random square of each training image (DeVries and Taylor 2017). One square, centre anywhere in the image, clipped at the border (section 3.2: the clipping was critical), filled with the mean colour (zero after the normalization of the model). Pilot: side 8, 12, 16 pixels (the paper's best for CIFAR-100 was 8). It needs no starting loss check (the head and the loss are unchanged)._
+# This step changes the input data. Cutout (DeVries & Taylor 2017) erases a random square of each training image, so the network cannot rely on one telltale patch.
+# Our version follows the paper: one square, its centre drawn uniformly over the image and clipped at the border (the paper says the clipping was critical, section 3.2), filled with the mean colour of the training images, which is zero after the normalization layer.
+# The pilot tries sides of 8, 12 and 16 pixels in an image of 32 (the paper's best for CIFAR-100 was 8, but our network and budget differ).
+# The change: `cutout` goes from None to the pick.
 
 # %%
 picked_cutout = pilot("cutout", "cutout", [8, 12, 16])
@@ -550,23 +626,33 @@ picked_cutout = pilot("cutout", "cutout", [8, 12, 16])
 run_step("cutout", {"cutout": picked_cutout})
 
 # %% [markdown]
-# _TODO writer: results of step 10._
+# The pilot says the bigger the square, the better: 73.8% for 8, 74.1% for 12 and 74.5% for 16. The spread is 0.7 points, about what one seed can do. We pick 16, half the image width and the edge of the grid.
+# The main result is kept, narrowly: coarse +0.6 points (threshold 0.5), fine +0.8 (threshold 0.5), both better. Validation goes to 83.9% and 74.4%.
+# In the figure the training accuracy finally comes off the ceiling, to about 0.96 (coarse) and 0.94 (fine) at the end: the network can no longer recite every training image. The validation curves end a little above the grey ones.
+# It is a small gain, and the exact size hardly matters. Is a richer augmentation any better?
 
 # %% [markdown]
 # ## STEP 11: TRIVIALAUGMENT
 #
-# _TODO writer: category: data. In general: a learned-policy augmentation family with no knob: one random operation at a random strength per image (Mueller and Hutter 2021, TrivialAugmentWide), applied on the uint8 image after crop and flip, before the conversion to float and Cutout. No knob, so no pilot._
+# This step changes the input data. AutoAugment and RandAugment pick several image operations and their strengths by a policy that has to be searched or tuned. TrivialAugment (Müller & Hutter 2021) removes the knobs: for each image it picks one operation at random (a shear, a rotation, a colour change, a solarization and a few others) and a random strength. We use its "wide" version, with the full range of strengths. It is reported to be competitive with the tuned policies, so it stands for the family.
+# It is applied on the 8-bit image after the crop and the flip, before Cutout. It has no knob, so there is no pilot and no starting-loss check.
+# The change: `trivial_augment` goes from False to True.
 
 # %%
 run_step("trivial_augment", {"trivial_augment": True})
 
 # %% [markdown]
-# _TODO writer: results of step 11._
+# TrivialAugment is kept by the narrowest possible margin: coarse +0.4 points against a threshold of 0.4, better; fine +0.0 (threshold 0.7), the same. Validation goes to 84.3% and 74.4%, and an epoch takes 3.96 s against 3.83 s. With 3 seeds this is about as weak a keep as the rule can give.
+# The figure shows a strong augmentation: the training accuracy falls to about 0.76 (coarse) and 0.68 (fine), below the validation accuracy for the first time, because the training images are now harder than the clean validation ones. The validation curve is behind the grey one for most of the run and catches up in the last 15 epochs or so.
+# A network trained on harder images learns more slowly, so the 100-epoch budget may hold it back. We keep it because the rule says so.
 
 # %% [markdown]
 # ## STEP 12: MIXING IMAGES AND LABELS
 #
-# _TODO writer: category: data. In general: mix pairs of training images and their labels inside each batch. MixUp (Zhang et al. 2018): a weighted average of two images and of their labels, weight from Beta(1, 1). CutMix (Yun et al. 2019): paste a patch of one image on another, labels mixed by the patch area. The pilot compares the two at alpha 1.0. Label smoothing stays on top. The labels are soft, so the training accuracy is measured against mixed labels and is not comparable with the earlier steps. Two sentences: mixup's ablation prefers a smaller weight decay with mixup (the decay tuned earlier may now over-regularize), and these papers train 200-300 epochs, so at 100 the strong data tools are at a disadvantage. The loss and the head are unchanged, so no starting loss check._
+# This step changes the input data, and the labels with it. MixUp (Zhang et al. 2018) takes a weighted average of two images in a batch and of their labels, with the weight drawn from a Beta distribution. CutMix (Yun et al. 2019) pastes a rectangle of one image onto another and mixes the labels by the area. Both use alpha 1.0 and the pilot compares them.
+# A warning for the figure: the training labels are now soft, so the training accuracy is measured against mixed labels and cannot be compared with earlier steps.
+# Our guesses for why it may struggle here, none tested: the ablation of the MixUp paper prefers a smaller weight decay with MixUp, and ours is very strong; these papers train for 200 to 300 epochs, so at 100 the strong data tools are at a disadvantage; and the MixUp paper (Zhang et al. 2018, section 3.1) notes that a large alpha leads to underfitting, while here MixUp is stacked on Cutout and TrivialAugment, three data tools at once.
+# The change: `mixing` goes from None to the pick.
 
 # %%
 picked_mixing = pilot("mixing", "mixing", ["mixup", "cutmix"])
@@ -575,23 +661,33 @@ picked_mixing = pilot("mixing", "mixing", ["mixup", "cutmix"])
 run_step("mixing", {"mixing": picked_mixing})
 
 # %% [markdown]
-# _TODO writer: results of step 12._
+# The pilot prefers MixUp, 70.1% against 69.1% for CutMix, and both are far below the 74 or so of the reference. The main result confirms it: coarse -3.3 points (threshold 0.4), fine -4.3 (threshold 0.7), clearly worse. Dropped. Validation ends at 81.0% and 70.1%.
+# In the figure the validation curve is below the grey one for the whole run, and it ends far below it.
+# The verdict is narrow: MixUp is not shown useless in general, only worse here, under this budget and setup. It is the only clearly harmful step of the chapter.
 
 # %% [markdown]
 # ## STEP 13: EXPONENTIAL MOVING AVERAGE OF THE WEIGHTS
 #
-# _TODO writer: category: optimization. In general: keep a running average of the weights (momentum 0.999) and evaluate that average instead of the raw weights (cousin of SWA). Keras `use_ema=True, ema_momentum=0.999` and the `SwapEMAWeights` callback (validation and the end of training use the averaged weights, so the saved model is the EMA one). Caveat: the batch normalization moving statistics are not averaged (if BN was kept). Expectation stated before the run: with a cosine schedule that anneals to 0, the last epochs barely move the weights, so EMA likely adds nothing; it pays with a constant rate or a short budget. About 10-20% more time. No knob, so no pilot._
+# This step changes the optimization, in the sense that it changes which weights we evaluate. An exponential moving average (EMA) keeps a running average of the weights, updated at every step as `average = 0.999 * average + 0.001 * weights`, and predicts with the average. With 351 updates per epoch, 0.999 averages over about the last 3 epochs.
+# In Keras it is `use_ema=True, ema_momentum=0.999` plus the `SwapEMAWeights` callback. The batch normalization moving statistics are not averaged, but gathered along the raw weights. There is no knob, so no pilot.
+# We state the expectation before the run: with a cosine schedule that goes to 0 the weights barely move in the last epochs, so the average will be almost the same as the last weights and EMA will add nothing.
+# The change: `ema_momentum` goes from None to 0.999.
 
 # %%
 run_step("ema", {"ema_momentum": EMA_MOMENTUM})
 
 # %% [markdown]
-# _TODO writer: results of step 13 (against the expectation)._
+# As predicted, it adds nothing: coarse -0.4 points (threshold 0.7), fine -0.3 (threshold 0.7), the same. Dropped. Validation ends at 83.9% and 74.2%, against 84.3% and 74.4%. It costs 4.61 s per epoch against 3.96 s, about 16% more.
+# The middle of the figure is interesting. From about epoch 20 the EMA validation curve is far above the grey one, and at the end the two curves meet. Our reading: averaging smooths the noise of the weights while the rate is high, which is what the cosine schedule does for us at the end.
+# There is also a spike in the validation loss around epoch 10 (to about 8 and 11), gone by epoch 25. We have two guesses. One is a mismatch between the averaged weights and the unaveraged batch normalization statistics while the weights move fast. The other is simpler: the average starts from the random initial weights without bias correction, so 0.999^351 = 0.70 of it is still the initial weights after the first epoch, and about 0.37 after 1,000 updates.
+# The optimization has run out of easy gains too. What is left is in the prediction.
 
 # %% [markdown]
 # ## STEP 14: TEST-TIME AUGMENTATION
 #
-# _TODO writer: category: inference (no training). In general: predict on the image and on its mirror and average the two softmax outputs. Judged by the rule on the same 3 seeds of the final model (validation), against the same models without it. The rule here is unpaired, though the comparison is paired in reality: it is conservative (one sentence). No knob, no pilot._
+# This step changes the prediction, and it needs no training. We ask the network twice, once for the image and once for its mirror image, and average the two softmax outputs: two slightly different opinions, usually a little better averaged.
+# The final model is the last configuration we kept, the one of the TrivialAugment step. We apply the tool to the same 3 seeds of that model on the validation set and compare with the same models without it. The rule treats the two sets of accuracies as independent, although they come from the same models; a paired comparison would be sharper, so the rule is conservative here.
+# It has no knob and no pilot. It doubles the cost of a prediction.
 
 # %%
 final_config = current_config
@@ -616,12 +712,14 @@ use_tta = tta_decision.keep
 print("KEPT" if use_tta else "DROPPED (the final model is scored without it)")
 
 # %% [markdown]
-# _TODO writer: results of step 14._
+# Test-time augmentation helps on both label sets: validation goes from 84.3% to 85.1% (coarse, +0.8 points, threshold 0.5) and from 74.4% to 75.4% (fine, +1.0, threshold 0.8). Kept.
+# This is slightly more than Cutout gave (+0.6 and +0.8) and more than TrivialAugment (+0.4 and +0.0), for no training at all, so it is the best of the tools after step 7.
 
 # %% [markdown]
 # ## STEP 15: ENSEMBLE OF THE SEEDS (AN EXTRA)
 #
-# _TODO writer: category: inference (no training). In general: average the softmax of several models. Here the 3 seeds of the final model: one number per label set, no spread, so no rule; reported as an extra with TTA if it was kept. It costs three times the prediction time and three trained models, which is why it is an extra._
+# This step changes the prediction as well. An ensemble averages the softmax outputs of several models, whose different mistakes partly cancel.
+# Here the models are the 3 seeds of the final model, with the mirror trick on top. The result is one number per label set with no spread, so the rule cannot judge it and we report it as an extra. It costs three trained networks and three times the prediction time.
 
 # %%
 ensemble_validation = {
@@ -634,12 +732,13 @@ print("ensemble of the 3 seeds, validation:",
       "| TTA:", use_tta)
 
 # %% [markdown]
-# _TODO writer: results of step 15._
+# The ensemble reaches 86.4% (coarse) and 77.2% (fine) on the validation set, against 85.1% and 75.4% for a single model with the mirror trick: +1.3 and +1.8 points. That is more than any of the late tools gave, at three times the training and prediction cost. It is not part of the single network we are building, so it stays a reference for what averaging can add.
 
 # %% [markdown]
 # ## THE FINAL MODEL ON THE TEST SET
 #
-# _TODO writer: the final model is the last configuration kept (describe it from `final_config`). The test set is touched once, here: the 3 seeds of the final model (with TTA if it was kept) and the ensemble. How to read it: many decisions shared the validation set, so its score is optimistic; the standard error of the difference between two scores is about 0.9 points at 50%. The fine model scored on the coarse question as in chapter 1. Compare with chapter 1 (test 66.9 / 54.5)._
+# The final model is the last configuration we kept: 4 blocks of 2 convolutions with widths (64, 128, 256, 512), so 8 convolutions and 4.77 million parameters, with batch normalization after each. It trains for 100 epochs with Adam (peak rate 0.002, 5 warmup epochs, cosine decay), weight decay S = 10 and label smoothing 0.1, on crop, flip, TrivialAugment and Cutout of 16, and predicts with the mirror trick.
+# The test set is touched once, here, for the 3 seeds of this model and for their ensemble. The decisions and pilots of the chapter shared the validation set, so its score is a little optimistic, and the test score is the honest one. With 5,000 and 10,000 images, the standard error of the difference between two scores is about 0.9 points at 50%, so a difference of a point or less between the validation and the test score is noise; comparisons inside the chapter use the same images and the rule.
 
 # %%
 test_scores = evaluate_final_model(  # the one touch of the test set
@@ -675,12 +774,14 @@ print(final_table.to_string())
 print("chapter 1 final model:", CHAPTER1_FINAL)
 
 # %% [markdown]
-# _TODO writer: the test result (single models, TTA, ensemble), against chapter 1 and against the validation scores._
+# The test accuracy is 84.9% on the coarse labels and 75.4% on the fine labels, and the ensemble of the 3 seeds reaches 86.2% and 77.1%. Chapter 1's final model scored 66.9% and 54.5%, so the single model gains +18.0 points (coarse) and +20.9 (fine).
+# The test score is within 0.2 points of the validation score everywhere (-0.2, 0.0 and +0.2 for the single models, -0.1 and -0.1 for the ensemble), so we see no sign that the many decisions of the chapter inflated the validation numbers.
+# One small observation: asked the 20-class question, the fine model scores 85.4%, above the 84.9% of the model trained for it. It is a half-point gap with three seeds, so we build nothing on it.
 
 # %% [markdown]
 # ## SUMMARY
 #
-# _TODO writer: the journey (start and end numbers, which tools were kept and which dropped, which part of the pipeline gave the gains), the table, the figure, the catalog table, five lessons (draft: each tool has a general effect and a regime where it pays; tuned retests can change a verdict, and say what changed since chapter 1; late tools gave little, the network ran out of easy gains; the budget and the size are part of every verdict; the test set is the honest number), and the hook to chapter 2: why the next gain needs residual connections at the size cap (deeper plain stacks are harder to train, He et al. 2016)._
+# We started at 67.2% (coarse) and 53.1% (fine) on the validation set and ended at 84.3% and 74.4%, or 85.1% and 75.4% with the mirror trick. The chapter took about 106 runs and 8 hours 36 minutes of GPU time. 9 of the 14 steps were kept and 5 dropped. The table has one row per step, and the figure shows each step's validation accuracy, filled for kept changes and hollow for dropped ones.
 
 # %%
 print(steps_table().to_string())
@@ -691,7 +792,7 @@ figure = plot_steps([step["result"] for step in steps], [step["kept"] for step i
 # %% [markdown]
 # ## THE CATALOG
 #
-# _TODO writer: one line on how to read the table: every tool we can think of for training this network, what it does in general, where it was tested here and the verdict. The tested tools come from the results above; the others are listed with the reason they were left out._
+# The table below lists every tool we can think of for training this network: its category, what it does in general, where it was tested and the verdict. The tools tested here carry the value their pilot picked.
 
 # %%
 def verdict_of(step_name):
@@ -728,7 +829,7 @@ CATALOG = [  # (tool, category, what it does, where tested, verdict)
     # not tested, with the reason
     ("Activation functions (SiLU, GELU)", "network", "the nonlinearity after each convolution", "not tested", "an architecture detail with small, inconsistent gains at this size; would cost a 100-epoch step"),
     ("Batch size", "optimization", "images per update", "not tested", "mostly a speed knob; its effect on accuracy is tied to the learning rate (Goyal et al. 2017), already tuned"),
-    ("Mixed precision", "optimization", "16-bit arithmetic for speed", "not tested", "no speed-up measured here (4.27 against 4.29 s per epoch)"),
+    ("Mixed precision", "optimization", "16-bit arithmetic for speed", "not tested", "no speed-up measured on the 1.97M network (4.27 against 4.29 s per epoch)"),
     ("AutoAugment / RandAugment", "data", "learned or searched augmentation policies", "not tested", "TrivialAugment represents the family with no knobs"),
     ("Early stopping / best epoch", "optimization", "stops or restores the best epoch", "not tested", "deliberately not used: the protocol scores the last epoch"),
     ("Other schedules (step decay, plateau, one-cycle)", "optimization", "other ways to lower the learning rate", "not tested", "cosine represents the family"),
@@ -744,3 +845,15 @@ CATALOG = [  # (tool, category, what it does, where tested, verdict)
 ]
 catalog_table = pd.DataFrame(CATALOG, columns=["tool", "category", "what it does", "where tested", "verdict"])
 print(catalog_table.to_string(index=False))
+
+# %% [markdown]
+# ## WHAT WE LEARNED
+#
+# By part of the pipeline, the validation gains from the start add up as follows (sums of the differences between consecutive rows of the table). The network (batch normalization, size) gave about +6.8 points (coarse) and +12.1 (fine); the optimization (learning rate, epochs, cosine schedule, weight decay) about +9.3 and +8.4; the input data tools (Cutout, TrivialAugment) about +1.0 and +0.7; the prediction (the mirror trick) +0.8 and +1.0. Nearly all the gain came from the network and the optimization; the input data tools together gave about one point, and the prediction about another.
+# 1. Every tool seems to have a regime where it pays. This is our reading, not tested tool by tool: the cosine schedule was dropped at 40 epochs and paid at 100, and weight decay paid once the network memorized.
+# 2. A tuned retest can change a verdict, and the reason is probably what changed since chapter 1. Batch normalization, the learning rate, the cosine schedule and weight decay went from dropped to kept, probably because of a bigger network, a longer budget and a tuned value. Dropout stayed dropped.
+# 3. Late tools give little. After the size, the schedule and the decay, SGD, dropout and EMA gave nothing, Cutout and TrivialAugment a little, and MixUp lost.
+# 4. The budget and the size are part of every verdict. MixUp may work with 300 epochs. Five of our pilot picks sit at the edge of their grid (the size, S = 10, SGD at 0.2, dropout 0.3, Cutout of 16), so a larger value was not tried and may be better; each pilot is one seed.
+# 5. The test set is the honest number, and ours is within 0.2 points of the validation score.
+#
+# The cap now binds: 4.77 million parameters and 8 convolutions. The network memorizes the training set, and after weight decay the regularizers we tried gave little or nothing more. The natural next move is a bigger and deeper network: in the size pilot, the bigger networks did better. But the cap is there for a reason. Plain stacks of convolutions get harder to train as they get deeper: on CIFAR-10, He et al. (2016) found a 56-layer plain network worse than a 20-layer one, even on the training set. In chapter 2 we add residual connections, the change that removes that obstacle, and we test them with the same rule.
