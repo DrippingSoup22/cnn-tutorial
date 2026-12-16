@@ -201,14 +201,17 @@ class DownsampleShortcut(keras.layers.Layer):
 
 
 def convolution(x, width, stride=1):
+    """A 3x3 convolution with "same" padding."""
     return keras.layers.Conv2D(width, 3, strides=stride, padding="same", use_bias=False)(x)  # BN follows: no bias
 
 
 def batch_norm(x):
+    """Batch normalization over the channels."""
     return keras.layers.BatchNormalization(axis=1)(x)  # axis=1: the channels in channels_first
 
 
 def relu(x):
+    """The ReLU activation."""
     return keras.layers.ReLU()(x)
 
 
@@ -288,13 +291,13 @@ def count_convolutions(build_model, num_classes=100):
 # _TODO writer: a check by hand. A convolution with a 3x3 kernel that has only its centre tap (the identity) and stride 2, "same" padding, picks input pixels 1, 3, 5, ...; `1::2` agrees, `::2` does not (it would shift the shortcut by one pixel against the convolution path)._
 
 # %%
-ramp = np.arange(8, dtype="float32").reshape(1, 1, 1, 8) * np.ones((1, 1, 8, 1), dtype="float32")  # pixel value = column
+ramp = np.arange(64, dtype="float32").reshape(1, 1, 8, 8)  # pixel value = 8 * row + column: both axes are checked
 centre_tap = np.zeros((3, 3, 1, 1), dtype="float32")
 centre_tap[1, 1, 0, 0] = 1.0  # the kernel that copies the pixel under its centre
 strided = keras.ops.convert_to_numpy(keras.ops.conv(ramp, centre_tap, strides=2, padding="same"))
 shortcut_out = keras.ops.convert_to_numpy(DownsampleShortcut()(ramp))
-print("strided 'same' convolution, centre tap, row 0:", strided[0, 0, 0])
-print("DownsampleShortcut, pixels 1::2, row 0:      ", shortcut_out[0, 0, 0], "| ::2 would give", ramp[0, 0, 0, ::2])
+print("strided 'same' convolution, centre tap:\n", strided[0, 0])
+print("DownsampleShortcut, pixels 1::2:\n", shortcut_out[0, 0], "\n::2 would give:\n", ramp[0, 0, ::2, ::2])
 assert np.array_equal(strided[0, 0], shortcut_out[0, 0]), "the shortcut is not aligned with the strided convolution"
 assert shortcut_out.shape == (1, 2, 4, 4) and not shortcut_out[0, 1].any(), "doubled width, the new channels are zeros"
 
@@ -408,9 +411,11 @@ def guard(experiment):
     run = experiment["result"].runs_for("fine")[0]
     accuracy = evaluate_run(run.experiment_name, "fine", run.seed, experiment["build_model"],
                             datasets["fine"]["validation"], RUNS_DIR)
-    assert abs(accuracy - run.validation_accuracy) < 1e-3, (
+    # Compiled training and eager evaluation can differ by an image or two; a wrong factory scores near chance.
+    assert abs(accuracy - run.validation_accuracy) < 2e-3, (
         f"{run.experiment_name}: re-evaluated {accuracy:.4f}, saved {run.validation_accuracy:.4f}: wrong factory?")
-    print(f"guard {run.experiment_name}: re-evaluated {100 * accuracy:.2f}%, saved {100 * run.validation_accuracy:.2f}%")
+    print(f"guard {run.experiment_name}: re-evaluated {100 * accuracy:.2f}%, saved {100 * run.validation_accuracy:.2f}% "
+          f"(difference {100 * (accuracy - run.validation_accuracy):+.2f} points)")
 
 
 guard(experiments[0])
@@ -433,8 +438,11 @@ def print_starting_loss(config):
         keras.utils.set_random_seed(0)
         keras.backend.clear_session()
         model = model_builder(config)(dataset.num_classes)
-        images, labels = next(iter(torch.utils.data.DataLoader(dataset, batch_size=1000)))
-        training_loss = float(keras.ops.convert_to_numpy(LOSS(labels, model(images, training=True))))
+        images, labels = next(iter(torch.utils.data.DataLoader(dataset, batch_size=256)))
+        with torch.no_grad():  # batch statistics are still used; without it the graph of a 56-layer net takes ~10 GB
+            training_loss = float(keras.ops.convert_to_numpy(LOSS(labels, model(images, training=True))))
+        del model
+        torch.cuda.empty_cache()
         print(f"{label_type:>6}: ln({dataset.num_classes}) = {math.log(dataset.num_classes):.2f} | loss of the untrained model: "
               f"inference mode {inference_loss:.2f}, training mode (batch statistics) {training_loss:.2f}")
 
@@ -802,7 +810,7 @@ print(steps_table().to_string())
 print("final comparison (TTA, chapter 2 final against chapter 1.5 final):", final_decision.reason, "|", final_reading)
 
 # %%
-figure = plot_steps([e["result"] for e in experiments], [e["kept"] for e in experiments])
+figure = plot_steps([e["result"] for e in experiments], [e["part"] == "B" and e["kept"] for e in experiments])  # demos and the reference are not kept steps
 
 # %% [markdown]
 # ## THE TUTORIAL TABLE
@@ -816,6 +824,7 @@ CHAPTER15_TEST = {"coarse": 84.9, "fine": 75.4, "coarse_ensemble": 86.2, "fine_e
 
 
 def percent_mean(accuracies):
+    """The mean of accuracies, in percent, one decimal."""
     return f"{100 * np.mean(accuracies):.1f}"
 
 
