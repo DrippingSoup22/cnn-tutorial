@@ -15,12 +15,20 @@
 # # CNN TUTORIAL:<br>TRAINING CONVOLUTIONAL NETWORKS ONE CHANGE AT A TIME
 # ## CHAPTER 2: RESNET FROM SCRATCH
 #
-# _TODO writer: opening. Where chapter 1.5 stopped (the size cap binds, the bigger network did better, it memorizes its training set: its limit is generalization, NOT degradation); deeper plain stacks are known to be hard to train, which an 8-layer network never met; the question: can depth pay if the network can easily do nothing? The plan in five lines._
+# In chapter 1.5 we pushed a plain stack of convolutions as far as it would go. It ended at 85.1% (coarse labels) and 75.4% (fine labels) on the validation set with the mirror trick (averaging the prediction of each image and its mirror image: flip test-time augmentation, "TTA" in the tables), and at 84.9% and 75.4% on the test set. Its curves said that the network now memorizes its training set: capacity had worked, the regularizers were spent, and the size cap (about 5 million parameters, at most 9 convolutions) was binding. In the size pilot the biggest network won, so the next gain should come from a bigger and deeper network.
+# Two things stand in the way. Growing a plain network is expensive: one more 512-wide convolution costs 2.4 million parameters. And plain stacks are known to get harder to train as they get much deeper: on CIFAR-10, He et al. (2016, Fig. 1 and 6) found a 56-layer plain network with a higher training error than a 20-layer one. Our 8-layer network never met that problem. Its trouble was generalization, not training.
+# The question of this chapter is whether depth can pay if the network can easily do nothing. A residual connection (a shortcut) adds the input of a block to its output, so a block that has learned nothing useful still passes its input on. We go in five parts. The first three change the network; the last two compare it with chapter 1.5's network and test it:
+# 1. Part A: repeat the degradation experiment of He et al. on our data, with plain and residual networks of 20 and 56 layers;
+# 2. Part B, step 1: pre-activation blocks, a rearranged block;
+# 3. Part B, step 2: the size, depth against width, up to the size cap;
+# 4. the final comparison with chapter 1.5's network;
+# 5. the ensemble of the seeds and the test set.
 
 # %% [markdown]
 # ## SETUP
 #
-# _TODO writer: Keras 3 on PyTorch, channels_first, the environment variables (runs folder, prefix, epochs, compiled training), the size cap (about 5 million parameters, no limit on the number of convolutions: lifting it is the point)._
+# The setup is that of the earlier chapters: Keras 3 on the PyTorch backend, the `channels_first` image layout, and the backend chosen before Keras is imported. Environment variables let us run the notebook without editing it: they set the runs folder, the experiment prefix (`02`), the number of epochs (100) and compiled training (on). A run with another number of epochs must use its own runs folder, because chapter 1.5's cached network is valid at 100 epochs only.
+# Two things are new. The size cap stays at about 5 million parameters, but there is no limit on the number of convolutions: lifting it is the point of the chapter. And training is compiled: Keras hands the training step to `torch.compile`, which fuses many small operations into fewer, larger ones. A network of 56 thin layers spends most of its time launching small operations, so this makes it faster. It is a speed setting, not a change of the experiment, and its price is a compile time at the start of every run, which we report with each experiment.
 
 # %%
 import os
@@ -100,7 +108,7 @@ print(f"experiment prefix: {PREFIX} | epochs: {EPOCHS} | warmup: {WARMUP_EPOCHS}
 # %% [markdown]
 # ## DATA
 #
-# _TODO writer: the same data and the same training pipeline as chapter 1.5's final model (crop and flip, TrivialAugment, Cutout 16). It is built once: from here on the data never changes._
+# The data and the training pipeline are those of chapter 1.5's final model: the same stratified split (45,000 training, 5,000 validation and 10,000 test images), the same channel statistics from the training images, both label sets, and the same augmentation, a random crop and flip, then TrivialAugment, then Cutout of 16 (a square of the image erased and filled with the mean colour). The data is built once. From here on it never changes, so any difference between two experiments comes from the network.
 
 # %%
 cifar = load_cifar100()
@@ -126,12 +134,18 @@ print("updates per epoch:", STEPS_PER_EPOCH, "| total updates per run:", EPOCHS 
 # %% [markdown]
 # ## THE PLAN AND THE RULES
 #
-# _TODO writer: the plan (Part A: the degradation experiment on the classic CIFAR pair; Part B: a chain from ResNet-56 toward the best residual network under the cap; the final comparison with chapter 1.5's network, the ensemble, the test set). The rules of chapters 0 to 1.5 (the keep-or-drop rule, pilots, 3 seeds, both label sets). What is new: the recipe is chapter 1.5's final recipe, fixed and never tuned here (the architecture is the only new thing); the readings of Part A and of the final comparison are fixed before any result (printed below when they apply); compiled training is a speed setting, not a change of the experiment._
+# The rules are those of chapters 0 to 1.5. Every experiment trains 3 seeds on both label sets, coarse (20 classes) and fine (100 classes). A change is kept if it is better than the noise (two pooled standard deviations) on at least one label set and worse on none. A pilot (one seed, fine labels only, 100 epochs) picks the value of a knob; it is a rough choice, and the 3-seed experiment that follows decides.
+# Three things are new, all fixed before we saw any result.
+# 1. The recipe is chapter 1.5's final recipe, fixed and never tuned here: the architecture is the only new thing. SGD, He initialization, MixUp, EMA, dropout and the budget had their steps in chapter 1.5 and are not tested again.
+# 2. The readings are fixed in advance. Part A is a demonstration, not a chain: its four comparisons are printed with their thresholds, and what each outcome will mean is written down before the numbers. The same goes for the final comparison. If the residual network is kept against chapter 1.5's network (none worse, one better), we say that it beats our best plain network within the same cap. If it is the same on both label sets, or mixed with none worse, we say that it is not shown to beat it. If it is worse on one, we say that our best plain network is still better.
+# 3. Training is compiled, as the setup said.
+# Part B is a chain, as in chapters 1 and 1.5. It starts from ResNet-56, unless Part A's comparison (d) says that ResNet-56 is worse than ResNet-20 on at least one label set; then it starts from ResNet-20. We wrote that contingency down before the run.
 
 # %% [markdown]
 # ## THE RECIPE AND THE FACTORIES
 #
-# _TODO writer: Adam 0.002, 5 warmup epochs then cosine to 0, 100 epochs, decoupled weight decay from the total shrink S = 10, label smoothing 0.1, Glorot initialization, batch 128, 8 workers. Compiled training: one sentence (a speed setting; the evaluation guard below shows that compiled training and eager evaluation agree). The chapter 1.5 reference is eager: it is a cached definition._
+# The recipe is chapter 1.5's, copied: Adam with a peak rate of 0.002, 5 warmup epochs and then a cosine decay to 0, 100 epochs, decoupled weight decay set by the total shrink S = 10 (printed below: wd 0.285, and exp(-S) = 0.00005, the fraction of its size a weight would keep if no gradient pushed back), label smoothing 0.1, Glorot initialization (the Keras default), a batch of 128 and 8 loader workers.
+# Compiled training is one more setting, and the evaluation guard below shows that compiled training and eager evaluation agree. Chapter 1.5's network, loaded below, was trained eagerly: it is a cached definition and stays as it was.
 
 # %%
 def weight_decay_of(shrink):
@@ -183,7 +197,10 @@ def train_experiment(name, build_model, seeds=SEEDS, label_types=LABEL_TYPES, ji
 # %% [markdown]
 # ## THE NETWORK FAMILY
 #
-# _TODO writer: the CIFAR layout of He et al. 2016, section 4.2: a stem, three stages of widths (w, 2w, 4w) with `blocks` blocks each, strided convolutions instead of max pooling, global average pooling, one Dense layer. Depth = 6 x blocks + 2. The block, post-activation (conv-BN-ReLU-conv-BN, add, ReLU) and pre-activation (He et al. 2016b, Fig. 4e: BN-ReLU-conv-BN-ReLU-conv, add; the stem keeps its BN-ReLU shared by both paths, the first block skips its own, a final BN-ReLU before the pooling). The shortcut, option A: identity, and where a block halves the size and doubles the width, every second pixel kept and zero channels appended (no parameters, so a residual network has exactly its plain twin's parameter count). One sentence: He 2016b's pre-activation CIFAR networks are bottleneck networks with projection shortcuts; option A with pre-activation basic blocks is our combination._
+# A residual network is built from blocks. We follow the CIFAR layout of He et al. (2016, section 4.2). A stem (one 3x3 convolution) comes first, then three stages whose widths are w, 2w and 4w, with `blocks` blocks each. A stage halves the image with a stride-2 convolution instead of max pooling, and the network ends with global average pooling and one Dense layer. A block has two 3x3 convolutions, so the depth is 6 x blocks + 2: 20 layers for 3 blocks, 56 for 9. This is a new family for us: narrower, much deeper, no hidden Dense layer.
+# The block comes in two forms. In the post-activation form of the original paper, it is convolution, batch normalization (BN), ReLU, convolution, BN, then the addition of the shortcut, then a ReLU. In the pre-activation form (He et al. 2016b, Fig. 4(e)) it is BN, ReLU, convolution, BN, ReLU, convolution, then the addition, with nothing after it: the shortcut path carries the signal untouched all the way. Following that paper's appendix, the stem keeps its own BN and ReLU, shared by both paths, so the first block skips its first BN and ReLU, and a final BN and ReLU come before the pooling. The plain twin of a network is the same layers without the addition.
+# The shortcut is option A of He et al. (2016, sections 4.1 and 4.2): the identity, and where a block halves the image and doubles the width, every second pixel is kept and as many zero channels are appended. It has no parameters, so a residual network has exactly its plain twin's number of parameters. It is a small custom layer, because the compiler crashes on a Keras `Lambda` layer.
+# One note on sources: the CIFAR networks of He et al. (2016b) with 164 and 1001 layers are bottleneck networks with projection shortcuts where the size changes, and their ResNet-110 uses two-convolution blocks. Pre-activation two-convolution blocks with option A are our own combination.
 
 # %%
 class DownsampleShortcut(keras.layers.Layer):
@@ -288,7 +305,7 @@ def count_convolutions(build_model, num_classes=100):
 # %% [markdown]
 # ### The shortcut keeps the right pixels
 #
-# _TODO writer: a check by hand. A convolution with a 3x3 kernel that has only its centre tap (the identity) and stride 2, "same" padding, picks input pixels 1, 3, 5, ...; `1::2` agrees, `::2` does not (it would shift the shortcut by one pixel against the convolution path)._
+# A check by hand, because an off-by-one here would be silent. In a strided convolution with `same` padding, the output pixel i is centred on input pixel 2i + 1 (Keras pads 0 before and 1 after on an even size). A kernel with only its centre tap is the identity, so a 3x3 convolution of that kind with stride 2 must pick the same pixels as the shortcut. The input is a ramp whose value is 8 x row + column, so a shift on either axis shows. The two grids below agree, starting at 9, which is row 1, column 1, and the pixels `::2` (starting at 0) would not: the shortcut would sit one pixel up and to the left of the convolution path.
 
 # %%
 ramp = np.arange(64, dtype="float32").reshape(1, 1, 8, 8)  # pixel value = 8 * row + column: both axes are checked
@@ -304,7 +321,8 @@ assert shortcut_out.shape == (1, 2, 4, 4) and not shortcut_out[0, 1].any(), "dou
 # %% [markdown]
 # ### The configuration and the parameter counts
 #
-# _TODO writer: a network is a configuration with three entries: `size` = (blocks per stage, base width), `residual` (shortcuts or not: the plain twin) and `preactivation`. Every step of the chapter changes exactly one entry; `one_key_change` asserts it. Part A's depth change is the `size` entry, Part B's size step changes the same entry._
+# A network is a configuration with three entries: `size`, the pair (blocks per stage, base width), `residual` (shortcuts or not: the plain twin) and `preactivation`. Every step of the chapter changes exactly one entry, and `one_key_change` asserts it. Part A's depth change and Part B's size step change the same entry, `size`.
+# The table counts the parameters of the networks we will meet, with 100 and 20 classes. The code asserts that each count equals the formula, the pre-activation network and the plain twin, and that none is over the size cap. The residual ResNet-20 has 276,948 parameters and ResNet-56 has 862,932, both far under it.
 
 # %%
 PLAIN20 = {"size": (3, 16), "residual": False, "preactivation": False}
@@ -351,7 +369,8 @@ print("Part A networks: plain and residual twins have the counts of the first tw
 # %% [markdown]
 # ## THE REFERENCE: CHAPTER 1.5'S FINAL NETWORK
 #
-# _TODO writer: chapter 1.5's final network is loaded, not re-run: its definition is rebuilt exactly and `run_experiment` finds the cached runs (the harness raises if the definition differs in any detail, so a hit proves it is the same experiment). It was trained eagerly; everything new in this chapter is compiled. Run alone on an empty runs folder it would train (6 runs, about 40 minutes): one sentence. Its description: 4 stages x 2 convolutions, widths (64, 128, 256, 512), BN, max pooling, GAP, Dense(128), 4.77M parameters._
+# Chapter 1.5's final network is loaded, not trained again. Its definition is rebuilt exactly and `run_experiment` finds the cached runs; the harness raises an error if the definition differs in any detail, so a cache hit proves it is the same experiment. Run alone on an empty runs folder, the cell would train it: 6 runs, about 40 minutes.
+# Its description: 4 stages of 2 convolutions with widths (64, 128, 256, 512), batch normalization, max pooling, global average pooling and a Dense layer of 128 units, 4,769,700 parameters (fine labels). It was trained eagerly; everything new in this chapter is compiled. Without the mirror trick it reaches 84.3% (coarse) and 74.4% (fine) on the validation set.
 
 # %%
 def build_cnn(num_classes, size, initialization, batch_norm, dropout_rate, mean, std):
@@ -403,7 +422,7 @@ print(f"{REFERENCE_NAME}: {parameter_count(reference_result_15):,} parameters (f
 # %% [markdown]
 # ## THE EVALUATION GUARD
 #
-# _TODO writer: plain and residual twins have the same weights, the same shapes, the same order and the same layer names (`Add` and the shortcut hold no weights), so loading a run with the wrong factory would succeed silently and score garbage. Each experiment keeps its own builder; before any evaluation of saved runs (clean training accuracy, TTA, ensemble, test), one run is re-evaluated eagerly without TTA and must reproduce the accuracy saved at the end of its training to within 0.001. It also shows that compiled training and eager evaluation agree._
+# Plain and residual twins have the same weights, the same shapes, the same order and the same layer names (the addition and the shortcut hold no weights). Loading a saved run with the wrong factory would therefore succeed silently and score garbage. So each experiment keeps its own builder, and before any evaluation of saved runs (clean training accuracy, mirror trick, ensemble, test) one run is evaluated again, eagerly and without the trick. It must reproduce the accuracy saved at the end of its training to within 0.002. This also shows that compiled training and eager evaluation agree. The guard has passed for chapter 1.5's network: 74.50% again, the same as saved.
 
 # %%
 def guard(experiment):
@@ -423,7 +442,7 @@ guard(experiments[0])
 # %% [markdown]
 # ## THE EXPERIMENT BOOKKEEPING
 #
-# _TODO writer: short. `run_step` changes one entry, trains the 6 runs, prints the change in parameters, draws the curves with the reference in dashed grey, applies the rule and updates the chain; `pilot` is the small, rough tuning of chapters 1 and 1.5 (one seed, fine labels only, 100 epochs, the best final validation accuracy wins, the current value is never a candidate)._
+# Three helpers, kept short. `run_step` changes one entry of the configuration, trains the 6 runs, prints the change in parameters and the speed, draws the curves with the reference as a dashed grey line, applies the rule and updates the chain. `pilot` is the small, rough tuning of chapters 1 and 1.5: one seed, fine labels, 100 epochs, the best final validation accuracy wins, and the current value is never a candidate. `print_starting_loss` is the check of chapter 1 (an untrained network should score about ln K) in two modes: inference mode, which uses batch normalization's initial moving statistics, and training mode, which uses the statistics of the batch. The first update sees the second one.
 
 # %%
 def print_starting_loss(config):
@@ -517,15 +536,22 @@ def run_step(name, change, check_starting_loss=False):
 # %% [markdown]
 # # PART A: THE DEGRADATION PROBLEM
 #
-# _TODO writer: the experiment of He et al. 2016 (their Fig. 1 and 6) repeated on our data: plain networks of 20 and 56 layers, and the same two with shortcuts. The prediction, and the readings fixed in advance (printed below after the four comparisons). Which part of the pipeline: the network._
+# This part changes the network, and only the network. We repeat the experiment of He et al. (2016, Fig. 1 and 6) on our data: plain networks of 20 and 56 layers, and the same two with shortcuts.
+# Our prediction, from the paper: the deeper plain network will be worse than the shallow one, even on the training images, and shortcuts will fix it. We add a risk: with batch normalization, Adam, a cosine schedule and strong augmentation, the gap may be small or even reversed. The readings for each outcome are written down below, before any number.
+# The four networks are four corners of one square. Each pair of neighbours differs by exactly one entry of the configuration, depth or shortcuts. No step is kept or dropped here; Part B starts after it.
 
 # %% [markdown]
 # ## A1: PLAIN20, THE CIFAR LAYOUT
 #
-# _TODO writer: what differs from chapter 1.5's network (strided convolutions instead of max pooling, no hidden Dense, narrower and much deeper, 17 times fewer parameters) and why we switch: it is the layout of the paper whose experiment we repeat, and deepening our own network would blow the cap. Not compared with chapter 1.5 by the rule (a different family): the numbers are printed side by side for information. The starting loss: the head is new (GAP, then Dense K, no hidden layer)._
+# This is the network of the paper's CIFAR experiment: ResNet-20 without its shortcuts, 20 layers with 16, 32 and 64 filters. It differs from chapter 1.5's network in four ways: strided convolutions instead of max pooling, no hidden Dense layer, a much narrower and deeper stack, and 17 times fewer parameters (276,948 against 4,769,700). We switch because this is the layout of the paper whose experiment we repeat, and because making our own network that deep would blow the size cap. The two families are not compared by the rule: the numbers are printed side by side, for information.
+# The head is new (global average pooling, then one Dense layer), so we check the starting loss.
 
 # %%
 print_starting_loss(PLAIN20)
+
+# %% [markdown]
+# The check passes in both modes: 3.00 and 3.09 for 20 classes (ln 20 = 3.00), 4.61 and 4.67 for 100 (ln 100 = 4.61).
+# The first number is inference mode and the second is training mode. For a plain network they agree. That will not stay true for the residual network of step B1.
 
 # %%
 def run_demo(name, config):
@@ -546,33 +572,53 @@ print(f"for information, chapter 1.5's final network: {parameter_count(reference
       f"fine {100 * reference_result_15.mean_validation_accuracy('fine'):.1f}% | {speed_note(reference_result_15)}")
 
 # %% [markdown]
+# The new network reaches 72.9% (coarse) and 58.5% (fine) on the validation set, at 2.19 s per epoch and 255 s per run. Of those 255 s, 36 are beyond the 100 epochs: mostly the compile. Chapter 1.5's network, loaded as it was trained, scores 84.3% and 74.4% at 3.96 s per epoch (eager). It is a much bigger network and the numbers are for information only.
+# In the figure the validation accuracy is mostly at or below the training accuracy, and noisy, for the first 60 epochs or so, and above it only in the last third: the training images are augmented and the validation images are not, and the validation curve settles only as the cosine schedule brings the rate down. The validation curve is flat from about epoch 93, while the training curve is still rising at epoch 100. This is our baseline for the square.
+
+# %% [markdown]
 # ## A2: PLAIN56, DEPTH WITHOUT SHORTCUTS
 #
-# _TODO writer: the change is the `size` entry, (3, 16) to (9, 16). Which part: the network. The risk, stated before the run: with BN, Adam, a cosine schedule and strong augmentation the gap may be small or reversed (plain-56 has three times the parameters of plain-20)._
+# The change is the `size` entry, from (3, 16) to (9, 16): the same layers, three times as many blocks, and 862,932 parameters instead of 276,948. This step changes the network.
+# The risk we wrote down is on the table. With batch normalization and strong augmentation, plain-56 may do about as well as plain-20, or better, since it has three times the parameters.
 
 # %%
 plain56_result = run_demo("plain56", PLAIN56)
 
 # %% [markdown]
+# Plain-56 reaches 40.4% (coarse) and 34.9% (fine), at 5.76 s per epoch and 671 s per run (95 s beyond the epochs). That is far below plain-20's 72.9% and 58.5%. The deeper network has three times the parameters, and it is much worse. Is that the price of depth, or something a change in the block can fix? He et al. propose a fix: shortcuts.
+
+# %% [markdown]
 # ## A3: RESNET20, SHORTCUTS AT 20 LAYERS
 #
-# _TODO writer: the change is the `residual` entry, False to True: a block learns a correction F(x) added to x, so doing nothing (F = 0) is easy. No parameters are added._
+# The change is the `residual` entry, from False to True: a shortcut around each block. A block now computes x + F(x), where F is its two convolutions, instead of F(x) alone. It learns a correction to its input, so doing nothing (F = 0) is easy, and a deeper network could in principle copy a shallower one. No parameters are added. This step changes the network.
 
 # %%
 resnet20_result = run_demo("resnet20", RESNET20)
 
 # %% [markdown]
+# ResNet-20 reaches 75.4% and 60.5%, against 72.9% and 58.5% for plain-20. It costs 2.33 s per epoch against 2.19, and 277 s per run (44 s beyond the epochs).
+
+# %% [markdown]
 # ## A4: RESNET56, SHORTCUTS AT 56 LAYERS
 #
-# _TODO writer: the change is the `residual` entry of plain56 (equivalently, the `size` entry of resnet20)._
+# The change is the `residual` entry again, this time on plain-56 (equivalently, the `size` entry of ResNet-20): the same 56 layers, with a shortcut around each block, and still 862,932 parameters. This step changes the network.
 
 # %%
 resnet56_result = run_demo("resnet56", RESNET56)
 
 # %% [markdown]
+# ResNet-56 reaches 80.2% (coarse) and 68.5% (fine), at 6.05 s per epoch and 715 s per run (110 s beyond the epochs): the best network of the square. The four comparisons say how much of that is the shortcuts and how much is the depth.
+
+# %% [markdown]
 # ## THE FOUR COMPARISONS
 #
-# _TODO writer: what degradation is and is not: not overfitting (training is worse too) and, with BN, not vanishing gradients (He et al. 2016, section 4.1, verify the plain networks' signals are healthy with BN and conjecture exponentially low convergence rates). The readings fixed in advance (protocol 5), printed with the numbers below._
+# Degradation is the finding that a deeper plain network is worse than a shallow one even on the training set. That sets it apart from two things it might be confused with. It is not overfitting, because overfitting means a good fit to the training set and a poor one to new images. And, with batch normalization, it is not vanishing gradients. He et al. (2016, section 4.1) argue that their plain networks, trained with batch normalization, have forward signals with non-zero variance, and they verify that the backward gradients have healthy norms. They conjecture instead that deep plain networks may have exponentially low convergence rates. We do not settle the cause here.
+# The comparisons are four, all by the rule, with their thresholds printed:
+# (a) plain-56 against plain-20: depth without shortcuts;
+# (b) ResNet-20 against plain-20: shortcuts at 20 layers;
+# (c) ResNet-56 against plain-56: shortcuts at 56 layers, the only pair that differs by the shortcuts alone at depth;
+# (d) ResNet-56 against ResNet-20: depth with shortcuts.
+# The readings, fixed in advance. For (a): worse means degradation reproduced. Same means not shown at 56 layers with our recipe, and the text would say how much less it shows. Better means not reproduced, with a guess that the three times larger network wins under strong regularization. In every case the chapter continues to Part B. Comparison (c) is the evidence for what shortcuts do at depth, because it is the pair that differs by the shortcuts alone at 56 layers. (b) differs by them alone too, at 20 layers; (b) and (d) are told as they come.
 
 # %%
 demos = {experiment["name"]: experiment for experiment in experiments if experiment["part"] == "A"}
@@ -612,9 +658,16 @@ figure = plot_experiment_comparison([demos[name]["result"] for name in PART_A], 
 figure = plot_experiment_comparison([demos[name]["result"] for name in PART_A], metric="val_accuracy")
 
 # %% [markdown]
+# The degradation is reproduced, and much more strongly than we feared: (a) is worse on both label sets, by 32.5 points (coarse, threshold 4.5) and 23.6 (fine, threshold 0.4). The first figure shows why. Plain-56's training accuracy (on augmented images) climbs slowly and ends at about 0.31 (coarse) and 0.25 (fine), against about 0.60 and 0.46 for plain-20. So it is not overfitting: the deeper network is worse on the training images too. It is also not stuck: its curve is still rising when the learning rate reaches 0. Whether that means slower or worse we cannot tell from a fixed budget, and He et al. compare at a fixed budget as well.
+# Our gap is much larger than the one in the paper. We do not know why. A guess, not tested: our recipe (Adam, a strong weight decay, heavy augmentation, Glorot initialization, 100 epochs) differs from the paper's SGD recipe and may hit a deep plain network harder. One more honest note: plain-56's three coarse seeds disagree (a standard deviation of 3.1 points on the validation accuracy), while the fine seeds agree (0.2).
+# Comparison (c) is the clean one: the same 56 layers with shortcuts are better by 39.8 points (coarse, threshold 4.5) and 33.6 (fine, threshold 1.0). Here the shortcuts alone change the network, and they turn the worst network of the square into the best.
+# Comparison (b) is modest: at 20 layers the shortcuts help by 2.4 points (coarse, threshold 0.9) and 2.0 (fine, threshold 1.3), better on both. Comparison (d) is the one the chapter hoped for: with shortcuts, depth pays, by 4.8 points (coarse, threshold 0.7) and 8.1 (fine, threshold 1.6). In the validation figure ResNet-56 pulls clear of ResNet-20 only in the last third of the run, while in the training figure it is ahead from about epoch 15.
+# Since (d) is not worse, Part B starts from ResNet-56.
+
+# %% [markdown]
 # ## TRAINING ACCURACY WITHOUT AUGMENTATION
 #
-# _TODO writer: the cleanest view of "worse even on training" (a diagnosis, not judged by the rule): the saved models scored on the training images with no augmentation. Mean ± std over the 3 seeds._
+# The cleanest view of "worse even on training" is the training accuracy without augmentation: the saved models scored on the training images exactly as they are. It is a diagnosis, not a decision, so the rule does not judge it. The table gives the mean and standard deviation over the 3 seeds, next to the validation accuracy. The guard runs first for each network.
 
 # %%
 clean_training_datasets = {
@@ -647,9 +700,13 @@ print(pd.DataFrame(clean_rows).T.to_string())
 del clean_training_datasets
 
 # %% [markdown]
+# Plain-56 fits the training set worse than plain-20 on both label sets: 41.8% against 77.8% (coarse) and 37.1% against 64.2% (fine). ResNet-56 fits it best: 87.9% and 77.6%. The guard differences are at most 0.06 points, so the right builders were used.
+# The gap between clean training and validation accuracy says what kind of problem each network has. Plain-56's is 1.4 points (coarse) and 2.2 (fine): it has not learned the training set, let alone memorized it. The gap of ResNet-56 is 7.7 and 9.1 points, the largest of the four, but far from the 1.00 training accuracy that chapter 1.5's network reached before its augmentation steps. In Part B we find out how far the same network can go.
+
+# %% [markdown]
 # # PART B: BUILDING TOWARD THE BEST RESIDUAL NETWORK
 #
-# _TODO writer: a chain, as in chapters 1 and 1.5: one change per step, the pilot, the main experiment of 3 seeds on both label sets, the rule. Its start is resnet56, unless comparison (d) is `worse` on at least one label set, then resnet20 (a contingency fixed in advance)._
+# A chain, as in chapters 1 and 1.5: one change per step, each tuned by a pilot where it has a knob, the main experiment with 3 seeds on both label sets, and the rule. Comparison (d) was better on both label sets, so the chain starts from ResNet-56 (printed below). Its two steps both change the network.
 
 # %%
 d_is_worse = "worse" in verdicts_of_comparison["d"].values()
@@ -661,15 +718,21 @@ print("start configuration:", current_config)
 # %% [markdown]
 # ## B1: PRE-ACTIVATION
 #
-# _TODO writer: He et al. 2016b: BN and ReLU move before each convolution, so the shortcut path carries the signal untouched all the way. Facts for the writer (critic-checked): CIFAR-10 ResNet-110 6.61 to 6.37, ResNet-164 5.93 to 5.46, ResNet-1001 7.61 to 4.92; CIFAR-100 ResNet-164 25.16 to 24.33, ResNet-1001 27.82 to 22.71 (test error %, original to pre-activation): the big gain is at 1001 layers, so at 56 a `same` is plausible (stated before the run). Section 4.2 also reports a higher training loss and a lower test error with pre-activation: relevant for reading the curves. Same parameters as the post-activation network (the table above). The starting loss of the new form. If dropped, B2's candidates are post-activation. Which part: the network._
+# This step changes the network, and only how a block is arranged: BN and ReLU move before each convolution, as described above, so that the shortcut path carries the signal untouched from the first block to the last. He et al. (2016b) report that it helps, but mostly at great depth: on CIFAR-10 their test error goes from 6.61 to 6.37 for ResNet-110, from 5.93 to 5.46 for ResNet-164 and from 7.61 to 4.92 for ResNet-1001; on CIFAR-100, from 25.16 to 24.33 for ResNet-164 and from 27.82 to 22.71 for ResNet-1001. The big gain is at 1001 layers. At 56 layers we therefore expect little, and we say so before the run. Their section 4.2 also notes a slightly higher training loss and a lower test error with pre-activation, which they read as a regularization effect, so the curves are worth a look.
+# The change adds no parameters: the count is the same as for the post-activation network, 862,932. The starting loss is checked again, because the network changed.
 
 # %%
 run_step("preactivation", {"preactivation": True}, check_starting_loss=True)
 
 # %% [markdown]
+# The starting-loss check does not pass in inference mode: 12.27 (coarse, ln 20 = 3.00) and 8.50 (fine, ln 100 = 4.61). In training mode it does: 3.16 and 4.66. Our explanation, which we did not test, goes as follows. At initialization the moving statistics of batch normalization are mean 0 and variance 1, so in inference mode it normalizes nothing (the moving statistics are the running averages BN keeps for inference). In a residual network the signal on the shortcut path is the sum of the outputs of every block, so its variance grows with depth, and the untrained network produces large logits (the scores before the softmax). Training mode uses the statistics of the batch itself, and the pre-activation network ends with a BN before the pooling, which is probably why training mode brings it back near ln K: what the first update sees is about right. In a check we made outside this notebook, the post-activation ResNet-56, which has no such final BN, stayed off in both modes (7.37 and 6.76 in training mode). So the check that matters at the start of training is the training-mode one, and it is shown here only for the pre-activation network. For plain-20 the two modes agree, probably because without the additions the signal stays small, so the logits start near 0.
+# The result is the same: coarse +0.2 points (threshold 0.8), fine -0.3 (threshold 1.1). Pre-activation reaches 80.4% and 68.3%, against 80.2% and 68.5%, at 5.99 s per epoch and 719 s per run. Dropped, as the paper's numbers suggested it might be at this depth.
+# In the figure the two validation curves end together, and the training accuracy ends where ResNet-56's did, about 0.69 and 0.57, so we do not see the regularization effect either. The new curve is smoother in the middle: the grey one has deep dips, for example near epoch 39 on the coarse labels. It is not enough to move the final number. The next step builds on the post-activation ResNet-56.
+
+# %% [markdown]
 # ## B2: NETWORK SIZE, DEPTH AGAINST WIDTH
 #
-# _TODO writer: the size cap again: up to about 5M parameters, no limit on convolutions. The pilot runs in the form kept in B1 (one seed, fine labels, 100 epochs, compiled). The equal-size pair: (5, 48), 4.18M, deeper and thinner, against (3, 64), 4.31M, shallower and wider; (9, 32) is the deepest, (2, 64) the smallest (Zagoruyko and Komodakis 2016: wider, shallower networks can match deep thin ones and train faster; the writer checks the exact claim). ResNet-110 thin is not a candidate (slow, 1.74M): catalog line. Which part: the network._
+# This step changes the network again: its size. The depth and width of the stages are one entry, `size`, and the cap is the same as in chapter 1.5, about 5 million parameters, with no limit on the number of convolutions. ResNet-56 has 862,932 parameters, so there is room to grow in both directions. The candidates, fixed in advance, are (blocks, base width) = (9, 32) with 3.42 million parameters, (5, 48) with 4.18 million, (3, 64) with 4.31 million and (2, 64) with 2.76 million. The middle two are the clean question: (5, 48) is deeper and thinner, (3, 64) shallower and wider, at almost the same size. (9, 32) is the deepest, (2, 64) the smallest. The pilot trains each for 100 epochs in the form we kept, post-activation, with one seed and the fine labels. ResNet-110 at the thin width is not a candidate: it is slow and has only 1.74 million parameters (see the catalog).
 
 # %%
 for size in SIZE_CANDIDATES:
@@ -678,13 +741,24 @@ for size in SIZE_CANDIDATES:
     print(f"candidate {size}: {parameters:,} parameters, {count_convolutions(model_builder({**current_config, 'size': size}))} convolutions")
 picked_size = pilot("size", "size", SIZE_CANDIDATES)
 
+# %% [markdown]
+# The pilot picks the shallow wide network and puts the deepest thin one last: 75.8% for (9, 32), 78.3% for (5, 48), 79.1% for (3, 64) and 77.1% for (2, 64). The pick is (3, 64), with 4,314,660 parameters, 19 convolutions and the shortest epoch of the three big ones (7.34 s, against 9.18 for (5, 48) and 9.26 for (9, 32)).
+# This is in line with what Zagoruyko and Komodakis (2016) found for residual networks: their abstract reports that a 16-layer wide network outperforms all previous deep residual networks, including thousand-layer ones, and they also found that, at a fixed width, accuracy rose from 16 to 28 layers and fell at 40, and that wide networks can match thin ones of the same size. They also report that wide networks train several times faster than very deep thin ones. Our pilot only points the same way, and we read it with care. It is one seed. The gap between (3, 64) and (5, 48) is 0.8 points, within what seeds do to each other here (Part A's standard deviations on the fine labels were 0.2 to 0.9), so those two are not really separated. The deepest candidate is a clearer loser: (9, 32) scored 1.3 points below (2, 64), which has fewer parameters and 13 convolutions.
+
 # %%
 run_step("size", {"size": picked_size})
 
 # %% [markdown]
+# The size step is kept, with the largest gain of Part B: coarse +6.4 points (threshold 0.7), fine +10.4 (threshold 1.0). Validation goes to 86.7% and 79.0%. The parameters grow from 862,932 to 4,314,660 (+3,451,728, five times) and an epoch takes 7.35 s instead of 6.05: the network is five times as large but has far fewer layers. A run takes 786 s, 52 of them beyond the epochs, mostly the compile.
+# The figure shows a validation curve well above the grey one almost from the start, and smooth, without the dips of ResNet-56's. The training accuracy ends at about 0.81 (coarse) and 0.74 (fine), below the validation accuracy, as in chapter 1.5's TrivialAugment step.
+# So the wide, shallow network uses its size well. We did not train a plain twin of it, so this step does not tell us how much the shortcuts contribute.
+
+# %% [markdown]
 # # THE FINAL COMPARISON
 #
-# _TODO writer: the headline. The chain's final network against chapter 1.5's final network, both with the flip TTA (TTA was kept in chapter 1.5 and is not judged again), by the rule. The comparison is unpaired, so conservative: one sentence. Without TTA printed for information, with the parameters, convolutions and s/epoch of both. The two networks differ in many ways (strided convolutions against max pooling, no hidden Dense, stem, depth, width, shortcuts): the comparison says which network is better, never that the shortcuts caused the gap; that evidence is comparison (c). If B2 was dropped, the final network is a 0.86M network against 4.77M: say "within the cap", never "at the same size"._
+# The headline. The chain's final network, ResNet-20 at base width 64 (4,314,660 parameters, 19 convolutions, option A shortcuts), goes up against chapter 1.5's final network (4,769,700 parameters, 8 convolutions), the best plain network we could build within the cap. Both are predicted with the mirror trick, which was kept in chapter 1.5 and is not judged again here, and the rule decides, with the reading fixed in advance (see the plan).
+# Two sentences of caution. The rule treats the two sets of accuracies as independent, although both were measured on the same validation images, which is conservative. And the two networks differ in many ways at once: strided convolutions against max pooling, no hidden Dense layer, a stem, depth, width and shortcuts. So this comparison can say which network is better, never that the shortcuts caused the gap. That evidence is comparison (c) of Part A.
+# The cell also prints the accuracy without the trick, for information, and the size and speed of both networks.
 
 # %%
 final = next(experiment for experiment in experiments if experiment["result"] is reference_result)  # the chain's end
@@ -733,13 +807,20 @@ speed_table = pd.DataFrame({
 }, index=[final_result.experiment_name, chapter15["result"].experiment_name])
 print(speed_table.to_string())
 
+# %% [markdown]
+# With the mirror trick, the residual network gets 87.5% (coarse) and 79.7% (fine) on the validation set, against 85.1% and 75.4% for chapter 1.5's network: +2.5 points (threshold 0.7) and +4.3 (threshold 0.6), better on both. The reading fixed in advance applies: the residual network beats our best plain network within the same cap. Without the trick the picture is the same, 86.7% against 84.3% and 79.0% against 74.4%.
+# The cost is the speed. As trained, the final network takes 7.35 s per epoch (compiled) and chapter 1.5's takes 3.96 s (eager). That is not the same setting. In a dev check we made, and which is not in this notebook, chapter 1.5's network trained compiled at about 2.7 s per epoch, so at equal settings the residual network costs about 2.7 times as much per epoch. Compiling and the other per-run work add about 50 s on top of the epochs: 786 s per run against 398 s. The final network also has fewer parameters (4.31 million against 4.77 million) and more than twice the convolutions (19 against 8). Whether the better network is worth the longer training is a decision for the reader's budget.
+
 # %%
 figure = plot_training_curves(final_result, reference=chapter15["result"])
 
 # %% [markdown]
+# In the figure the new validation curve follows the grey one until about epoch 60, and then pulls ahead and ends above it on both label sets, while the cosine schedule brings the rate down.
+
+# %% [markdown]
 # ## THE ENSEMBLE OF THE SEEDS (AN EXTRA)
 #
-# _TODO writer: as in chapter 1.5, the average of the 3 seeds' softmax (with TTA), on the validation set; the test set is touched once, below. No rule, one number._
+# As in chapter 1.5, the ensemble averages the softmax outputs of the 3 seeds of the final model, with the mirror trick on top. It is an extra: one number per label set, with no spread, so the rule cannot judge it. It costs three trained networks and three times the prediction time. The test set is touched once, below.
 
 # %%
 ensemble_validation = {
@@ -751,9 +832,12 @@ print("ensemble of the 3 seeds, validation, with TTA:",
       {label_type: f"{100 * accuracy:.1f}%" for label_type, accuracy in ensemble_validation.items()})
 
 # %% [markdown]
+# The ensemble reaches 88.8% (coarse) and 81.0% (fine) on the validation set, against 87.5% and 79.7% for a single model with the trick: +1.3 points on both, at three times the cost. In chapter 1.5 the ensemble added +1.3 and +1.8.
+
+# %% [markdown]
 # ## THE FINAL MODEL ON THE TEST SET
 #
-# _TODO writer: the one touch of the test set: chapter 2's final network (with TTA), its 3-seed ensemble and the fine models scored on the coarse classes. Chapter 1.5's test numbers are quoted, not recomputed (84.9 / 75.4; ensemble 86.2 / 77.1)._
+# The test set is touched once, here, for chapter 2's final network with the mirror trick, for the ensemble of its 3 seeds, and for its fine models scored on the 20 coarse classes by mapping each fine prediction to its superclass. Chapter 1.5's test numbers are quoted from its notebook, not recomputed: 84.9% and 75.4%, and 86.2% and 77.1% for its ensemble. As in chapter 1.5, the decisions of the chapter shared the validation set, so the test score is the honest one.
 
 # %%
 test_scores = evaluate_final_model(  # the one touch of the test set
@@ -780,9 +864,13 @@ print("accuracy as mean ± std over 3 seeds, with TTA (fine_as_coarse: the fine 
 print(final_table.to_string())
 
 # %% [markdown]
+# The test accuracy is 87.4% on the coarse labels and 79.9% on the fine labels, and the ensemble of the 3 seeds reaches 88.6% and 81.8%. Chapter 1.5's network scored 84.9% and 75.4% (ensemble 86.2% and 77.1%), so the single model gains +2.5 points (coarse) and +4.5 (fine), and the ensemble +2.4 and +4.7. Chapter 1's final model scored 66.9% and 54.5%.
+# The test score is within 0.1 points of the validation score for the single models (-0.1 and +0.1) and within 0.8 for the ensemble (-0.1 and +0.8), so we see no sign that the decisions of the chapter inflated the validation numbers. The fine models, asked the 20-class question, score 88.5%, 1.1 points above the 87.4% of the models trained for it. We noticed half a point in chapter 1.5 too, and with 3 seeds we build nothing on it.
+
+# %% [markdown]
 # ## SUMMARY
 #
-# _TODO writer: the journey (Part A rows are the demonstration, Part B rows have their verdicts, then the final comparison), the tutorial table, the catalog, the test table._
+# The chapter trained 40 runs (24 for Part A, 6 for pre-activation, 4 pilots and 6 for the size step) in 6 hours 43 minutes on an RTX 5080, compiled. The square of Part A showed degradation, and showed that shortcuts remove it. Part B kept one of two steps. The table has one row per experiment: the Part A rows are the demonstration, the Part B rows have their verdicts, and the last line is the final comparison. The figure shows each experiment's validation accuracy, filled for kept changes and hollow for the rest.
 
 # %%
 CATEGORIES = {"chapter 1.5 final": "-"}
@@ -815,7 +903,7 @@ figure = plot_steps([e["result"] for e in experiments], [e["part"] == "B" and e[
 # %% [markdown]
 # ## THE TUTORIAL TABLE
 #
-# _TODO writer: the networks of the tutorial side by side. Chapters 1 and 1.5 are quoted from their notebooks (their test numbers were measured once there); chapter 1.5's validation numbers are measured here with the flip TTA._
+# The networks of the tutorial side by side. Chapters 1 and 1.5 are quoted from their notebooks, whose test numbers were measured once there; chapter 1.5's validation numbers are measured here with the mirror trick. Chapter 2's network is the best of the three on every accuracy column: 87.4% and 79.9% on the test set against 84.9% and 75.4% for chapter 1.5, with fewer parameters and more convolutions. By the final comparison it is the tutorial's best network, and it is the one chapter 3 has to beat.
 
 # %%
 CHAPTER1_FINAL = {"parameters": 316_420, "convolutions": 6, "validation": {"coarse": 67.4, "fine": 53.9},
@@ -849,7 +937,10 @@ print("the tutorial's best network so far (chapter 3 hook):", tutorial_best)
 # %% [markdown]
 # ## THE CATALOG
 #
-# _TODO writer: every architecture tool we did not test, with the reason, next to the ones we did._
+# Every architecture tool we did not test, with the reason, next to the ones we did. A few lines need a word.
+# Projection shortcuts (1x1 convolutions): He et al. (2016, Table 3, on ImageNet) found option B slightly better than option A and option C marginally better than B, with differences small enough that projections are not essential. Option A also keeps a plain network and its residual twin at the same number of parameters, which Part A needed.
+# Zero-initialized last BN of each block (Goyal et al. 2017, section 5.1): set the scale of the last batch normalization of every residual block to 0, so that every block starts as the identity and the signal first goes along the shortcuts. It looks made for the starting state we saw in step B1, but it is an initialization tool, and chapter 1.5 left initializations alone, so we kept Glorot.
+# Wide residual networks: Zagoruyko and Komodakis (2016) give 11.0 million parameters for WRN-16-8 and 36.5 million for WRN-28-10, over twice and over seven times our cap. They also put dropout between the two convolutions of a block, which lowered the error of WRN-28-10 by 0.11 points on CIFAR-10 and 0.4 on CIFAR-100; dropout was dropped in chapter 1.5.
 
 # %%
 def verdict_of(step_name):
@@ -871,13 +962,13 @@ CATALOG = [  # (tool, category, what it does, where tested, verdict)
     ("Flip test-time augmentation, seed ensemble", "inference", "average predictions of the mirror image, of the 3 seeds", "final comparison, ensemble", "kept in chapter 1.5, applied here"),
     # not tested, with the reason
     ("Projection shortcuts (1x1 convolutions, options B and C)", "network", "learned shortcut where the shape changes", "not tested",
-     "He et al. 2016 (Table 3) found small differences; option A keeps plain and residual twins at equal parameters"),
+     "He et al. 2016 (Table 3, on ImageNet) found small differences; option A keeps plain and residual twins at equal parameters"),
     ("Bottleneck blocks (1x1, 3x3, 1x1; ResNet-164)", "network", "cheaper blocks for very deep networks", "not tested", "made for very deep networks"),
-    ("Very deep thin networks (ResNet-110, ResNet-1001)", "network", "more depth at 16 base width", "not tested", "slow here (22 s/epoch eager for ResNet-110)"),
+    ("Very deep thin networks (ResNet-110, ResNet-1001)", "network", "more depth at 16 base width", "not tested", "slow here (22 s/epoch eager for ResNet-110, a dev measurement)"),
     ("Zero-initialized last BN of each block (Goyal et al. 2017)", "network", "each block starts as the identity", "not tested", "an initialization tool; Glorot kept"),
     ("Dropout inside wide blocks (Zagoruyko and Komodakis 2016)", "network", "dropout between the two convolutions", "not tested", "dropout was dropped in chapter 1.5"),
     ("Stochastic depth, squeeze-and-excitation, ResNeXt, DenseNet", "network", "later refinements of the residual idea", "not tested", "beyond this chapter"),
-    ("Bigger wide ResNets (WRN-16-8, WRN-28-10)", "network", "much wider blocks", "not tested", "over the size cap, 3 to 10 times the cost (the writer checks the parameter counts)"),
+    ("Bigger wide ResNets (WRN-16-8, WRN-28-10)", "network", "much wider blocks", "not tested", "over the size cap: 11.0M and 36.5M parameters (Zagoruyko and Komodakis 2016, Table 5)"),
     ("SGD, He initialization, MixUp, EMA, dropout, the budget", "optimization", "chapter 1.5's tools", "not retested",
      "they had their step in chapter 1.5: the recipe stays 1.5's so the architecture is the only change"),
 ]
@@ -887,4 +978,11 @@ print(catalog_table.to_string(index=False))
 # %% [markdown]
 # ## WHAT WE LEARNED
 #
-# _TODO writer: the journey, five lessons, and the hook to chapter 3 (pretrained ResNets: the same block, trained on ImageNet)._
+# The chapter took us from a plain network that memorizes its training set to a residual network that does better with fewer parameters. Validation, with the mirror trick, went from 85.1% and 75.4% to 87.5% and 79.7%, and the test set from 84.9% and 75.4% to 87.4% and 79.9%.
+# 1. Depth without shortcuts hurt, here a lot. Plain-56 was 32.5 points (coarse) and 23.6 (fine) below plain-20, and worse on the training images too, so the problem is how hard the network is to train, not overfitting. Our gap is much larger than the paper's, and we only have guesses why.
+# 2. Shortcuts remove it. The same 56 layers with shortcuts were better by 39.8 and 33.6 points, the only pair that differs by the shortcuts alone at 56 layers, and with them depth paid: ResNet-56 beat ResNet-20 by 4.8 and 8.1.
+# 3. A rearranged block gave nothing at 56 layers. Pre-activation was the same (+0.2 and -0.3), as the paper's numbers suggested: its gains are at 1001 layers. The check of the starting loss needs the training mode for the pre-activation network, because inference mode uses untrained statistics.
+# 4. Within the cap, the wider shallow network won the pilot over the deeper thin one (one seed, so a hint), in line with Zagoruyko and Komodakis. The size step was the largest of Part B: +6.4 and +10.4. So depth paid with shortcuts at a fixed width (d), but inside the cap the best network we found is shallow and wide: 20 layers, 19 convolutions.
+# 5. The residual network beats our best plain network within the same cap: +2.5 and +4.3 with the trick on validation, +2.5 and +4.5 on the test set. It costs about 2.7 times as much per epoch at equal settings. The two networks differ in many ways, so that comparison says which is better, not that the shortcuts caused the gap. Part A's comparison (c) is where the shortcuts speak.
+# One limit to remember: each pilot is one seed, and the final recipe was tuned for a plain network in chapter 1.5, not for this one.
+# Chapter 3 keeps the same block and changes where the weights come from. Pretrained ResNets have learned the same kind of block, with projections where the size changes, on ImageNet, 1.28 million images (He et al. 2016), and the question is how much that adds to our best network, 87.4% and 79.9% on the test set, that learned from CIFAR-100 alone.
