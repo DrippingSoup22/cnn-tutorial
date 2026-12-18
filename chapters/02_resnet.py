@@ -453,17 +453,23 @@ def print_starting_loss(config):
     """
     for label_type, label_datasets in datasets.items():
         dataset = label_datasets["validation"]
-        inference_loss = untrained_loss(model_builder(config), dataset, LOSS, seed=0)
-        keras.utils.set_random_seed(0)
-        keras.backend.clear_session()
-        model = model_builder(config)(dataset.num_classes)
-        images, labels = next(iter(torch.utils.data.DataLoader(dataset, batch_size=256)))
-        with torch.no_grad():  # batch statistics are still used; without it the graph of a 56-layer net takes ~10 GB
-            training_loss = float(keras.ops.convert_to_numpy(LOSS(labels, model(images, training=True))))
-        del model
-        torch.cuda.empty_cache()
+        inference_loss, training_loss = starting_losses(config, dataset, seed=0)
         print(f"{label_type:>6}: ln({dataset.num_classes}) = {math.log(dataset.num_classes):.2f} | loss of the untrained model: "
               f"inference mode {inference_loss:.2f}, training mode (batch statistics) {training_loss:.2f}")
+
+
+def starting_losses(config, dataset, seed):
+    """(inference-mode loss, training-mode loss) of the untrained model built with `seed`, on the dataset's first images."""
+    inference_loss = untrained_loss(model_builder(config), dataset, LOSS, seed=seed)
+    keras.utils.set_random_seed(seed)
+    keras.backend.clear_session()
+    model = model_builder(config)(dataset.num_classes)
+    images, labels = next(iter(torch.utils.data.DataLoader(dataset, batch_size=256)))
+    with torch.no_grad():  # batch statistics are still used; without it the graph of a 56-layer net takes ~10 GB
+        training_loss = float(keras.ops.convert_to_numpy(LOSS(labels, model(images, training=True))))
+    del model
+    torch.cuda.empty_cache()
+    return inference_loss, training_loss
 
 
 def slug(value):
@@ -730,6 +736,26 @@ run_step("preactivation", {"preactivation": True}, check_starting_loss=True)
 # In the figure the two validation curves end together, and the training accuracy ends where ResNet-56's did, about 0.69 and 0.57, so we do not see the regularization effect either. The new curve is smoother in the middle: the grey one has deep dips, for example near epoch 39 on the coarse labels. It is not enough to move the final number. The next step builds on the post-activation ResNet-56.
 
 # %% [markdown]
+# _TODO writer: the starting loss over several seeds, plain and residual networks of 56 layers, both modes (a diagnosis, no rule)._
+
+# %%
+STARTING_LOSS_SEEDS = (0, 1, 2, 3)
+starting_loss_configs = {"plain56": PLAIN56, "resnet56 (post-activation)": RESNET56,
+                         "resnet56 (pre-activation)": {**RESNET56, "preactivation": True}}
+starting_rows = {}
+for name, config in starting_loss_configs.items():
+    starting_rows[name] = {}
+    for label_type in LABEL_TYPES:
+        dataset = datasets[label_type]["validation"]
+        losses = np.array([starting_losses(config, dataset, seed) for seed in STARTING_LOSS_SEEDS])  # (seeds, 2 modes)
+        for column, mode in enumerate(("inference", "training")):
+            values = losses[:, column]
+            starting_rows[name][f"{label_type} {mode}"] = f"{values.mean():.2f} ({values.min():.2f} to {values.max():.2f})"
+print(f"loss of the untrained model, mean (min to max) over seeds {STARTING_LOSS_SEEDS}; "
+      f"ln 20 = {math.log(20):.2f}, ln 100 = {math.log(100):.2f}")
+print(pd.DataFrame(starting_rows).T.to_string())
+
+# %% [markdown]
 # ## B2: NETWORK SIZE, DEPTH AGAINST WIDTH
 #
 # This step changes the network again: its size. The depth and width of the stages are one entry, `size`, and the cap is the same as in chapter 1.5, about 5 million parameters, with no limit on the number of convolutions. ResNet-56 has 862,932 parameters, so there is room to grow in both directions. The candidates, fixed in advance, are (blocks, base width) = (9, 32) with 3.42 million parameters, (5, 48) with 4.18 million, (3, 64) with 4.31 million and (2, 64) with 2.76 million. The middle two are the clean question: (5, 48) is deeper and thinner, (3, 64) shallower and wider, at almost the same size. (9, 32) is the deepest, (2, 64) the smallest. The pilot trains each for 100 epochs in the form we kept, post-activation, with one seed and the fine labels. ResNet-110 at the thin width is not a candidate: it is slow and has only 1.74 million parameters (see the catalog).
@@ -816,6 +842,69 @@ figure = plot_training_curves(final_result, reference=chapter15["result"])
 
 # %% [markdown]
 # In the figure the new validation curve follows the grey one until about epoch 60, and then pulls ahead and ends above it on both label sets, while the cosine schedule brings the rate down.
+
+# %% [markdown]
+# _TODO writer: chapter 1.5's network trained compiled, one run (seed 0, fine labels): the speed at equal settings, and a rough check that compiling does not change the result (compared with the 3 eager seeds)._
+
+# %%
+chapter15_compiled = train_experiment(f"{PREFIX}_chapter15_compiled", build_reference_model, seeds=(0,), label_types=("fine",),
+                                      jit_compile=True)
+compiled_run = chapter15_compiled.runs[0]
+eager_fine = [run.validation_accuracy for run in chapter15["result"].runs_for("fine")]
+print(f"chapter 1.5's network, compiled, seed 0, fine: validation {100 * compiled_run.validation_accuracy:.1f}% "
+      f"(eager seeds: {', '.join(f'{100 * accuracy:.1f}%' for accuracy in eager_fine)}) | "
+      f"{compiled_run.median_seconds_per_epoch:.2f} s/epoch compiled against "
+      f"{np.mean([run.median_seconds_per_epoch for run in chapter15['result'].runs]):.2f} eager")
+print(f"per epoch, at equal settings (both compiled), the final network costs "
+      f"{np.mean([run.median_seconds_per_epoch for run in final_result.runs]) / compiled_run.median_seconds_per_epoch:.1f} "
+      f"times chapter 1.5's network")
+
+# %% [markdown]
+# _TODO writer: comparison (e), the plain twin of the final network: the same (3, 64) network without the shortcuts. The question: how much do the shortcuts give at the final size? (b) said +2.4 / +2.0 at 20 layers and width 16. A diagnosis, not a step of the chain: the chain is over. The readings, fixed in advance, are in the code below._
+
+# %%
+TWIN_READING = {  # fixed before the twin was trained
+    "better": "the shortcuts help at the final size too: part of the gain over chapter 1.5 is theirs",
+    "same": "at 20 layers and width 64 the shortcuts make no measurable difference: the gain over chapter 1.5 comes from "
+            "the rest of the network (layout, width, depth)",
+    "worse": "the plain twin is better: the shortcuts are not what makes the final network good",
+    "mixed": "better on one label set and worse on the other: told per label set",
+}
+twin_config = {**final_config, "residual": False}
+assert one_key_change(final_config, twin_config) == {"residual": False}
+twin_result = train_experiment(f"{PREFIX}_final_plain_twin", model_builder(twin_config))
+twin = {"name": "final plain twin", "part": "check", "change": {"residual": False}, "result": twin_result, "config": twin_config,
+        "build_model": model_builder(twin_config), "kept": False, "verdict": "diagnostic"}
+experiments.append(twin)
+print(f"plain twin of the final network: {parameter_count(twin_result):,} parameters (fine) | {speed_note(twin_result)}")
+twin_decision = decide_keep(final_result, twin_result)  # the residual network judged against its plain twin
+print("(e) final (residual) vs its plain twin:", twin_decision.reason)
+twin_verdicts = set(comparison.verdict for comparison in twin_decision.comparisons.values())
+twin_overall = ("mixed" if {"better", "worse"} <= twin_verdicts else "worse" if "worse" in twin_verdicts else
+                "better" if "better" in twin_verdicts else "same")
+print("    reading (fixed in advance):", TWIN_READING[twin_overall])
+print("for information, the plain twin against chapter 1.5's network (no TTA):", {
+    label_type: f"{100 * twin_result.mean_validation_accuracy(label_type):.1f}% against "
+                f"{100 * chapter15['result'].mean_validation_accuracy(label_type):.1f}%" for label_type in LABEL_TYPES})
+figure = plot_training_curves(twin_result, reference=final_result)
+
+# %% [markdown]
+# _TODO writer: clean training accuracy of the final networks (chapter 1.5's, chapter 2's, the plain twin): how much each fits its training images, against validation. Settles what "memorizes" meant at the end of chapter 1.5._
+
+# %%
+clean_training_datasets = {
+    label_type: build_datasets(cifar, label_type, train_indices, validation_indices, build_evaluation_transform())["train"]
+    for label_type in LABEL_TYPES
+}
+final_clean_rows = {}
+for experiment in (chapter15, final, twin):
+    accuracies = clean_training_accuracies(experiment)  # runs the guard first
+    final_clean_rows[experiment["result"].experiment_name] = {
+        **{f"{label_type} train acc % (clean)": mean_and_std_percent(accuracies[label_type]) for label_type in LABEL_TYPES},
+        **{f"{label_type} val acc % (no TTA)": mean_and_std_percent(
+            [run.validation_accuracy for run in experiment["result"].runs_for(label_type)]) for label_type in LABEL_TYPES}}
+print(pd.DataFrame(final_clean_rows).T.to_string())
+del clean_training_datasets
 
 # %% [markdown]
 # ## THE ENSEMBLE OF THE SEEDS (AN EXTRA)
@@ -964,7 +1053,7 @@ CATALOG = [  # (tool, category, what it does, where tested, verdict)
     ("Projection shortcuts (1x1 convolutions, options B and C)", "network", "learned shortcut where the shape changes", "not tested",
      "He et al. 2016 (Table 3, on ImageNet) found small differences; option A keeps plain and residual twins at equal parameters"),
     ("Bottleneck blocks (1x1, 3x3, 1x1; ResNet-164)", "network", "cheaper blocks for very deep networks", "not tested", "made for very deep networks"),
-    ("Very deep thin networks (ResNet-110, ResNet-1001)", "network", "more depth at 16 base width", "not tested", "slow here (22 s/epoch eager for ResNet-110, a dev measurement)"),
+    ("Very deep thin networks (ResNet-110, ResNet-1001)", "network", "more depth at 16 base width", "not tested", "slow here: twice the blocks of ResNet-56, so about twice its time per epoch (an estimate)"),
     ("Zero-initialized last BN of each block (Goyal et al. 2017)", "network", "each block starts as the identity", "not tested", "an initialization tool; Glorot kept"),
     ("Dropout inside wide blocks (Zagoruyko and Komodakis 2016)", "network", "dropout between the two convolutions", "not tested", "dropout was dropped in chapter 1.5"),
     ("Stochastic depth, squeeze-and-excitation, ResNeXt, DenseNet", "network", "later refinements of the residual idea", "not tested", "beyond this chapter"),
