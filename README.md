@@ -76,7 +76,7 @@ and open the result (`chapters/00_data.ipynb`) in Jupyter (`.venv/bin/jupyter la
 names the kernel `python3`, which is the one installed in `.venv`; `jupytext --set-kernel -`
 does not work here, because it cannot match the venv's Python to a kernel. Chapter 0 runs in
 under a minute when the data is already downloaded. Chapter 1 trains 78 runs, about 70
-minutes on an RTX 5080, chapter 1.5 about 106 runs, about 8 h 40 min, and chapter 2 40 runs, about 6 h 45 min with compiled training; because finished runs are cached, executing a chapter again does not
+minutes on an RTX 5080, chapter 1.5 about 106 runs, about 8 h 40 min, and chapter 2 47 runs, about 8 h with compiled training; because finished runs are cached, executing a chapter again does not
 train again (chapter 1 then takes under a minute).
 
 ## Tests
