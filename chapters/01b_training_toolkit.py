@@ -912,7 +912,7 @@ BOOK_DATA.mkdir(parents=True, exist_ok=True)
 
 
 def percent(value):
-    return None if value is None else round(100 * float(value), 2)
+    return None if value is None else round(100 * float(value), 4)
 
 
 step_rows = []
@@ -975,7 +975,7 @@ summary_rows += [
     {"item": "chapter1_final_validation", "unit": "percent", **CHAPTER1_FINAL["validation"]},
     {"item": "chapter1_final_test", "unit": "percent", **CHAPTER1_FINAL["test"]},
     {"item": "test_gain_over_chapter1", "unit": "points",
-     **{t: round(100 * np.mean(test_scores[t]) - CHAPTER1_FINAL["test"][t], 2) for t in LABEL_TYPES}},
+     **{t: round(100 * np.mean(test_scores[t]) - CHAPTER1_FINAL["test"][t], 4) for t in LABEL_TYPES}},
     {"item": "ensemble_gain_over_single_validation", "unit": "points",
      **{t: percent(ensemble_validation[t] - np.mean(validation_scores[t])) for t in LABEL_TYPES}},
     {"item": "test_minus_validation_single", "unit": "points",

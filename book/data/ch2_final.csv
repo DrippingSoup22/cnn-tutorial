@@ -1,14 +1,14 @@
 model,label_set,tta,validation_mean,validation_std,test_mean,test_std
-chapter 2 final,coarse,True,87.53,0.43,87.44,0.08
-chapter 2 final,fine,True,79.74,0.23,79.88,0.17
-chapter 2 final,fine_as_coarse,True,88.3,0.07,88.49,0.16
+chapter 2 final,coarse,True,87.5333,0.431,87.4433,0.0757
+chapter 2 final,fine,True,79.74,0.2307,79.88,0.1706
+chapter 2 final,fine_as_coarse,True,88.3,0.0721,88.49,0.1572
 chapter 2 final,coarse_ensemble,True,88.76,,88.61,
 chapter 2 final,fine_ensemble,True,81.0,,81.78,
-chapter 1.5 final,coarse,True,85.05,0.24,84.9,
+chapter 1.5 final,coarse,True,85.0533,0.2386,84.9,
 chapter 1.5 final,coarse_ensemble,True,,,86.2,
 chapter 1 final,coarse,False,67.4,,66.9,
-chapter 1.5 final,fine,True,75.43,0.38,75.4,
+chapter 1.5 final,fine,True,75.4267,0.3775,75.4,
 chapter 1.5 final,fine_ensemble,True,,,77.1,
 chapter 1 final,fine,False,53.9,,54.5,
-chapter 2 final,coarse_without_tta,False,86.65,0.4,,
-chapter 2 final,fine_without_tta,False,78.95,0.19,,
+chapter 2 final,coarse_without_tta,False,86.6533,0.4007,,
+chapter 2 final,fine_without_tta,False,78.9533,0.1858,,

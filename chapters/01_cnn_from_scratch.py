@@ -614,21 +614,21 @@ for step in steps:
     row = {"step": step["name"], "change": step["change"] if step["change"] == "-" else str(step["change"]),
            "kept": step["kept"], "reference": step.get("reference_name", "")}
     for label_type in ("coarse", "fine"):
-        row[f"{label_type}_mean"] = round(100 * step["result"].mean_validation_accuracy(label_type), 2)
-        row[f"{label_type}_std"] = round(100 * step["result"].std_validation_accuracy(label_type), 2)
+        row[f"{label_type}_mean"] = round(100 * step["result"].mean_validation_accuracy(label_type), 4)
+        row[f"{label_type}_std"] = round(100 * step["result"].std_validation_accuracy(label_type), 4)
         comparison = step["decision"].comparisons[label_type] if "decision" in step else None
-        row[f"{label_type}_difference"] = None if comparison is None else round(100 * comparison.difference, 2)
-        row[f"{label_type}_threshold"] = None if comparison is None else round(100 * comparison.threshold, 2)
+        row[f"{label_type}_difference"] = None if comparison is None else round(100 * comparison.difference, 4)
+        row[f"{label_type}_threshold"] = None if comparison is None else round(100 * comparison.threshold, 4)
         row[f"{label_type}_verdict"] = "" if comparison is None else comparison.verdict
     row["parameters_coarse"] = parameter_count(step["result"], "coarse")
     row["parameters_fine"] = parameter_count(step["result"])
-    row["seconds_per_epoch"] = round(float(np.mean([run.median_seconds_per_epoch for run in step["result"].runs])), 2)
+    row["seconds_per_epoch"] = round(float(np.mean([run.median_seconds_per_epoch for run in step["result"].runs])), 4)
     row["experiment"] = step["result"].experiment_name
     step_rows.append(row)
 pd.DataFrame(step_rows).to_csv(BOOK_DATA / "ch1_steps.csv", index=False)
-final_rows = [{"label_set": name, "validation_mean": round(100 * np.mean(validation_scores[name]), 2),
-               "validation_std": round(100 * np.std(validation_scores[name], ddof=1), 2),
-               "test_mean": round(100 * np.mean(test_scores[name]), 2),
-               "test_std": round(100 * np.std(test_scores[name], ddof=1), 2)} for name in validation_scores]
+final_rows = [{"label_set": name, "validation_mean": round(100 * np.mean(validation_scores[name]), 4),
+               "validation_std": round(100 * np.std(validation_scores[name], ddof=1), 4),
+               "test_mean": round(100 * np.mean(test_scores[name]), 4),
+               "test_std": round(100 * np.std(test_scores[name], ddof=1), 4)} for name in validation_scores]
 pd.DataFrame(final_rows).to_csv(BOOK_DATA / "ch1_final.csv", index=False)
 print("saved", sorted(path.name for path in BOOK_DATA.glob("ch1_*.csv")))

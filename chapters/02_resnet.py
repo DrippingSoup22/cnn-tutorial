@@ -979,7 +979,7 @@ figure = plot_training_curves(twin_result, reference=final_result)
 # %% [markdown]
 # Without the mirror trick, as in all the rule's comparisons before the final one, the residual network beats its plain twin on both label sets: +1.7 points on the coarse labels (threshold 0.8) and +1.5 on the fine labels (threshold 0.6). The reading fixed in advance applies: the shortcuts help at the final size too, and part of the gain over chapter 1.5 is theirs. The effect is somewhat smaller than in (b), which also compared residual and plain at 20 layers, but at width 16 (+2.4 and +2.0), and nothing like (c) at 56 layers (+39.8 and +33.6): at 20 layers a plain network trains well and the shortcuts add a little; at 56 they decide whether it trains at all.
 # In the figure the twin's validation curve stays below the final network's almost all the way. The gap is largest in the first 30 epochs, often 10 points or more, and narrows as the learning rate comes down: the shortcuts make the network learn faster, and most of that lead is gone by the end. The printed "keep" is the rule's output for this pair, not a step: the chain is over.
-# For information, the twin itself beats chapter 1.5's network, 85.0% against 84.3% (coarse) and 77.4% against 74.4% (fine), without the trick. Both differences come from the same means, so they split the gain of the final network over chapter 1.5 (without the trick, +2.4 and +4.6). On the coarse labels 1.7 of the 2.4 points come with the shortcuts and 0.7 from the rest of the network; on the fine labels 1.5 of 4.6 come with the shortcuts and 3.0 from the rest. The rule did not judge the twin against chapter 1.5, and 0.7 points is small, so read this as a split of the gain, not as two measured effects.
+# For information, the twin itself beats chapter 1.5's network, 85.0% against 84.3% (coarse) and 77.4% against 74.4% (fine), without the trick. Both differences come from the same means, so they split the gain of the final network over chapter 1.5 (without the trick, +2.4 and +4.5). On the coarse labels 1.7 of the 2.4 points come with the shortcuts and 0.7 from the rest of the network; on the fine labels 1.5 of 4.5 come with the shortcuts and 3.0 from the rest. The rule did not judge the twin against chapter 1.5, and 0.7 points is small, so read this as a split of the gain, not as two measured effects.
 
 # %% [markdown]
 # ### Training accuracy without augmentation, for the final networks
@@ -1004,7 +1004,7 @@ print(pd.DataFrame(final_clean_rows).T.to_string())
 del clean_training_datasets
 
 # %% [markdown]
-# The gap between the two columns is each network's generalization gap. None of the three reaches 100% on its training images: chapter 1.5's network fits 94.9% (coarse) and 90.3% (fine), ours 97.3% and 94.1%, the twin 95.6% and 92.2%. The gaps are almost the same: 10.6 points on the coarse labels for all three, and 15.9, 15.1 and 14.8 on the fine labels. So the better networks did not close the generalization gap: they fit the training images better, and the validation accuracy rose by about as much.
+# The gap between the two columns is each network's generalization gap. None of the three reaches 100% on its training images: chapter 1.5's network fits 94.9% (coarse) and 90.3% (fine), ours 97.3% and 94.1%, the twin 95.6% and 92.2%. The gaps are almost the same: 10.6, 10.6 and 10.7 points on the coarse labels, and 15.9, 15.1 and 14.8 on the fine labels. So the better networks did not close the generalization gap: they fit the training images better, and the validation accuracy rose by about as much.
 
 # %% [markdown]
 # ## THE ENSEMBLE OF THE SEEDS (AN EXTRA)
@@ -1197,7 +1197,7 @@ BOOK_DATA.mkdir(parents=True, exist_ok=True)
 
 
 def percent(value):
-    return None if value is None else round(100 * float(value), 2)
+    return None if value is None else round(100 * float(value), 4)
 
 
 def comparison_row(comparison_id, question, change, new_result, reference_result_, comparisons, kept=None):
