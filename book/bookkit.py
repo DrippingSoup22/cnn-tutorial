@@ -209,8 +209,12 @@ def network_diagram(config: dict, previous: dict | None = None, title: str = "",
     axis.set_ylim(-2.3, 1.25)
     if title:
         axis.set_title(title, loc="left", fontsize=11.5)
-    footer = "tall slab = big image, wide slab = many filters.  Orange = new in this step." if previous is not None else \
-        "tall slab = big image, wide slab = many filters."
+    if previous is None:
+        footer = "tall slab = big image, wide slab = many filters."
+    elif changed:
+        footer = "tall slab = big image, wide slab = many filters.  Orange = new in this step."
+    else:
+        footer = "The network looks the same as before: this step changes how it is trained, not what it is made of."
     axis.text(0, -2.25, footer + (f"  {note}" if note else ""), fontsize=7.8, color="#666")
     figure.tight_layout()
     plt.show()
@@ -263,3 +267,37 @@ def pp(steps: pd.DataFrame, step: str, label_type: str) -> str:
 def parameters(steps: pd.DataFrame, step: str, label_type: str = "fine") -> str:
     """Parameter count with thousands separators, for inline use in prose."""
     return f"{steps.loc[step, f'parameters_{label_type}']:,}"
+
+
+# --------------------------------------------------------------------------------------------- summary
+
+
+def summary_plot(steps: pd.DataFrame) -> None:
+    """Validation accuracy of every step, coarse and fine: filled marker = kept, hollow marker = dropped."""
+    figure, axes = plt.subplots(2, 1, figsize=(8.6, 5.4), sharex=True)
+    x = np.arange(len(steps))
+    for axis, label_type in zip(axes, ("coarse", "fine")):
+        means, stds = steps[f"{label_type}_mean"].to_numpy(), steps[f"{label_type}_std"].to_numpy()
+        for position, mean, std, kept in zip(x, means, stds, steps["kept"]):
+            axis.errorbar(position, mean, yerr=std, color=BLUE, capsize=3, linewidth=1.4, zorder=2)
+            axis.plot(position, mean, "o", markersize=9, markeredgecolor=BLUE, markeredgewidth=2,
+                      markerfacecolor=BLUE if kept else "white", zorder=3)
+        axis.set(ylabel=f"{label_type} validation\naccuracy (%)")
+    axes[1].set_xticks(x, [name.replace("_", "\n") for name in steps["step"]], fontsize=8)
+    axes[0].plot([], [], "o", color=BLUE, label="kept")
+    axes[0].plot([], [], "o", markerfacecolor="white", markeredgecolor=BLUE, markeredgewidth=2, label="dropped")
+    axes[0].legend(loc="lower right", frameon=False)
+    figure.tight_layout()
+    plt.show()
+
+
+def final_table(final: pd.DataFrame) -> None:
+    """The final validation and test accuracy (mean ± std over seeds) as a small table."""
+    names = {"coarse": "coarse labels (20 classes)", "fine": "fine labels (100 classes)",
+             "fine_as_coarse": "fine model, asked the coarse question"}
+    lines = ["| model | validation | test |", "|---|---|---|"]
+    for key, name in names.items():
+        row = final.loc[key]
+        lines.append(f"| {name} | {row['validation_mean']:.1f} ± {row['validation_std']:.1f} % | "
+                     f"{row['test_mean']:.1f} ± {row['test_std']:.1f} % |")
+    display(Markdown("\n".join(lines)))

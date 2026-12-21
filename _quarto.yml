@@ -13,7 +13,12 @@ book:
       chapters:
         - book/ch1.qmd
   appendices:
-    - chapters/01_cnn_from_scratch.ipynb
+    - part: "Lab notebooks"
+      chapters:
+        - lab/00_data.ipynb
+        - lab/01_cnn_from_scratch.ipynb
+        - lab/01b_training_toolkit.ipynb
+        - lab/02_resnet.ipynb
 
 bibliography: book/references.bib
 
@@ -38,3 +43,4 @@ format:
     include-in-header:
       text: |
         <meta name="color-scheme" content="light">
+        <meta name="claude:search" content="A beginner's illustrated tutorial book on training convolutional neural networks (CNNs) to classify small colour images, CIFAR-100. Each idea is explained with a diagram of the network and a learning curve, followed by the measured result; closed boxes hold the details, code and paper links. Looks like an online textbook with a sidebar, chapters and collapsible sections.">

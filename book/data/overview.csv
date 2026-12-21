@@ -1,0 +1,7 @@
+chapter,label_set,test_accuracy,source
+1,coarse,66.9,"chapters/01_cnn_from_scratch.ipynb cell ch1-final-test (final table, test %, mean of 3 seeds, no TTA)"
+1,fine,54.5,"chapters/01_cnn_from_scratch.ipynb cell ch1-final-test (final table, test %, mean of 3 seeds, no TTA)"
+1.5,coarse,84.9,"chapters/01b_training_toolkit.ipynb final-table cell (test %, mean of 3 seeds, TTA included; the notebook keeps TTA)"
+1.5,fine,75.4,"chapters/01b_training_toolkit.ipynb final-table cell (test %, mean of 3 seeds, TTA included; the notebook keeps TTA)"
+2,coarse,87.4,"chapters/02_resnet.ipynb final-table cell (test %, mean of 3 seeds, TTA included; 02_size)"
+2,fine,79.9,"chapters/02_resnet.ipynb final-table cell (test %, mean of 3 seeds, TTA included; 02_size)"

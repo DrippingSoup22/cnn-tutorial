@@ -9,3 +9,4 @@ claude-notes/
 /.quarto/
 **/*.quarto_ipynb
 /_book/
+/lab/
