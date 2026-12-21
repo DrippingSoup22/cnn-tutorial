@@ -1,0 +1,4 @@
+label_set,validation_mean,validation_std,test_mean,test_std
+coarse,67.35,1.06,66.9,1.25
+fine,53.9,0.37,54.48,0.72
+fine_as_coarse,67.21,0.23,67.13,0.81

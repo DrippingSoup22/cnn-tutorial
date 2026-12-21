@@ -142,6 +142,7 @@ print("updates per epoch:", STEPS_PER_EPOCH, "| total updates per run:", EPOCHS 
 # `run_step` changes one entry, trains the 6 runs (3 seeds, 2 label sets), prints the change in parameters, draws the curves with the previous kept experiment's validation curve in dashed grey, applies the rule and updates the chain.
 
 # %%
+#| label: ch1-build-cnn
 def build_cnn(num_classes, widths, convs_per_stage, head, batch_norm, dropout_rate, mean, std):
     """A small CNN: normalization, then per width [convolutions, max pooling], a head and two dense layers."""
     layers = [keras.Input((3, 32, 32)), build_normalization_layer(mean, std)]
@@ -258,7 +259,8 @@ def run_step(name, change, check_starting_loss=False):
     decision = decide_keep(result, reference_result)
     print(decision.reason)
     print("KEPT" if decision.keep else "DROPPED (the next step builds on the unchanged reference)")
-    steps.append({"name": name, "change": change, "result": result, "kept": decision.keep})
+    steps.append({"name": name, "change": change, "result": result, "kept": decision.keep,
+                  "decision": decision, "reference_name": reference_result.experiment_name})
     if decision.keep:
         current_config, reference_result = new_config, result
 
@@ -271,9 +273,11 @@ def run_step(name, change, check_starting_loss=False):
 # Before the run we repeat the check of chapter 0: an untrained network spreads its probability evenly, so its starting loss should be about ln K, that is 3.00 for 20 classes and 4.61 for 100.
 
 # %%
+#| label: ch1-starting-loss
 print_starting_loss(current_config)
 
 # %%
+#| label: ch1-step-baseline
 baseline_result = train_config(f"{PREFIX}_baseline", current_config)
 figure = plot_training_curves(baseline_result)
 reference_result = baseline_result
@@ -299,6 +303,7 @@ print(f"validation accuracy: coarse {100 * baseline_result.mean_validation_accur
 # The change: `widths` goes from (16, 32) to (16, 32, 64).
 
 # %%
+#| label: ch1-step-depth
 run_step("depth", {"widths": (16, 32, 64)})
 
 # %% [markdown]
@@ -317,6 +322,7 @@ run_step("depth", {"widths": (16, 32, 64)})
 # The change: `head` goes from "flatten" to "gap". The head changed, so we check the starting loss again.
 
 # %%
+#| label: ch1-step-gap
 run_step("gap", {"head": "gap"}, check_starting_loss=True)
 
 # %% [markdown]
@@ -344,6 +350,7 @@ print(f"{len(batch_norm_layers)} BatchNormalization layers, all with axis = 1; g
       sorted({tuple(layer.gamma.shape) for layer in batch_norm_layers}))
 
 # %%
+#| label: ch1-step-batch-norm
 run_step("batch_norm", {"batch_norm": True})
 
 # %% [markdown]
@@ -364,6 +371,7 @@ run_step("batch_norm", {"batch_norm": True})
 # We do not want to run a tuning exercise, so we only look at three values, 0.003, 0.01 and 0.03, with one seed (seed 100, which no experiment uses), on both label sets. This is a rough pilot, not a decision by the rule: it picks the value that we then test properly, with 3 seeds.
 
 # %%
+#| label: ch1-lr-pilot
 sweep_scores = {}
 for learning_rate in (0.003, 0.01, 0.03):
     sweep_config = {**current_config, "learning_rate": learning_rate}
@@ -376,6 +384,7 @@ picked_learning_rate = max(sweep_scores, key=lambda learning_rate: sum(sweep_sco
 print("picked learning rate (best mean of coarse and fine):", picked_learning_rate)
 
 # %%
+#| label: ch1-step-learning-rate
 run_step("learning_rate", {"learning_rate": picked_learning_rate})
 
 # %% [markdown]
@@ -393,6 +402,7 @@ run_step("learning_rate", {"learning_rate": picked_learning_rate})
 # The change: `schedule` goes from "constant" to "cosine".
 
 # %%
+#| label: ch1-step-cosine
 run_step("cosine", {"schedule": "cosine"})
 
 # %% [markdown]
@@ -410,6 +420,7 @@ run_step("cosine", {"schedule": "cosine"})
 # The change: `convs_per_stage` goes from 1 to 2.
 
 # %%
+#| label: ch1-step-double-conv
 run_step("double_conv", {"convs_per_stage": 2})
 
 # %% [markdown]
@@ -426,6 +437,7 @@ run_step("double_conv", {"convs_per_stage": 2})
 # The change: `widths` goes from (16, 32, 64) to (32, 64, 128).
 
 # %%
+#| label: ch1-step-width
 run_step("width", {"widths": tuple(2 * width for width in current_config["widths"])})
 
 # %% [markdown]
@@ -443,6 +455,7 @@ run_step("width", {"widths": tuple(2 * width for width in current_config["widths
 # The change: `augmentation` goes from False to True.
 
 # %%
+#| label: ch1-step-augmentation
 run_step("augmentation", {"augmentation": True})
 
 # %% [markdown]
@@ -460,6 +473,7 @@ run_step("augmentation", {"augmentation": True})
 # The change: `label_smoothing` goes from 0.0 to 0.1.
 
 # %%
+#| label: ch1-step-label-smoothing
 run_step("label_smoothing", {"label_smoothing": 0.1})
 
 # %% [markdown]
@@ -476,6 +490,7 @@ run_step("label_smoothing", {"label_smoothing": 0.1})
 # The change: `dropout_rate` goes from 0.0 to 0.3.
 
 # %%
+#| label: ch1-step-dropout
 run_step("dropout", {"dropout_rate": 0.3}, check_starting_loss=True)
 
 # %% [markdown]
@@ -506,6 +521,7 @@ total_shrink = math.exp(-average_learning_rate_factor * peak_learning_rate * wei
 print(f"schedule {current_config['schedule']}: total shrink of the weights over the run is about {total_shrink:.2f}")
 
 # %%
+#| label: ch1-step-weight-decay
 run_step("weight_decay", {"weight_decay": weight_decay})
 
 # %% [markdown]
@@ -523,6 +539,7 @@ run_step("weight_decay", {"weight_decay": weight_decay})
 # The table also scores the fine model on the coarse question: each prediction is mapped to its superclass.
 
 # %%
+#| label: ch1-final-test
 final_config = current_config
 final_build_model = model_builder(final_config)
 final_datasets = DATASETS[final_config["augmentation"]]
@@ -576,7 +593,42 @@ print(final_table.to_string())
 # Our network has six convolutions. Far deeper plain stacks, of 20 layers and more, become harder to train as they grow (He et al. 2016). In chapter 2 we add residual connections, which let a network go much deeper, and we test them with the same rule. Batch normalization comes back there, inside residual networks, where it is part of the design.
 
 # %%
+#| label: ch1-steps-table
 print(steps_table().to_string())
 
 # %%
+#| label: ch1-summary-plot
 figure = plot_steps([step["result"] for step in steps], [step["kept"] for step in steps])
+
+# %% [markdown]
+# The numbers of this chapter are saved to small CSV files in `book/data/`, which the book pages read.
+
+# %%
+#| label: ch1-save-results
+import csv
+
+BOOK_DATA = Path("book/data") if Path("book").exists() else Path("../book/data")
+BOOK_DATA.mkdir(parents=True, exist_ok=True)
+step_rows = []
+for step in steps:
+    row = {"step": step["name"], "change": step["change"] if step["change"] == "-" else str(step["change"]),
+           "kept": step["kept"], "reference": step.get("reference_name", "")}
+    for label_type in ("coarse", "fine"):
+        row[f"{label_type}_mean"] = round(100 * step["result"].mean_validation_accuracy(label_type), 2)
+        row[f"{label_type}_std"] = round(100 * step["result"].std_validation_accuracy(label_type), 2)
+        comparison = step["decision"].comparisons[label_type] if "decision" in step else None
+        row[f"{label_type}_difference"] = None if comparison is None else round(100 * comparison.difference, 2)
+        row[f"{label_type}_threshold"] = None if comparison is None else round(100 * comparison.threshold, 2)
+        row[f"{label_type}_verdict"] = "" if comparison is None else comparison.verdict
+    row["parameters_coarse"] = parameter_count(step["result"], "coarse")
+    row["parameters_fine"] = parameter_count(step["result"])
+    row["seconds_per_epoch"] = round(float(np.mean([run.median_seconds_per_epoch for run in step["result"].runs])), 2)
+    row["experiment"] = step["result"].experiment_name
+    step_rows.append(row)
+pd.DataFrame(step_rows).to_csv(BOOK_DATA / "ch1_steps.csv", index=False)
+final_rows = [{"label_set": name, "validation_mean": round(100 * np.mean(validation_scores[name]), 2),
+               "validation_std": round(100 * np.std(validation_scores[name], ddof=1), 2),
+               "test_mean": round(100 * np.mean(test_scores[name]), 2),
+               "test_std": round(100 * np.std(test_scores[name], ddof=1), 2)} for name in validation_scores]
+pd.DataFrame(final_rows).to_csv(BOOK_DATA / "ch1_final.csv", index=False)
+print("saved", sorted(path.name for path in BOOK_DATA.glob("ch1_*.csv")))

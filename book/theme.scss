@@ -1,0 +1,13 @@
+/*-- scss:defaults --*/
+$font-family-sans-serif: "Inter", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+$font-size-base: 1.04rem;
+$line-height-base: 1.65;
+$headings-font-weight: 650;
+$body-color: #20262e;
+$link-color: #1f6f9f;
+$primary: #1f6f9f;
+
+/*-- scss:rules --*/
+main.content { max-width: 46rem; }
+h1, h2, h3 { letter-spacing: -0.01em; }
+h2 { margin-top: 2.6rem; padding-top: 0.4rem; }

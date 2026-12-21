@@ -1,0 +1,40 @@
+project:
+  type: book
+  output-dir: _book
+  execute-dir: project
+
+book:
+  title: "Training CNNs, one change at a time"
+  subtitle: "A beginner's tutorial on CIFAR-100, with every result measured"
+  author: "Daniele Magagnoli"
+  chapters:
+    - index.qmd
+    - part: "Part II: A CNN from scratch"
+      chapters:
+        - book/ch1.qmd
+  appendices:
+    - chapters/01_cnn_from_scratch.ipynb
+
+bibliography: book/references.bib
+
+execute:
+  freeze: auto
+  echo: false
+  warning: false
+
+format:
+  html:
+    theme:
+      light: [cosmo, book/theme.scss]
+    toc: true
+    toc-depth: 3
+    code-fold: false
+    code-copy: true
+    smooth-scroll: true
+    fig-align: center
+    number-sections: false
+    css: book/styles.css
+    callout-appearance: simple
+    include-in-header:
+      text: |
+        <meta name="color-scheme" content="light">

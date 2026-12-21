@@ -1,0 +1,13 @@
+step,change,kept,reference,coarse_mean,coarse_std,coarse_difference,coarse_threshold,coarse_verdict,fine_mean,fine_std,fine_difference,fine_threshold,fine_verdict,parameters_coarse,parameters_fine,seconds_per_epoch,experiment
+baseline,-,True,,43.64,0.39,,,,30.91,0.42,,,,269940,280260,0.95,01_baseline
+depth,"{'widths': (16, 32, 64)}",True,01_baseline,48.21,0.6,4.57,1.01,better,33.79,0.72,2.87,1.18,better,157364,167684,1.04,01_depth
+gap,{'head': 'gap'},True,01_depth,51.91,0.64,3.7,1.24,better,38.4,0.24,4.61,1.08,better,34484,44804,1.05,01_gap
+batch_norm,{'batch_norm': True},False,01_gap,50.02,0.33,-1.89,1.02,worse,37.85,0.96,-0.55,1.4,same,34820,45140,1.29,01_batch_norm
+learning_rate,{'learning_rate': 0.003},False,01_gap,50.6,1.08,-1.31,1.77,same,36.29,0.28,-2.11,0.53,worse,34484,44804,1.04,01_learning_rate
+cosine,{'schedule': 'cosine'},False,01_gap,50.85,0.34,-1.05,1.03,worse,37.07,1.15,-1.33,1.67,same,34484,44804,1.07,01_cosine
+double_conv,{'convs_per_stage': 2},True,01_gap,53.85,0.43,1.94,1.09,better,40.68,0.73,2.28,1.08,better,82980,93300,1.25,01_double_conv
+width,"{'widths': (32, 64, 128)}",True,01_double_conv,57.81,1.19,3.96,1.79,better,42.91,0.46,2.23,1.22,better,306100,316420,1.49,01_width
+augmentation,{'augmentation': True},True,01_width,66.33,0.52,8.52,1.84,better,52.48,0.52,9.57,0.98,better,306100,316420,1.64,01_augmentation
+label_smoothing,{'label_smoothing': 0.1},True,01_augmentation,67.35,1.06,1.03,1.67,same,53.9,0.37,1.42,0.9,better,306100,316420,1.64,01_label_smoothing
+dropout,{'dropout_rate': 0.3},False,01_label_smoothing,67.25,0.25,-0.1,1.54,same,53.19,0.83,-0.71,1.29,same,306100,316420,1.67,01_dropout
+weight_decay,{'weight_decay': 0.0712},False,01_label_smoothing,67.01,0.74,-0.35,1.83,same,53.98,0.73,0.08,1.15,same,306100,316420,1.65,01_weight_decay

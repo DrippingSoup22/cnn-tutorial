@@ -1,0 +1,31 @@
+/* verdict labels: Kept / Dropped / Not tested */
+.verdict { display: inline-block; font-size: 0.62em; font-weight: 700; letter-spacing: .04em;
+  text-transform: uppercase; padding: .15em .65em; border-radius: 1em; vertical-align: middle; margin-left: .5em; }
+.verdict-kept { background: #dff3e4; color: #1b6b35; }
+.verdict-dropped { background: #f6e1e1; color: #8c2b2b; }
+.verdict-nottested { background: #e8eaee; color: #4b5563; }
+.verdict-start { background: #e0ecf6; color: #1f5f8b; }
+
+/* the result strip under "What it did here" */
+.result-strip { display: flex; flex-wrap: wrap; gap: .5rem 1.4rem; align-items: baseline;
+  background: #f4f7fa; border-left: 4px solid #1f6f9f; border-radius: 4px; padding: .55rem .9rem; margin: .8rem 0 1rem 0;
+  font-size: .96rem; }
+.result-strip .metric b { font-variant-numeric: tabular-nums; }
+.result-strip .gain-up { color: #1b6b35; font-weight: 650; }
+.result-strip .gain-down { color: #8c2b2b; font-weight: 650; }
+.result-strip .gain-same { color: #5b6470; font-weight: 650; }
+
+/* the "Why this and not something else" question and the lead-ins */
+p.lead-in-why { margin-top: .4rem; }
+.lead { font-weight: 700; color: #1f6f9f; }
+
+/* Go deeper boxes */
+.callout.callout-style-simple.callout-note { border-left: 5px solid #8a94a3; background: #f7f8fa; border-radius: 6px; }
+.callout.callout-style-simple.callout-note .callout-title-container { font-weight: 650; color: #394150; }
+.callout .panel-tabset .nav-tabs .nav-link { font-size: .92rem; }
+
+/* "builds the network yourself" frame */
+.step-banner { font-size: .82rem; text-transform: uppercase; letter-spacing: .08em; color: #6b7280; margin-bottom: -.4rem; }
+.figure-caption { font-size: .88rem; color: #5b6470; }
+figure.quarto-float img, .cell-output-display img { max-width: 100%; height: auto; }
+.forward-note { border-left: 4px solid #e0a030; background: #fdf6e6; padding: .5rem .9rem; border-radius: 4px; font-size: .95rem; }

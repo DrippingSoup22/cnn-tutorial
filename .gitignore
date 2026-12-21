@@ -5,3 +5,7 @@ claude-notes/
 *.keras
 *.h5
 *.egg-info/
+
+/.quarto/
+**/*.quarto_ipynb
+/_book/
