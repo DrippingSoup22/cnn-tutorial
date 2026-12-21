@@ -53,12 +53,12 @@ def read_speed() -> pd.Series:
 
 
 def read_final_table() -> pd.DataFrame:
-    """The final numbers with the mirror trick (`ch2_final.csv`)."""
+    """The final numbers with the mirror average (`ch2_final.csv`)."""
     return pd.read_csv(BOOK_DATA / "ch2_final.csv")
 
 
 def val(networks: pd.DataFrame, name: str, label_type: str) -> str:
-    """Validation accuracy (mean of 3 seeds, no mirror trick) in percent, one decimal."""
+    """Validation accuracy (mean of 3 seeds, no mirror average) in percent, one decimal."""
     return one_decimal(networks.loc[name, f"{label_type}_validation_mean"])
 
 
@@ -93,12 +93,12 @@ def threshold(comparisons: pd.DataFrame, comparison: str, label_type: str) -> st
 
 
 def final_value(final: pd.DataFrame, model: str, label_set: str, column: str = "validation_mean") -> str:
-    """One number of `ch2_final.csv` in percent, one decimal (mirror trick applied where the table says so)."""
+    """One number of `ch2_final.csv` in percent, one decimal (mirror average applied where the table says so)."""
     return one_decimal(final[(final["model"] == model) & (final["label_set"] == label_set)][column].iloc[0])
 
 
 def gain(networks: pd.DataFrame, new: str, old: str, label_type: str) -> float:
-    """Difference of two networks' validation means (no mirror trick), in points."""
+    """Difference of two networks' validation means (no mirror average), in points."""
     column = f"{label_type}_validation_mean"
     return float(networks.loc[new, column] - networks.loc[old, column])
 
@@ -169,7 +169,7 @@ def comparisons_table(comparisons: pd.DataFrame, ids: list[str]) -> None:
         row = comparisons.loc[key]
         cells = [f"{bk.points(row[f'{kind}_difference'])} points ({row[f'{kind}_verdict']}, counts above ±{one_decimal(row[f'{kind}_threshold'])})"
                  for kind in ("coarse", "fine")]
-        lines.append(f"| {key}: {row['change']} | {cells[0]} | {cells[1]} |")
+        lines.append(f"| {row['change']} | {cells[0]} | {cells[1]} |")
     display(Markdown("\n".join(lines)))
 
 
@@ -193,13 +193,13 @@ def pilot_table(pilots: pd.DataFrame) -> None:
 
 
 def final_test_table(final: pd.DataFrame) -> None:
-    """Validation (with the mirror trick) and test accuracy of the tutorial's networks, coarse and fine."""
+    """Validation (with the mirror average) and test accuracy of the tutorial's networks, coarse and fine."""
     def number(model: str, label_set: str, column: str) -> str:
         rows = final[(final["model"] == model) & (final["label_set"] == label_set)]
         value = rows[column].iloc[0] if len(rows) else np.nan
         return "–" if pd.isna(value) else f"{one_decimal(value)} %"
 
-    entries = [("chapter 1 (no mirror trick)", "chapter 1 final", "coarse", "fine"),
+    entries = [("chapter 1 (no mirror average)", "chapter 1 final", "coarse", "fine"),
                ("chapter 1.5", "chapter 1.5 final", "coarse", "fine"),
                ("chapter 1.5, ensemble of 3 seeds", "chapter 1.5 final", "coarse_ensemble", "fine_ensemble"),
                ("chapter 2, residual network", "chapter 2 final", "coarse", "fine"),

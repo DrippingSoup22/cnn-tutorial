@@ -128,7 +128,7 @@ def tta_strip(final: pd.DataFrame) -> None:
 
 
 def ensemble_strip(final: pd.DataFrame) -> None:
-    """The ensemble of the three seeds against a single network, both with the mirror trick (validation)."""
+    """The ensemble of the three seeds against a single network, both with the mirror average (validation)."""
     parts = []
     for label_type in ("coarse", "fine"):
         single, ensemble = final.loc[label_type], final.loc[f"{label_type}_ensemble"]
@@ -140,7 +140,7 @@ def ensemble_strip(final: pd.DataFrame) -> None:
 
 
 def prediction_ladder(final: pd.DataFrame) -> None:
-    """Validation accuracy of one network, with the mirror trick, and of the ensemble, for both label sets."""
+    """Validation accuracy of one network, with the mirror average, and of the ensemble, for both label sets."""
     figure, axes = plt.subplots(1, 2, figsize=(8.4, 3.2))
     labels = ["single\nnetwork", "+ mirror\naverage", "+ 3 seeds\naveraged"]
     for axis, label_type in zip(axes, ("coarse", "fine")):
@@ -158,7 +158,7 @@ def prediction_ladder(final: pd.DataFrame) -> None:
 
 
 def final_scores_table(final: pd.DataFrame) -> None:
-    """Validation and test accuracy of the final model, with and without the mirror trick, and of the ensemble."""
+    """Validation and test accuracy of the final model, with and without the mirror average, and of the ensemble."""
     def cell(row, column, spread):
         value = row[column]
         if pd.isna(value):
@@ -172,7 +172,7 @@ def final_scores_table(final: pd.DataFrame) -> None:
              ("fine_without_tta", "fine labels, single network, no mirror average"),
              ("fine", "fine labels, single network, mirror average"),
              ("fine_ensemble", "fine labels, ensemble of 3 seeds"),
-             ("fine_as_coarse", "fine network asked the 20-class question")]
+             ("fine_as_coarse", "100-class network, asked the 20-class question")]
     lines = ["| model | validation | test |", "|---|---|---|"]
     for key, name in names:
         row = final.loc[key]

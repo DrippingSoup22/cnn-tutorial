@@ -21,7 +21,8 @@ network is built one change at a time, and each change is measured.
 ## Who this is for
 
 The book needs no mathematics beyond arithmetic and no programming: the text explains every idea in
-words and pictures. The code is there for the curious, in closed boxes that can be skipped.
+words and pictures. The code is there for the curious, in closed boxes that can be skipped. It uses Keras, a library for building
+networks, which runs on top of PyTorch.
 
 ## How to read this book
 
@@ -67,11 +68,14 @@ hf.progress_bars(O, {"1": "Chapter 1\nfirst CNN", "1.5": "Chapter 1.5\ntraining 
 Accuracy on 10,000 test images that the network never saw while the changes were being chosen. Chapter 1 builds a
 small CNN and reaches `{python} a('1', 'fine')`% (fine) and `{python} a('1', 'coarse')`% (coarse). Chapter 1.5
 keeps the plain design, with no shortcuts, but makes the network bigger and trains it better (a better optimizer
-and schedule, longer training, augmentation), and reaches `{python} a('1.5', 'fine')`% and `{python} a('1.5', 'coarse')`%. Chapter 2 changes the design
-itself with residual connections and reaches `{python} a('2', 'fine')`% and `{python} a('2', 'coarse')`%. The last two
-numbers also average each test image with its mirror image, a trick explained in the book.
+and schedule, longer training, stronger augmentation), and reaches `{python} a('1.5', 'fine')`% and `{python} a('1.5', 'coarse')`%. Chapter 2 changes the design
+itself with residual connections and reaches `{python} a('2', 'fine')`% and `{python} a('2', 'coarse')`%. The numbers of chapters 1.5
+and 2 also average each test image with its mirror image (the mirror average, also called test-time augmentation), explained in the book.
 
 ## Map of the book
+
+Chapter numbers follow the lab notebooks: the data and method page is chapter 0, and the three pages of
+Part 3 together are chapter 1.5.
 
 | Part | Page | In one line |
 |---|---|---|
@@ -79,12 +83,17 @@ numbers also average each test image with its mirror image, a trick explained in
 | | [How a CNN sees](book/cnn.qmd) | Convolution, pooling and what a network is made of |
 | | [The data and how a change is judged](book/method.qmd) | CIFAR-100, seeds, and the rule for Kept and Dropped |
 | Part 2: A CNN from scratch | [Chapter 1](book/ch1.qmd) | One simple network, changed step by step |
-| Part 3: The training toolkit | [Optimization](book/ch1b-optimization.qmd) | Initialization, batch normalization, learning rate, schedule, size, weight decay |
+| Part 3: The training toolkit (chapter 1.5) | [Optimization](book/ch1b-optimization.qmd) | Initialization, batch normalization, learning rate, schedule, size, weight decay |
 | | [Regularization and data](book/ch1b-regularization.qmd) | Dropout, Cutout, TrivialAugment, MixUp and CutMix, averaging the weights |
 | | [Inference](book/ch1b-inference.qmd) | Mirror averaging, the seed ensemble and the final test |
 | Part 4: Residual networks | [Chapter 2](book/ch2.qmd) | Why very deep networks fail, and the shortcut that fixes it |
 | | [Tools at a glance](book/tools.qmd) | Every tool tested, with its verdict |
 | Appendix | [Running the code](book/running.qmd), [glossary](book/glossary.qmd), [references](book/references.qmd), lab notebooks | Reproduce everything, look up a term, read the full experiment records |
+
+The verdict words besides Kept and Dropped are Start (the network a chapter begins with), Extra (a result
+that the rule cannot judge), Protocol (a change of the training budget, not of the network), Demonstration
+and Comparison (sections that answer a question without a keep or drop decision), Not tested and applied
+(a tool that was used without a separate test).
 
 ## An honest note
 

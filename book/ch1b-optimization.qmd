@@ -45,19 +45,18 @@ def summary(item, label_type):
     return f"{fig.summary_value(item, label_type):.1f}"
 ```
 
-## What this chapter does {.unnumbered}
+## What this page does {.unnumbered}
 
 Chapter 1 ended with a plain CNN that reaches `{python} summary('chapter1_final_validation', 'coarse')`% (coarse labels) and
 `{python} summary('chapter1_final_validation', 'fine')`% (fine labels) on the [validation images](learning.qmd#splits). The same kind of network is taken
-further here: it is still a plain stack of convolutions, built and trained from scratch, with none of the tools of later chapters, and it
-stays handmade. The only limit is a **size cap** of about 5 million parameters and 9 convolution layers. Inside the cap
-the network is grown and trained better. By the end of the chapter it reaches `{python} summary('end_validation_with_tta', 'coarse')`% and
+further here: it is still a plain stack of convolutions, built by hand and trained from scratch, with none of the tools of later chapters. The only limit is a **size cap** of about 5 million parameters and 9 convolution layers. Inside the cap
+the network is grown and trained better. By the end of chapter 1.5 it reaches `{python} summary('end_validation_with_tta', 'coarse')`% and
 `{python} summary('end_validation_with_tta', 'fine')`% on the validation images.
 
 Every training tool is tested the same way as in chapter 1: one tool is added at a time, and the [rule](method.qmd#rule)
 decides whether it stays. A tool is kept when it beats the run-to-run [noise](method.qmd#noise) on at least one label set and is
 worse on none. Each step also says which part of the pipeline it changes: the network, the optimization (how the weights
-are updated), the input data, or the prediction (what is done with the trained network when it answers). The chapter is
+are updated), the input data, or the prediction (what is done with the trained network when it answers). Chapter 1.5 is
 split into three pages:
 
 1. **Optimization** (this page): the starting weights, batch normalization, the learning rate, the training length, the
@@ -65,7 +64,7 @@ split into three pages:
 2. [**Regularization and data**](ch1b-regularization.qmd): the tools that fight memorizing.
 3. [**Inference**](ch1b-inference.qmd): what is done with the trained network at prediction time.
 
-**Pilots.** Many tools have a value to choose: a learning rate, a strength, a size. Trying every value with three seeds is too
+[**Pilots.**]{#pilots} Many tools have a value to choose: a learning rate, a strength, a size. Trying every value with three seeds is too
 expensive, and choosing among many values on the [validation images](learning.qmd#splits) would mostly pick luck. So every such tool is tuned
 first with a small **pilot**. Each candidate value, fixed in advance, is trained once, with a single seed that no other
 experiment uses, on the fine labels only. The candidate with the best final validation accuracy is picked. One run is
@@ -74,7 +73,7 @@ label sets and judged by the rule. The pilot results are shown as orange (picked
 
 ::: {.callout-tip title="Before starting"}
 Words like *learning rate*, *epoch*, *overfitting* and *optimizer* are explained in
-[how a network learns](learning.qmd). Chapter 1 is [here](ch1.qmd); this chapter starts from its final network.
+[how a network learns](learning.qmd). Chapter 1 is [here](ch1.qmd); chapter 1.5 starts from its final network.
 :::
 
 ## Step 0 · the start <span class="verdict verdict-start">Start</span> {#step-start}
@@ -110,19 +109,61 @@ reproduced network is within the noise (the seed-to-seed spread is `{python} f"{
 ## How it works
 
 The network is built by a function whose arguments are the widths, the number of convolutions per block, the weight
-initialization, and the switches of the tools tested later. Every step of the chapter changes exactly one entry of this
-configuration.
+initialization, and the switches of the tools tested later. Every step of chapter 1.5 changes exactly one entry of this
+configuration. The two excerpts below are the code of the lab notebook, without its docstring.
 
-{{< embed /chapters/01b_training_toolkit.ipynb#ch15-build-cnn echo=true >}}
+```python
+def build_cnn(num_classes, size, initialization, batch_norm, dropout_rate, mean, std):
+    widths, convs_per_stage = size
+    kernel_initializer = "he_normal" if initialization == "he" else "glorot_uniform"
+    output_initializer = "zeros" if initialization == "he" else "glorot_uniform"
+    layers = [keras.Input((3, 32, 32)), build_normalization_layer(mean, std)]
+    for width in widths:
+        for _ in range(convs_per_stage):
+            layers.append(keras.layers.Conv2D(width, 3, padding="same", use_bias=not batch_norm,
+                                              kernel_initializer=kernel_initializer))
+            if batch_norm:
+                layers.append(keras.layers.BatchNormalization(axis=1))
+            layers.append(keras.layers.ReLU())
+        layers.append(keras.layers.MaxPooling2D())
+    layers.append(keras.layers.GlobalAveragePooling2D())
+    layers.append(keras.layers.Dense(128, activation="relu", kernel_initializer=kernel_initializer))
+    if dropout_rate > 0:
+        layers.append(keras.layers.Dropout(dropout_rate))
+    layers.append(keras.layers.Dense(num_classes, activation="softmax", kernel_initializer=output_initializer))
+    return keras.Sequential(layers)
+```
+
+```python
+START_CONFIG = {
+    "initialization": "glorot", "batch_norm": False,
+    "optimizer": ("adam", 1e-3),  # (name, peak learning rate)
+    "epochs": 40,
+    "schedule": "constant",  # or ("cosine", warmup_epochs)
+    "size": ((32, 64, 128), 2),  # (widths, convolutions per block)
+    "weight_decay_shrink": None,  # None, or the total shrink of the weights
+    "dropout_rate": 0.0,
+    "cutout": None,  # None, or the side of the square in pixels
+    "trivial_augment": False,
+    "mixing": None,  # None, "mixup" or "cutmix"
+    "ema_momentum": None,
+}
+```
 
 ## Experiment
 
 An untrained network spreads its probability evenly over the K classes, so its loss should be about ln K (the [natural logarithm](learning.qmd#softmax-loss) of the number of classes K): 3.00 for 20
 classes and 4.61 for 100. The check is repeated for every step that changes the weights.
 
-{{< embed /chapters/01b_training_toolkit.ipynb#ch15-starting-loss echo=true >}}
+The notebook prints the check as
 
-{{< embed /chapters/01b_training_toolkit.ipynb#ch15-step-start echo=true >}}
+```text
+coarse: ln(20) = 3.00 | loss of the untrained model = 3.00
+  fine: ln(100) = 4.61 | loss of the untrained model = 4.61
+```
+
+and, after the training of the three seeds, the result of the start network shown above. The harness (data loaders, the
+saving of runs, the plots) is not shown here.
 
 Notebook section: [chapter 1.5, step 0](../lab/01b_training_toolkit.html#step-0-start).
 :::
@@ -144,7 +185,7 @@ fig.he_vs_glorot()
 
 **Why people use it.** It keeps the signal at a steady size from the first layer to the last, which matters most in very
 deep networks. For ReLU networks of 30 layers, the paper reports that Glorot initialization stalled completely while He
-initialization converged.
+initialization trained normally.
 
 **Why this and not something else.** The older choice, a small fixed spread such as 0.01, is known to stall deep networks.
 Glorot initialization is the sensible default for activations that keep both signs, such as the older tanh function. Batch normalization (next step) makes a
@@ -166,7 +207,7 @@ bk.result_strip(S, "he_init")
 
 The curves follow the grey ones from the first epoch to the last, so the initialization is **dropped** and the Keras default stays.
 A guess: the network has only eight weight layers, too shallow for the fading signal to matter; the paper itself found
-both initializations converging on a 22-layer network, with He starting to improve earlier, and on its 14-layer model the two reached about the same accuracy (33.90 against 33.82 top-1 error on ImageNet), which matches the null result here [@he2015delving].
+both initializations training well on a 22-layer network, with He starting to improve earlier, and on its 14-layer model the two reached about the same accuracy (33.90 against 33.82 top-1 error on ImageNet, the share of images whose first guess is wrong), which matches the null result here [@he2015delving].
 
 ::: {.callout-note collapse="true" title="Go deeper: He initialization"}
 ::: {.panel-tabset}
@@ -405,7 +446,7 @@ Both gains are clearly beyond the noise (`{python} pp(S, 'schedule', 'coarse')` 
 
 ::: {.forward-note}
 **Back from chapter 1.** The cosine schedule was [dropped in chapter 1](ch1.qmd#step-cosine) at 40 epochs, with the guess that a schedule
-pays off when the network has converged or the training is long. Here the budget is long (step 4) and a plateau has just been
+pays off when the network has stopped improving or the training is long. Here the budget is long (step 4) and a plateau has just been
 seen, and the verdict has changed. That is consistent with the guess made there; this was not tested separately.
 :::
 
@@ -475,7 +516,7 @@ bk.show_step(S, C, "size", "Step 6 · network size: four blocks of two convoluti
 bk.result_strip(S, "size")
 ```
 
-This is the largest single gain of the chapter: `{python} pp(S, 'size', 'coarse')` points (coarse) and `{python} pp(S, 'size', 'fine')` points (fine), so the size is **kept**.
+This is the largest single gain of chapter 1.5: `{python} pp(S, 'size', 'coarse')` points (coarse) and `{python} pp(S, 'size', 'fine')` points (fine), so the size is **kept**.
 The parameters grow from `{python} parameters(S, 'schedule')` to `{python} parameters(S, 'size')`, about `{python} times('size', 'schedule')` times, and an epoch takes `{python} seconds('size')` s instead of `{python} seconds('schedule')` s. The curves show the other side: the training accuracy is close to 100% from about epoch 45 on both label sets, while validation
 is far lower. The network now memorizes the training set. Capacity worked, and the regularizers finally have something to do.
 
@@ -667,7 +708,7 @@ and `{python} summary('gain_optimization', 'fine')` points (fine). It includes t
    dropped in chapter 1 and kept here. Each of these verdicts changed when the situation changed (a bigger network, a longer budget, a network that
    memorizes). That fits the guesses made in chapter 1, but the reason was not isolated: several things changed at once.
 2. **A verdict belongs to its situation.** The schedule was tested only after the budget was extended, and weight decay only after the
-   size step made the network memorize; the tools were not tested at the earlier points of this chapter, so these orders are not compared.
+   size step made the network memorize; the tools were not tested at the earlier points of chapter 1.5, so these orders are not compared.
 3. **Size gave the biggest step, and brought memorizing back.** More room is the first thing to try, and the regularizers have work only after it.
 4. **Pilots are rough.** Several picks are at the edge of their grid (the smallest rate, the biggest network, the strongest decay, the
    biggest SGD rate), so better values may exist beyond it. The rule on three seeds judges only the pick, not the grid.

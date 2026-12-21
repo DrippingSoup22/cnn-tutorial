@@ -16,7 +16,7 @@ book:
     - part: "Part 2: A CNN from scratch"
       chapters:
         - book/ch1.qmd
-    - part: "Part 3: The training toolkit"
+    - part: "Part 3: The training toolkit (chapter 1.5)"
       chapters:
         - book/ch1b-optimization.qmd
         - book/ch1b-regularization.qmd

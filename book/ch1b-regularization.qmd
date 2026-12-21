@@ -24,11 +24,11 @@ def seconds(step):
     return f"{S.loc[step, 'seconds_per_epoch']:.2f}"
 ```
 
-## What this chapter page does {.unnumbered}
+## What this page does {.unnumbered}
 
 This is the second of three pages on the training toolkit; the [first page](ch1b-optimization.qmd) builds the
 network and the way it is trained, and also explains the **pilot**, the quick one-seed trial that picks the value of a
-setting before a step is judged. The steps keep the numbers of the chapter, so this page runs from step 9 to step 13.
+setting before a step is judged. The steps keep the numbers of chapter 1.5, so this page runs from step 9 to step 13.
 
 **The network now.** The first page ends with [weight decay](ch1b-optimization.qmd#step-weight-decay), the last step
 that was kept there. The network is a plain stack of convolutions, four blocks of two, with
@@ -304,10 +304,10 @@ real content, and mix the label to match. The step has two candidates, and this 
 `{python} pilot_value('mixing', 'cutmix')`%) and picked MixUp, and only MixUp, the pick, was judged on three seeds with the
 rule. CutMix was never judged by the rule. The pilot gap of about one point is within what one seed can do, so CutMix
 could equally have been the pick, and on CIFAR-100 its paper reports CutMix ahead of MixUp (14.47% against 15.63% top-1
-error, with a different and much bigger network, @yun2019cutmix, Table 5). Both were far below the `{python} acc(S, 'trivial_augment', 'fine')`% of the
+error, the share of images whose first guess is wrong, with a different and much bigger network, @yun2019cutmix, Table 5). Both were far below the `{python} acc(S, 'trivial_augment', 'fine')`% of the
 step before.
 
-**What it did here.** The one clearly harmful step of the chapter.
+**What it did here.** The one clearly harmful step of chapter 1.5.
 
 ```{python}
 #| fig-alt: "Diagram of the unchanged network followed by the validation accuracy with MixUp against the TrivialAugment step: the new curve lies below for almost the whole run."
@@ -461,12 +461,13 @@ fig.summary_changes(S, ["dropout", "cutout", "trivial_augment", "mixing", "ema"]
    training accuracy goes from `{python} fig.end_accuracy('15_weight_decay', 'fine', 'accuracy')`% to
    `{python} fig.end_accuracy('15_cutout', 'fine', 'accuracy')`% with Cutout and to
    `{python} fig.end_accuracy('15_trivial_augment', 'fine', 'accuracy')`% with TrivialAugment, while the validation accuracy
-   moves little.
+   moves little. These are accuracies on the augmented training images, which are harder than clean ones; the gap
+   on clean training images is measured on the inference page.
 3. **A tool can pay little even where it is meant to help.** Dropout is made for a memorizing head and still gave nothing;
    MixUp, reported to help in its paper, lost points. A possible reason, not tested tool by tool, is that the setup already
    regularizes strongly (weight decay, label smoothing, Cutout) and that 100 epochs may be short for strong data tools.
 4. **Each verdict belongs to its setup.** "Dropped" means not shown to help in this network, with this budget and this
-   order of steps. At least five pilot picks of the chapter sit at the edge of their grid, the largest value tried: the network size, the
+   order of steps. At least five pilot picks of chapter 1.5 sit at the edge of their grid, the largest value tried: the network size, the
    weight decay strength S = 10, SGD at 0.2, dropout at 0.3 and Cutout of 16 pixels, so larger values were not tried
    (the learning rate of 0.002 and cosine-5 are edge picks too, at the smallest and the last of their candidates); each pilot is a single seed.
 
@@ -478,5 +479,5 @@ fig.train_vs_validation({"after weight decay": "15_weight_decay", "after Cutout"
 
 The network leaving this page is the one of weight decay, with Cutout and TrivialAugment in the training pipeline. It
 reaches `{python} acc(S, 'trivial_augment', 'coarse')`% and `{python} acc(S, 'trivial_augment', 'fine')`% on the validation images.
-The regularizers are exhausted for this chapter; what is left is the way the trained network answers. The
+The regularizers are exhausted for chapter 1.5; what is left is the way the trained network answers. The
 [next page](ch1b-inference.qmd) tests that, and ends with the test set.

@@ -20,10 +20,10 @@ Each term is explained in one sentence, with a link to the page where it is intr
 
 **Batch normalization.** A layer that rescales the values inside the network, batch by batch, so that training is steadier. Explained in [chapter 1, step 3](ch1.qmd#step-batch-norm).
 
+**Bias.** A learned constant that is added to the weighted sum of a unit or of a filter. Explained in [how a network learns](learning.qmd#parameters).
+
 
 ## C {.unnumbered}
-
-**Bias.** A learned constant that is added to the weighted sum of a unit or of a filter. Explained in [how a network learns](learning.qmd#parameters).
 
 **Capacity.** How much a network is able to learn; a network with more weights can fit more, and memorize more. Explained in [how a network learns](learning.qmd#overfitting).
 
@@ -77,6 +77,8 @@ Each term is explained in one sentence, with a link to the page where it is intr
 
 ## G {.unnumbered}
 
+**Generalization.** Doing well on images that the network has not seen during training; the aim of training, and the opposite of memorizing. Explained in [how a network learns](learning.qmd#overfitting).
+
 **Global average pooling.** A step that replaces each feature map by its average, so that few numbers reach the dense layer. Explained in [chapter 1, step 2](ch1.qmd#step-gap).
 
 **Gradient descent.** The method that trains a network by moving every weight a small step in the direction that lowers the loss. Explained in [how a network learns](learning.qmd#gradient-descent).
@@ -94,6 +96,8 @@ Each term is explained in one sentence, with a link to the page where it is intr
 ## K {.unnumbered}
 
 **Keep/drop rule.** The rule that keeps a change only when its gain is larger than the run-to-run noise and drops it otherwise. Explained in [data and method](method.qmd#rule).
+
+**Keras.** The library the code of the book uses to build and train networks; it runs on top of PyTorch. Explained in [the home page](../index.qmd#who-this-is-for).
 
 
 ## L {.unnumbered}
@@ -144,6 +148,8 @@ Each term is explained in one sentence, with a link to the page where it is intr
 
 **Plain network.** A network without shortcut connections; the opposite of a residual network. Explained in [chapter 2](ch2.qmd#step-plain-depth).
 
+**Plain twin.** The residual network with its shortcuts removed: the same layers and the same number of parameters. Explained in [chapter 2](ch2.qmd#step-shortcuts).
+
 **Pre-activation block.** A residual block in which batch normalization and ReLU come before each convolution. Explained in [chapter 2](ch2.qmd#step-preactivation).
 
 **Prediction.** The class scores that a network gives for an image, turned into probabilities by softmax. Explained in [how a network learns](learning.qmd#softmax-loss).
@@ -154,6 +160,8 @@ Each term is explained in one sentence, with a link to the page where it is intr
 **Receptive field.** The part of the input image that can influence one value in a feature map. Explained in [how a CNN sees](cnn.qmd#receptive-field).
 
 **ReLU.** The activation that replaces every negative number by zero and keeps the positive ones. Explained in [how a CNN sees](cnn.qmd#relu).
+
+**Regularization.** Anything that makes memorizing harder, or gives the network more varied images to learn from, such as dropout, weight decay or augmentation. Explained in [how a network learns](learning.qmd#overfitting).
 
 **Residual connection.** A shortcut that adds the input of a block to its output, so that the block only has to learn a correction. Explained in [chapter 2](ch2.qmd#step-shortcuts).
 
@@ -173,6 +181,10 @@ Each term is explained in one sentence, with a link to the page where it is intr
 
 **Standard error.** How much an estimate, such as a mean over seeds, wobbles from sample to sample. Explained in [data and method](method.qmd#noise).
 
+**Stem.** The first convolution of a residual network, before its stages of blocks. Explained in [chapter 2](ch2.qmd#step-plain-depth).
+
+**Stride.** The number of pixels a convolution window jumps at each move; a stride of 2 halves the width and the height of the maps. Explained in [chapter 2](ch2.qmd#step-plain-depth).
+
 
 ## T {.unnumbered}
 
@@ -180,7 +192,7 @@ Each term is explained in one sentence, with a link to the page where it is intr
 
 **Test set.** Images kept aside until the end, to measure the final network once. Explained in [how a network learns](learning.qmd#splits).
 
-**Test-time augmentation.** Averaging the predictions for an image and for its mirror image. Explained in [chapter 1.5, step 14](ch1b-inference.qmd#step-tta).
+**Test-time augmentation (mirror average).** Averaging the predictions for an image and for its mirror image. Explained in [chapter 1.5, step 14](ch1b-inference.qmd#step-tta).
 
 **Threshold.** The size a gain must exceed, about twice the run-to-run spread, to count as a real change. Explained in [data and method](method.qmd#rule).
 

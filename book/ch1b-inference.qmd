@@ -35,13 +35,13 @@ def signed(item, label_type):
 The [first page of this part](ch1b-optimization.qmd) built the final network and the
 [second](ch1b-regularization.qmd) tested the regularization tools. The network is now fixed: nothing else about
 its training changes. This page covers what can still be done *after* training, when the network answers, and
-then closes the chapter.
+then closes chapter 1.5.
 
-1. **Test-time augmentation**: the network is asked twice, once for the image and once for its mirror image,
+1. **The mirror average (test-time augmentation)**: the network is asked twice, once for the image and once for its mirror image,
    and the two answers are averaged.
 2. **An ensemble**: the answers of the three trained networks (one per [seed](method.qmd#noise)) are averaged.
 3. **The final test**: the 10,000 [test images](learning.qmd#splits), never used to choose anything, are scored once.
-4. **What was learned** in the whole chapter, and why a different kind of network comes next.
+4. **What was learned** in the whole of chapter 1.5, and why a different kind of network comes next.
 
 Neither of the first two is a training step. The network diagram does not change and no weight is learned; only
 the way the finished network is used changes.
@@ -50,7 +50,7 @@ the way the finished network is used changes.
 
 **What it is.** During training, [augmentation](ch1.qmd#step-augmentation) (crop and flip; [more tools](ch1b-regularization.qmd) follow) shows the network slightly changed copies
 of each image (shifted, mirrored, recoloured) so that it learns what stays the same. **Test-time augmentation**
-(TTA) uses the same idea at the moment of prediction. A mirror image of a photo shows the same object, so the
+(TTA), also called the **mirror average** here, uses the same idea at the moment of prediction. A mirror image of a photo shows the same object, so the
 network is asked about both pictures and the two lists of class probabilities (the
 [softmax](learning.qmd#softmax-loss) outputs) are averaged. The class with the highest average wins.
 
@@ -68,7 +68,7 @@ the subject of the rest of the book.
 **What it did here.** The network is the one of the last kept step, and its three seeds are scored on the same [validation images](learning.qmd#splits) with and without the mirror average. The network diagram is identical to the one before:
 
 ```{python}
-#| fig-alt: "Diagram of the final network of this chapter: normalization, four blocks of two convolutions with batch normalization and max pooling, global average pooling, a dense layer and the softmax output. Nothing is highlighted."
+#| fig-alt: "Diagram of the final network of chapter 1.5: normalization, four blocks of two convolutions with batch normalization and max pooling, global average pooling, a dense layer and the softmax output. Nothing is highlighted."
 config, _ = C["trivial_augment"]
 bk.network_diagram(config, None, title="The final network: test-time augmentation changes nothing in it")
 ```
@@ -85,7 +85,7 @@ Both are above the run-to-run [noise threshold](method.qmd#rule), so the tool is
 (`{python} pp(S, 'cutout', 'coarse')` and `{python} pp(S, 'trivial_augment', 'coarse')` points on the coarse labels), and it costs no training at all.
 The price is prediction time: every prediction takes two passes through the network instead of one.
 
-How it looks on one image of the validation set, with the saved final network of the chapter (one seed, fine labels). The image was **chosen** because the mirror image helps here; it is not a typical case:
+How it looks on one image of the validation set, with the saved final network of chapter 1.5 (one seed, fine labels). The image was **chosen** because the mirror image helps here; it is not a typical case:
 
 ```{python}
 #| fig-alt: "A validation photograph of a leopard, its mirror image and the average of the two predictions. Bars show the probability of the top classes of each, in each panel's own order: for the original image tiger is first by a hair and leopard, the true class, a close second; for the mirror image and for the average leopard is first."
@@ -138,7 +138,7 @@ seeds of the final model, each also used with the mirror average: three copies o
 
 **Why this and not something else.** The price is three times the training and three times the prediction
 time (six passes per image with the mirror average), against two passes for TTA alone. It is also not one
-network any more, which is what this chapter set out to build. Distilling the ensemble into a single network [@hinton2015distilling] is a way to keep much of the gain at the cost of one network; it was not tested. The result is one number per label set, with no spread over seeds, so
+network any more, which is what chapter 1.5 set out to build. Distilling the ensemble into a single network [@hinton2015distilling] is a way to keep much of the gain at the cost of one network; it was not tested. The result is one number per label set, with no spread over seeds, so
 the keep/drop [rule](method.qmd#rule) cannot judge it. It is reported as an **extra**, a reference for what averaging
 can add, and the single network stays the headline result.
 
@@ -180,10 +180,10 @@ The final network is the last configuration that was kept: four blocks of two co
 Adam ([learning rate](ch1b-optimization.qmd#step-learning-rate)), a [cosine schedule](ch1b-optimization.qmd#step-schedule) with warmup,
 [weight decay](ch1b-optimization.qmd#step-weight-decay), [label smoothing](ch1.qmd#step-label-smoothing), crop, flip,
 [TrivialAugment](ch1b-regularization.qmd#step-trivial-augment) and [Cutout](ch1b-regularization.qmd#step-cutout), and
-predicting with the mirror average. See the [first](ch1b-optimization.qmd) and
-[second](ch1b-regularization.qmd) pages for each part.
+predicting with the mirror average. The [first](ch1b-optimization.qmd) and
+[second](ch1b-regularization.qmd) pages describe each part.
 
-The validation images were used many times during the chapter, to pick tools and values, so a validation score is a little
+The validation images were used many times during chapter 1.5, to pick tools and values, so a validation score is a little
 optimistic. The **test set** (10,000 images) was kept aside and used **once**, here, for the three seeds and their
 ensemble. It is the clean number.
 
@@ -200,7 +200,7 @@ Three remarks.
 
 - **No sign of inflated validation numbers.** The test score is within a fraction of a point of the validation
   score everywhere (the largest difference is `{python} f"{(F['test_mean'] - F['validation_mean']).abs().max():.1f}"` points). With 5,000 and 10,000 images the standard error (the typical size of the random error of a measured accuracy) of the difference between two scores is about 0.9 points at 50% accuracy, so a difference of a point or less is noise.
-- **The 20-class question asked of the 100-class network.** Mapping each fine prediction to its superclass gives
+- **The 100-class network asked the 20-class question.** Mapping each fine prediction to its coarse class gives
   `{python} m('fine_as_coarse_test')`% on the test set, slightly above the network trained for the coarse labels. The gap is half a
   point with three seeds, so nothing is built on it.
 - **Single choices.** Each tool was tested with one setting (a small pilot of one seed picked it), at one budget and
@@ -208,10 +208,10 @@ Three remarks.
 
 ## What was learned {.unnumbered}
 
-The network started this chapter at `{python} m('start_validation')`% (coarse) and `{python} m('start_validation', 'fine')`% (fine) on the validation images. It ended
+The network started chapter 1.5 at `{python} m('start_validation')`% (coarse) and `{python} m('start_validation', 'fine')`% (fine) on the validation images. It ended
 at `{python} m('end_validation_without_tta')`% and `{python} m('end_validation_without_tta', 'fine')`%, or `{python} m('end_validation_with_tta')`% and `{python} m('end_validation_with_tta', 'fine')`% with the mirror average.
-Of the `{python} int(M.loc['steps_judged_kept', 'coarse'] + M.loc['steps_judged_dropped', 'coarse'])` tools judged by the rule, `{python} int(M.loc['steps_judged_kept', 'coarse'])` were kept and
-`{python} int(M.loc['steps_judged_dropped', 'coarse'])` dropped; the longer training budget (a change of protocol) and the mirror average were kept as well.
+Of the `{python} int(M.loc['steps_judged_kept', 'coarse'] + M.loc['steps_judged_dropped', 'coarse'])` steps judged by the rule, `{python} int(M.loc['steps_judged_kept', 'coarse'])` were kept and
+`{python} int(M.loc['steps_judged_dropped', 'coarse'])` dropped. Two more changes were kept without that judgement: the longer training budget (a change of protocol) and the mirror average.
 
 The gain from the start, split by the part of the pipeline that changed:
 
@@ -252,7 +252,7 @@ to train as they get deeper: on CIFAR-10 a 56-layer plain network was found to b
 the training set [@he2016deep]. [Chapter 2](ch2.qmd) adds **residual connections**, the change that removes this obstacle, and tests
 them with the same rule.
 
-### Every tool of the chapter
+### Every tool of chapter 1.5
 
 The catalog lists each tool considered, where it was tested and the verdict; the tools that were not tested carry the reason.
 
@@ -261,8 +261,15 @@ The catalog lists each tool considered, where it was tested and the verdict; the
 #| echo: false
 from IPython.display import Markdown, display
 lines = ["| tool | category | where tested | verdict |", "|---|---|---|---|"]
+# the catalog is a lab record; two strings are rephrased for the page
+FIXES = {"chapter 0": "the data and method page",
+         "made for small batches; ours is 128": "made for small batches, and the batches here have 128 images",
+         "on the 1.97M network": "on a larger size-pilot network"}
 for _, row in T.iterrows():
-    lines.append(f"| {row['tool']} | {row['category']} | {row['where tested']} | {row['verdict']} |")
+    cells = [str(row[c]) for c in ("tool", "category", "where tested", "verdict")]
+    for old, new in FIXES.items():
+        cells = [cell.replace(old, new) for cell in cells]
+    lines.append("| " + " | ".join(cells) + " |")
 display(Markdown("\n".join(lines)))
 ```
 :::

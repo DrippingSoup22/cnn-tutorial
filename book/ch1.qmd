@@ -26,7 +26,7 @@ def kept_words(step):
 
 This chapter builds a small image classifier, one change at a time, and measures what each change does.
 It starts with the smallest network that still deserves the name CNN. It is not good: it
-recognizes `{python} acc(S, 'baseline', 'coarse')`% of the validation images with the 20 broad classes, and
+recognizes `{python} acc(S, 'baseline', 'coarse')`% of the validation images with the 20 coarse classes, and
 `{python} acc(S, 'baseline', 'fine')`% with the 100 fine ones. Guessing would give 5% and 1%.
 
 Then, eleven times, one thing is changed and the question is: did that help? Some changes help a lot, some do
@@ -96,9 +96,35 @@ bk.result_strip(S, "baseline")
 
 The whole network is a list of layers. A *configuration* is a small dictionary (widths, head, dropout,
 ...) and every step of this chapter changes exactly one entry of it. The function below builds the
-network from a configuration:
+network from a configuration (the code is the one of the lab notebook, without its docstring and comments):
 
-{{< embed /chapters/01_cnn_from_scratch.ipynb#ch1-build-cnn echo=true >}}
+```python
+def build_cnn(num_classes, widths, convs_per_stage, head, batch_norm, dropout_rate, mean, std):
+    layers = [keras.Input((3, 32, 32)), build_normalization_layer(mean, std)]
+    for width in widths:
+        for _ in range(convs_per_stage):
+            layers.append(keras.layers.Conv2D(width, 3, padding="same", use_bias=not batch_norm))
+            if batch_norm:
+                layers.append(keras.layers.BatchNormalization(axis=1))
+            layers.append(keras.layers.ReLU())
+        layers.append(keras.layers.MaxPooling2D())
+    layers.append(keras.layers.Flatten() if head == "flatten" else keras.layers.GlobalAveragePooling2D())
+    layers.append(keras.layers.Dense(128, activation="relu"))
+    if dropout_rate > 0:
+        layers.append(keras.layers.Dropout(dropout_rate))
+    layers.append(keras.layers.Dense(num_classes, activation="softmax"))
+    return keras.Sequential(layers)
+```
+
+The configuration of the baseline, in which every step changes one entry:
+
+```python
+BASELINE_CONFIG = {
+    "widths": (16, 32), "convs_per_stage": 1, "head": "flatten", "batch_norm": False, "dropout_rate": 0.0,
+    "learning_rate": 1e-3, "schedule": "constant", "augmentation": False, "label_smoothing": 0.0,
+    "weight_decay": None,
+}
+```
 
 Most of the weights hide in one place. The flatten layer hands 2,048 numbers (32 channels of an 8 × 8 map)
 to a dense layer of 128 units, and that single layer holds 2,048 × 128 = about 262,000 of the network's
@@ -111,9 +137,10 @@ Each experiment is run with three different random seeds, on both label sets, so
 a mean over three runs, and the shaded bands in the curves show the spread. The score reported is the
 final-epoch one, not the best epoch, because the best epoch is only known after looking at the validation images.
 
-{{< embed /chapters/01_cnn_from_scratch.ipynb#ch1-step-baseline echo=true >}}
-
-The complete notebook, with all code and prose: [chapter 1 notebook](../lab/01_cnn_from_scratch.html).
+The notebook prints, for the baseline, `{python} parameters(S, 'baseline', 'coarse')` parameters (coarse labels) and
+`{python} parameters(S, 'baseline')` (fine labels), and a validation accuracy of `{python} acc(S, 'baseline', 'coarse')`% (coarse) and
+`{python} acc(S, 'baseline', 'fine')`% (fine). The training harness (data loaders, the saving of runs, the plots) is not shown here. It is in the
+[chapter 1 notebook](../lab/01_cnn_from_scratch.html#step-0-baseline), with all code and prose.
 :::
 :::
 
@@ -219,7 +246,7 @@ and validation accuracy rise together, but late).
 ## Experiment
 
 The change is one entry of the configuration: `head` goes from `"flatten"` to `"gap"`. The head changed, so the
-starting-loss check of chapter 0 was repeated (printed in the cell below).
+starting-loss check of step 0 was repeated (printed in the cell below).
 
 {{< embed /chapters/01_cnn_from_scratch.ipynb#ch1-step-gap echo=true >}}
 
@@ -309,7 +336,7 @@ network for the same work.
 
 **Why this and not something else.** More epochs also gives more learning, but costs time. A scheduled rate
 (next step) changes the rate during training. Here the plain question comes first: is 0.001 too timid?
-There is no full tuning search. A small pilot tries 0.003, 0.01 and 0.03 with one seed, and the best one is
+There is no full tuning search. A small **pilot** (a quick one-seed trial, explained in [chapter 1.5](ch1b-optimization.qmd#pilots)) tries 0.003, 0.01 and 0.03, and the best one is
 then tested properly with three seeds and the rule.
 
 **What it did here.** The pilot shows a cliff: 0.003 is best, 0.01 is clearly worse and 0.03 never learns. The value 0.003 was taken.
@@ -388,7 +415,7 @@ bk.result_strip(S, "cosine")
 The curves follow the constant-rate run for about 20 epochs and then flatten, ending at `{python} acc(S, 'cosine', 'coarse')`% and `{python} acc(S, 'cosine', 'fine')`%: a schedule that cuts the rate early may have cost this slow learner a little (worse on the coarse labels, the same on the fine ones), so it is **dropped**.
 
 ::: {.forward-note}
-**Forward note.** The guess is that a schedule pays off when the network has already converged or the training is
+**Forward note.** The guess is that a schedule pays off when the network has already stopped improving or the training is
 long, and this one had neither. The cosine schedule is kept in [chapter 1.5](ch1b-optimization.qmd#step-schedule), where both hold.
 :::
 
@@ -789,6 +816,6 @@ bk.final_table(F)
 ```
 
 The test score is within a point of the validation score everywhere (the largest difference is `{python} f"{(F['test_mean'] - F['validation_mean']).abs().max():.1f}"` points), about the size of the noise, so there is no sign that the many
-decisions inflated the validation numbers much. The last row scores the model trained on the 100 fine classes on
-the 20-class question, by mapping each prediction to its superclass: it matches the model trained on the coarse
+decisions inflated the validation numbers much. The last row has the 100-class network asked the 20-class question: each
+prediction is mapped to its coarse class, and the result matches the model trained on the coarse
 labels, so learning the 100 classes does not cost anything on the 20 that can be seen.

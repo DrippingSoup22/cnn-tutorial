@@ -347,7 +347,7 @@ def summary_plot(steps: pd.DataFrame) -> None:
 def final_table(final: pd.DataFrame) -> None:
     """The final validation and test accuracy (mean ± std over seeds) as a small table."""
     names = {"coarse": "coarse labels (20 classes)", "fine": "fine labels (100 classes)",
-             "fine_as_coarse": "fine model, asked the coarse question"}
+             "fine_as_coarse": "100-class network, asked the 20-class question"}
     lines = ["| model | validation | test |", "|---|---|---|"]
     for key, name in names.items():
         row = final.loc[key]

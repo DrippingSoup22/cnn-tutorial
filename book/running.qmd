@@ -38,19 +38,19 @@ pip install -r requirements.txt --extra-index-url https://download.pytorch.org/w
 pip install -e . --no-deps
 ```
 
-Run one chapter, as a script turned into an executed notebook (the first chapter is `00_data.py`):
+One chapter runs as a script that is turned into an executed notebook (the first chapter is `00_data.py`):
 
 ```bash
 .venv/bin/jupytext --to ipynb --execute chapters/00_data.py
 ```
 
-Open the result with `.venv/bin/jupyter lab`. Run the tests of the package:
+The result opens with `.venv/bin/jupyter lab`. The tests of the package run with:
 
 ```bash
 .venv/bin/python -m pytest -q
 ```
 
-Rebuild the book:
+The book is rebuilt with:
 
 ```bash
 pip install quarto-cli
@@ -64,9 +64,9 @@ book with Quarto, which it calls as `.venv/bin/quarto`. That program comes from 
 The graphics card is hidden during rendering: the book reads the saved runs, the executed notebooks and the files in
 `book/data/`, and **never trains**. The saved runs (`~/data/cnn-tutorial/runs/*/history.json`) are not part of the
 repository. A computer that does not have them must run the chapters first, which is the full training of the table
-below: about 18 hours on an RTX 5080. With the saved runs in place, a page can be rendered on any computer.
+below: about 18 hours on one GPU of that class. With the saved runs in place, a page can be rendered on any computer.
 
-A graphics card is needed for the real training runs. The tutorial was written on an RTX 5080, and the driver must support
+A graphics card is needed for the real training runs. The saved runs were made on one GPU (RTX 5080 class), and the driver must support
 CUDA 13.2. The README lists the most common problems (a slow first download, a wrong Keras backend, data loader workers that
 restart a script) with their remedies.
 
@@ -83,11 +83,14 @@ book quote their numbers from these tables and never from typed text.
 
 ## What each chapter costs {#cost}
 
-The times below are those of the real runs on one RTX 5080. A rerun with the saved runs in place costs a small fraction.
+Chapter numbers follow the lab notebooks: chapter 0 is the [data and method page](method.qmd), and chapter 1.5 is the three pages of
+Part 3.
+
+The times below are those of the real runs on one GPU of that class. A rerun with the saved runs in place costs a small fraction.
 
 | Chapter | Script | Runs trained | Time |
 |---|---|---|---|
-| 0, data and tools | `00_data.py` | none | under a minute, with the data already downloaded |
+| 0, the data and method page | `00_data.py` | none | under a minute, with the data already downloaded |
 | 1, a CNN from scratch | `01_cnn_from_scratch.py` | 78 | about 70 minutes |
 | 1.5, the training toolkit | `01b_training_toolkit.py` | about 106 | about 8 h 40 min |
 | 2, residual networks | `02_resnet.py` | 47 | about 8 h, with compiled training |

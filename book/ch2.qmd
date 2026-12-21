@@ -20,7 +20,7 @@ FIN = fig.read_final_table()
 ## What this chapter does {.unnumbered}
 
 Chapter 1.5 ended with a plain network: a stack of 8 convolutions and 2 dense layers (a hidden one and the output), with
-`{python} params(N, 'chapter 1.5 final')` parameters. With the mirror trick (the prediction for an image is averaged
+`{python} params(N, 'chapter 1.5 final')` parameters. With the mirror average (test-time augmentation: the prediction for an image is averaged
 with the one for its mirror image) it reaches `{python} final_value(FIN, 'chapter 1.5 final', 'coarse')`% on the coarse
 validation labels and `{python} final_value(FIN, 'chapter 1.5 final', 'fine')`% on the fine ones. Its tools were spent and its size was at
 the cap of about 5 million parameters, and in the size pilot of [chapter 1.5](ch1b-optimization.qmd) the biggest network
@@ -43,9 +43,9 @@ repeated here) and question 5 is a **Comparison**; neither carries a keep or dro
    final network's own plain twin.
 
 Everything except the architecture is held fixed. The training recipe is the final recipe of chapter 1.5 (the
-[optimizer and schedule](ch1b-optimization.qmd), the [regularization](ch1b-regularization.qmd), the mirror trick of
+[optimizer and schedule](ch1b-optimization.qmd), the [regularization](ch1b-regularization.qmd), the mirror average of
 [inference](ch1b-inference.qmd)), copied and never tuned again, so that any difference comes from the network. Every
-network is trained for 100 epochs with three seeds on both label sets, and the rule of [chapter 0](method.qmd#rule)
+network is trained for 100 epochs with three seeds on both label sets, and the rule of [the data and method page](method.qmd#rule)
 decides whether a change counts. Differences are computed from unrounded means, so one can differ by 0.1 from the
 subtraction of two printed accuracies. Each question below has the same parts as before: what it is, why it is used, why
 this and not something else, what it did here, and a closed **Go deeper** box that can be skipped.
@@ -254,7 +254,7 @@ fig.option_a_figure()
 ```
 
 The paper tried two more ways to reshape the shortcut: a 1 × 1 convolution only where the shape changes (option B) and on
-every shortcut (option C). On ImageNet, for a 34-layer network, the top-1 error was 25.03% (A), 24.52% (B) and 24.19% (C),
+every shortcut (option C). On ImageNet, for a 34-layer network, the top-1 error (the share of images whose first guess is wrong) was 25.03% (A), 24.52% (B) and 24.19% (C),
 and the authors conclude that projections are not essential [@he2016deep]. Option A keeps a plain network and its
 twin at equal parameters, which the comparisons here need. The paper's remark on the cost of option A is that the
 zero filters get no residual learning.
@@ -341,7 +341,7 @@ produces large scores. Both residual networks trained well, so here a start far 
 classes is a property of the architecture at initialization, not a bug. The first seed, the one the notebook prints, is the
 worst case of the four for pre-activation.
 
-Notebook section: [B1, pre-activation](../lab/02_resnet.html#b1-pre-activation).
+Notebook section: [pre-activation blocks](../lab/02_resnet.html#b1-pre-activation).
 :::
 :::
 
@@ -412,7 +412,7 @@ fig.pilot_table(PIL)
 ```
 
 Pilot caveats: one seed and the fine labels only, and the pick was not tested with pre-activation. Notebook section:
-[B2, network size](../lab/02_resnet.html#b2-network-size-depth-against-width).
+[network size, depth against width](../lab/02_resnet.html#b2-network-size-depth-against-width).
 :::
 :::
 
@@ -420,7 +420,7 @@ Pilot caveats: one seed and the fine labels only, and the pick was not tested wi
 
 **What it is.** The final network is the residual network of the last step: three stages of 3 blocks, base width 64,
 option A shortcuts, 19 convolutions and one dense layer. The parameter cap of chapter 1.5 holds, but its limit of 9 convolutions does not (see
-the size question). It is compared with chapter 1.5's final network, the best plain network that fits the cap. Both are predicted with the mirror trick, which is a tool of [chapter 1.5](ch1b-inference.qmd)
+the size question). It is compared with chapter 1.5's final network, the best plain network that fits the cap. Both are predicted with the mirror average, which is a tool of [chapter 1.5](ch1b-inference.qmd)
 used unchanged.
 
 **Why compare.** A comparison with the previous best is the test of the whole chapter: depth and shortcuts were
@@ -441,14 +441,14 @@ fig.reference_diagram("Chapter 1.5's final network: 8 convolutions, max pooling,
 
 ```{python}
 #| fig-alt: "Validation accuracy per epoch of the final residual network against chapter 1.5's network: the residual curve starts lower, then overtakes and ends above on both label sets."
-fig.curve_vs("02_size", "15_trivial_augment", "final residual network", "chapter 1.5", title="Without the mirror trick, mean of 3 seeds")
+fig.curve_vs("02_size", "15_trivial_augment", "final residual network", "chapter 1.5", title="Without the mirror average, mean of 3 seeds")
 ```
 
 ```{python}
-fig.comparison_strip(CMP, "F", note="(both with the mirror trick)")
+fig.comparison_strip(CMP, "F", note="(both with the mirror average)")
 ```
 
-Without the mirror trick the picture is the same (`{python} val(N, 'size', 'coarse')`% and `{python} val(N, 'size', 'fine')`% against
+Without the mirror average the picture is the same (`{python} val(N, 'size', 'coarse')`% and `{python} val(N, 'size', 'fine')`% against
 `{python} val(N, 'chapter 1.5 final', 'coarse')`% and `{python} val(N, 'chapter 1.5 final', 'fine')`%). On the test set, touched once, the
 final network reaches `{python} final_value(FIN, 'chapter 2 final', 'coarse', 'test_mean')`% (coarse) and `{python} final_value(FIN, 'chapter 2 final', 'fine', 'test_mean')`% (fine),
 against `{python} final_value(FIN, 'chapter 1.5 final', 'coarse', 'test_mean')`% and `{python} final_value(FIN, 'chapter 1.5 final', 'fine', 'test_mean')`%.
@@ -476,8 +476,8 @@ at 20 layers a plain network trains well and the shortcuts add a little. Their l
 learning rate comes down: the shortcuts make the network learn faster, and most of that lead is gone at the end.
 
 For information, the twin alone already beats chapter 1.5's network
-(`{python} val(N, 'final plain twin', 'coarse')`% and `{python} val(N, 'final plain twin', 'fine')`%, no mirror trick). The gain of the final network over
-chapter 1.5 therefore splits in two (all totals here are without the mirror trick, so they differ from the strip above). On the coarse labels, `{python} fig.one_decimal(fig.gain(N, 'size', 'final plain twin', 'coarse'))` of
+(`{python} val(N, 'final plain twin', 'coarse')`% and `{python} val(N, 'final plain twin', 'fine')`%, no mirror average). The gain of the final network over
+chapter 1.5 therefore splits in two (all totals here are without the mirror average, so they differ from the strip above). On the coarse labels, `{python} fig.one_decimal(fig.gain(N, 'size', 'final plain twin', 'coarse'))` of
 `{python} fig.one_decimal(fig.gain(N, 'size', 'chapter 1.5 final', 'coarse'))` points come with the shortcuts and `{python} fig.one_decimal(fig.gain(N, 'final plain twin', 'chapter 1.5 final', 'coarse'))` from the rest of the
 network. On the fine labels, `{python} fig.one_decimal(fig.gain(N, 'size', 'final plain twin', 'fine'))` of `{python} fig.one_decimal(fig.gain(N, 'size', 'chapter 1.5 final', 'fine'))` points come with the shortcuts and
 `{python} fig.one_decimal(fig.gain(N, 'final plain twin', 'chapter 1.5 final', 'fine'))` from the rest. The rule did not judge the twin against chapter 1.5, and the rest is a mix of layout, depth and
@@ -491,11 +491,11 @@ the gap between training and validation accuracy is
 `{python} fig.one_decimal(fig.generalization_gap(N, 'final plain twin', 'coarse'))` for the twin, and about 15 points on the fine labels for all three.
 The better networks fit the training images better, and the validation accuracy rose by about as much.
 
-::: {.callout-note collapse="true" title="Go deeper: the mirror trick, speed and the plain twin"}
+::: {.callout-note collapse="true" title="Go deeper: the mirror average, speed and the plain twin"}
 ::: {.panel-tabset}
 ## How it works
 
-The mirror trick (flip test-time augmentation) is explained in [chapter 1.5](ch1b-inference.qmd). It is applied to the
+The mirror average (test-time augmentation with the flipped image) is explained in [chapter 1.5](ch1b-inference.qmd). It is applied to the
 final numbers only, never to the per-epoch curves, and it is not judged again here. The final network is a different
 family from chapter 1.5's: strided convolutions instead of max pooling, a 3 × 3 stem, no hidden dense layer, and blocks
 with shortcuts, so only the comparison with the twin isolates the shortcuts.
@@ -512,16 +512,16 @@ networks were only trained compiled.
 The plain twin was trained with the reading of the comparison fixed in the code beforehand.
 
 Notebook sections: [the final comparison](../lab/02_resnet.html#the-final-comparison) and
-[comparison E, the plain twin](../lab/02_resnet.html#comparison-e-the-plain-twin-of-the-final-network).
+[the plain twin of the final network](../lab/02_resnet.html#comparison-e-the-plain-twin-of-the-final-network).
 :::
 :::
 
 ## What was learned {.unnumbered}
 
 The chapter went from a plain network with a generalization gap to a residual network that does better with fewer
-parameters. With the mirror trick, validation accuracy rose from `{python} final_value(FIN, 'chapter 1.5 final', 'coarse')`% and
+parameters. With the mirror average, validation accuracy rose from `{python} final_value(FIN, 'chapter 1.5 final', 'coarse')`% and
 `{python} final_value(FIN, 'chapter 1.5 final', 'fine')`% to `{python} final_value(FIN, 'chapter 2 final', 'coarse')`% and `{python} final_value(FIN, 'chapter 2 final', 'fine')`% (coarse, fine).
-The figure shows the validation accuracy of every network, without the mirror trick; the bar is one standard deviation over the seeds.
+The figure shows the validation accuracy of every network, without the mirror average; the bar is one standard deviation over the seeds.
 
 ```{python}
 #| fig-alt: "Validation accuracy of eight networks, coarse labels above and fine labels below. Plain 56 is far lowest, the residual networks rise with size, the final residual network is highest with a filled dot, the plain twin and chapter 1.5's network follow close behind."
@@ -546,7 +546,7 @@ the same for all, and chapter 1.5's was run without compilation):
 fig.networks_table(N)
 ```
 
-The test set was touched once, for the final network with the mirror trick and for the ensemble of its three seeds
+The test set was touched once, for the final network with the mirror average and for the ensemble of its three seeds
 (the predictions of the three networks averaged, at three times the cost). Chapter 1.5's numbers are quoted from its
 notebook, and chapter 1's from its own:
 

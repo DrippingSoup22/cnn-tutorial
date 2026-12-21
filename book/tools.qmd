@@ -55,8 +55,8 @@ schedule and weight decay were all Dropped in chapter 1 and Kept in chapter 1.5.
 between the two chapters: the starting network (chapter 1 judged each tool on a small network that was still being built,
 chapter 1.5 on the network that chapter 1 ended with), the training budget (40 epochs against 100) and the tuned settings
 (for example a learning rate of 0.003 in chapter 1 against 0.002 chosen by a pilot in chapter 1.5, and a weight decay that
-chapter 1.5 set by a pilot). The data cannot separate these causes. The starting network is the main suspect, but it is
-not proven.
+chapter 1.5 set by a pilot). The data cannot separate these causes. The starting network is one of several possible causes, and
+none is proven.
 
 The literature column describes what papers report, usually on larger networks and on longer training than the ones
 here, so a Dropped verdict is not a contradiction. MixUp is the clearest case. Papers report gains on CIFAR-100 for large
@@ -67,7 +67,7 @@ the mixing strength, not a verdict on the method.
 ## Other tools worth knowing {#other-tools}
 
 The tools below are widely used but were **not tested** in this book. Each paragraph says in plain words what the tool is
-for. Only one of them, mixed precision, comes with a measured result here, a timing check, and none, should be read as recommended or rejected.
+for. Only one of them, mixed precision, comes with a measured result here, a timing check, and none should be read as recommended or rejected.
 
 ### Warm restarts of the learning rate <span class="verdict verdict-nottested">Not tested</span> {#other-restarts}
 
@@ -102,7 +102,7 @@ needs far fewer weights and operations, which is why it is used in networks buil
 Numbers in a network are normally stored with 32 bits. **Mixed precision** keeps most of them in a 16-bit format, which
 halves the memory they need and can speed up training on suitable hardware, while a 32-bit master copy of the weights and
 a scaling of the loss keep small values from vanishing [@micikevicius2018mixed]. It is a tool for speed and memory, not for
-accuracy; a timing check on the network of chapter 1.5 gave
+accuracy; a timing check on a larger network of the size pilot of chapter 1.5 gave
 `{python} tf.mixed_precision_note()`, so there was no speed-up, which is why it was left out. The check is recorded in the
 tool catalog of the [chapter 1.5 lab notebook](../lab/01b_training_toolkit.html).
 

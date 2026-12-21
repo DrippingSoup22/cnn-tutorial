@@ -155,6 +155,8 @@ For a weight $w$, loss $L$ and learning rate $\eta$ (the next section), one plai
 $w \leftarrow w - \eta \, \partial L / \partial w$. The slopes of all weights are found at once by
 **backpropagation**, which applies the chain rule layer by layer from the output back to the input.
 
+The same two lines in the style of PyTorch (Keras runs them inside its training call):
+
 ```python
 loss.backward()      # backpropagation: fills in the slope of every weight
 optimizer.step()     # moves every weight a small step downhill
@@ -223,7 +225,8 @@ lf.training_loop(batch=128, updates=351, epochs=40)
 ::: {.callout-note collapse="true" title="Go deeper: the loop as code"}
 ## How it works
 
-Frameworks hide the loop, but its shape is this:
+Frameworks hide the loop, but its shape is this. The code is written in the style of PyTorch, the library underneath; the
+chapters use Keras, a library on top of PyTorch in which one call (`fit`) runs the whole loop:
 
 ```python
 for epoch in range(40):
@@ -259,7 +262,8 @@ lf.split_bar(45_000, 5_000, 10_000)
 Two things can go wrong. A network with too little capacity, or too little training, scores low on both
 training and validation images: it **underfits**. A network with plenty of capacity can instead **memorize** the
 training images, noise included. Its training accuracy keeps climbing, while the validation accuracy stops
-improving and may drop. This is **overfitting**.
+improving and may drop. This is **overfitting**. The aim of training is **generalization**: doing well on images the
+network has never seen. A network that "generalizes better" scores higher on new images, not on the training ones.
 
 The real curve below is the first network of chapter 1. The training accuracy ends near
 `{python} f"{BASELINE['accuracy'][-1] * 100:.0f}"`%, the validation accuracy peaks at

@@ -90,7 +90,7 @@ cf.feature_map_grids(image)
 ```
 
 The maps come from a saved model of chapter 1 with the same
-operations, three blocks of two convolutions each, up to 128 filters; the maps are taken before its head. The model is
+operations, three blocks of two convolutions each, up to 128 filters; the maps are taken before its [head](#dense-head), the dense layers at its end. The model is
 rebuilt and its weights loaded, and the rebuilt model reproduces the `{python} f"{saved_accuracy * 100:.1f}"`% validation
 accuracy recorded for this model, on all validation images, so the weights are the real trained ones.
 
