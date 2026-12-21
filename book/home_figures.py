@@ -3,7 +3,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from bookkit import BLUE, BOOK_DATA, GREY, ORANGE
+from bookkit import BLUE, BOOK_DATA, GREY, ORANGE, photo_figure
 
 
 def read_overview() -> pd.DataFrame:
@@ -33,6 +33,7 @@ def image_grid(cifar, class_names: list[str], per_class: int = 6) -> None:
         axes[row, 0].set_ylabel(f"{cifar.fine_class_names[fine].replace('_', ' ')}\n({coarse.replace('_', ' ')})",
                                 rotation=0, ha="right", va="center", fontsize=9)
     fig.subplots_adjust(left=0.3, right=0.99, top=0.99, bottom=0.01, wspace=0.05, hspace=0.08)
+    photo_figure(fig)
     plt.show()
 
 

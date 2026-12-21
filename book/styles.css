@@ -29,3 +29,26 @@ p.lead-in-why { margin-top: .4rem; }
 .figure-caption { font-size: .88rem; color: #5b6470; }
 figure.quarto-float img, .cell-output-display img { max-width: 100%; height: auto; }
 .forward-note { border-left: 4px solid #e0a030; background: #fdf6e6; padding: .5rem .9rem; border-radius: 4px; font-size: .95rem; }
+
+/* ---------------------------------------------------------------- dark theme */
+/* Figures are drawn on white; in dark mode they are inverted (hue kept), except photos (class no-invert). */
+body.quarto-dark .cell-output-display img,
+body.quarto-dark figure img { filter: invert(0.91) hue-rotate(180deg); }
+body.quarto-dark .no-invert img { filter: none; }
+
+body.quarto-dark .verdict-kept { background: #1d3a2a; color: #8fdcab; }
+body.quarto-dark .verdict-dropped { background: #402124; color: #f0a3a3; }
+body.quarto-dark .verdict-nottested { background: #2c3038; color: #b4bcc8; }
+body.quarto-dark .verdict-start { background: #1e3347; color: #9ccbee; }
+
+body.quarto-dark .result-strip { background: #20242b; border-left-color: #5aa5d8; }
+body.quarto-dark .result-strip .gain-up { color: #7ed49e; }
+body.quarto-dark .result-strip .gain-down { color: #f0a3a3; }
+body.quarto-dark .result-strip .gain-same { color: #aab2be; }
+
+body.quarto-dark .lead { color: #7fb8e6; }
+body.quarto-dark .callout.callout-style-simple.callout-note { border-left-color: #6b7686; background: #1d2027; }
+body.quarto-dark .callout.callout-style-simple.callout-note .callout-title-container { color: #c3cad5; }
+body.quarto-dark .callout.callout-style-simple.callout-tip { background: #1d2027; }
+body.quarto-dark .forward-note { background: #2b2619; border-left-color: #c9962b; }
+body.quarto-dark .figure-caption, body.quarto-dark .step-banner { color: #9aa3b0; }

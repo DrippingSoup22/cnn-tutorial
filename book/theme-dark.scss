@@ -1,0 +1,15 @@
+/*-- scss:defaults --*/
+$font-family-sans-serif: "Inter", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+$font-size-base: 1.04rem;
+$line-height-base: 1.65;
+$headings-font-weight: 650;
+$body-bg: #16181d;
+$body-color: #d3d8e0;
+$link-color: #7fb8e6;
+$primary: #5aa5d8;
+$navbar-bg: #16181d;
+
+/*-- scss:rules --*/
+main.content { max-width: 46rem; }
+h1, h2, h3 { letter-spacing: -0.01em; color: #eceff4; }
+h2 { margin-top: 2.6rem; padding-top: 0.4rem; border-bottom-color: #2e333c; }

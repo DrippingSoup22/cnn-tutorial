@@ -26,6 +26,18 @@ plt.rcParams.update({
     "grid.alpha": 0.25, "figure.dpi": 110, "savefig.dpi": 110, "axes.titleweight": "bold",
 })
 
+def photo_figure(figure) -> None:
+    """Make a figure that holds photos readable on a light and on a dark page: transparent, mid-grey text.
+
+    Other figures are drawn on white and inverted by the stylesheet in dark mode; photos must not be inverted,
+    so their cells carry the class `no-invert`.
+    """
+    import matplotlib.text
+    figure.patch.set_alpha(0)
+    for text in figure.findobj(matplotlib.text.Text):
+        text.set_color("#8b93a1")
+
+
 # --------------------------------------------------------------------------------------------- numbers
 
 

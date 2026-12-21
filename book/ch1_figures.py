@@ -4,7 +4,7 @@ import numpy as np
 from matplotlib.patches import Circle, Rectangle
 
 import bookkit as bk
-from bookkit import BLUE, GREEN, GREY, NEW_EDGE, NEW_FILL, ORANGE, RED, SLAB, SLAB_EDGE
+from bookkit import BLUE, GREEN, GREY, NEW_EDGE, NEW_FILL, ORANGE, RED, SLAB, SLAB_EDGE, photo_figure
 
 
 def _clean(axis) -> None:
@@ -200,6 +200,7 @@ def augmentation_examples(seed: int = 7) -> None:
     for column in range(1, 5):
         axes[0, column].set_title("altered copy", fontsize=8)
     figure.tight_layout()
+    photo_figure(figure)
     plt.show()
 
 
