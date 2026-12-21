@@ -13,6 +13,13 @@ from bookkit import acc, pp, parameters
 S = bk.read_steps("ch1")
 C = bk.chain(S)
 F = bk.read_final("ch1")
+S15 = bk.read_steps("ch15")
+
+
+def kept_words(step):
+    """Verdict words of a chapter 1.5 step on both label sets, for forward notes."""
+    row = S15.loc[step]
+    return f"{row.coarse_verdict} on the coarse labels, {row.fine_verdict} on the fine ones"
 ```
 
 ## What this chapter does {.unnumbered}
@@ -24,7 +31,7 @@ recognizes `{python} acc(S, 'baseline', 'coarse')`% of the validation images wit
 
 Then, eleven times, one thing is changed and the question is: did that help? Some changes help a lot, some do
 nothing, and a few make the network worse. The changes that help are kept and the others are left out, so the
-network at the end of the chapter is the sum of the changes that earned their place. It reaches
+network at the end of the chapter is the sum of the changes that were kept. It reaches
 `{python} f"{F.loc['coarse', 'test_mean']:.1f}"`% on the coarse labels and `{python} f"{F.loc['fine', 'test_mean']:.1f}"`% on the fine labels
 of the test images, which the network never saw while the changes were being chosen.
 
@@ -47,10 +54,13 @@ is on [one short page](method.qmd#rule): the change must beat the run-to-run noi
 ## Step 0 · the baseline <span class="verdict verdict-start">Start</span> {#step-baseline}
 
 **What it is.** The simplest CNN that could be written. The image goes in, passes through two
-[blocks](cnn.qmd#convolution) of *convolution, ReLU and max pooling* that find simple patterns
-(16 filters in the first block, 32 in the second), is flattened into one long list of numbers, passes
-a dense layer of 128 units, and ends in one output per class. It trains with Adam at its default
+blocks of [*convolution*](cnn.qmd#convolution), [*ReLU*](cnn.qmd#relu) and [*max pooling*](cnn.qmd#pooling) that find
+simple patterns (16 filters in the first block, 32 in the second), is [flattened](cnn.qmd#flatten) into one long list
+of numbers, passes a [dense layer](cnn.qmd#dense-head) of 128 units, and ends in one output per class, turned into
+probabilities by a [softmax](learning.qmd#softmax-loss). It trains with Adam, an optimizer based on
+[gradient descent](learning.qmd#gradient-descent), at its default
 [learning rate](learning.qmd#learning-rate) for 40 [epochs](learning.qmd#batch-epoch), with no tricks.
+Parameter counts on this page are for the network with 100 fine classes, unless stated otherwise.
 
 **Why start here.** Every later step is a change *to this network*. A strong start
 would hide which part did the work. A weak, simple baseline gives every improvement
@@ -114,14 +124,15 @@ bigger part of the original image. A first block sees small things such as edges
 combines edges into corners; a third can combine corners into wheels and windows. Adding a block makes the
 network **deeper**, so it can build larger patterns from smaller ones.
 There is a second effect: with one more pooling the final map shrinks from 8 × 8 to 4 × 4, so the layer that
-memorized so much now receives half as many numbers.
+memorized so much now receives half as many numbers. Two things change at once, and this one step cannot say which
+of them helped.
 
 **Why people use it.** Depth is the idea that made modern image networks work: each layer builds on the one
 before it, so a deep stack can recognize things that no single layer could.
 
 **Why this and not something else.** The step before was "the network memorizes". It could have been fought
-with [regularization](learning.qmd#overfitting) tricks (dropout, augmentation), and later it is, but those
-only make the network *forget* more cleverly. Depth gives it a better way of *seeing*. It is also the
+with [regularization](learning.qmd#overfitting) tricks, introduced in later steps, but those
+only make the network *forget* more cleverly. Depth may give it a better way of *seeing*. It is also the
 cheapest change: one more block and no new ideas.
 
 **What it did here.** The network goes from `{python} parameters(S, 'baseline')` parameters to
@@ -176,8 +187,8 @@ fig.flatten_vs_gap()
 numbers to 64. The layer that memorized so much has 16 times fewer weights to memorize with.
 
 **Why this and not something else.** Flatten is fine when objects always sit in the same place, such as centred
-digits; in photos a bus can be anywhere, so "this value at this place" is mostly something to memorize. Dropout
-(step 10) fights memorizing by adding noise; average pooling removes the way to memorize at the root. The
+digits; in photos a bus can be anywhere, so "this value at this place" is mostly something to memorize. Later
+steps fight memorizing by adding noise or altering the data; average pooling removes the way to memorize at the root. The
 dense layer of 128 units stays, so this is a mild version of the idea.
 
 **What it did here.** The network drops from `{python} parameters(S, 'depth')` to `{python} parameters(S, 'gap')`
@@ -201,7 +212,7 @@ longer turns up, which means the overfitting is mostly gone.
 
 For every channel the layer takes the mean of the map: `output[c] = mean of map[c]`. There is nothing to learn
 in it. @lin2014network introduced it as a replacement for the dense layers at the end of a network, arguing that
-it is simpler and less prone to overfitting; here a more cautious version keeps a dense layer after it, now with 64
+it is "less prone to overfitting" than a dense layer; here a more cautious version keeps a dense layer after it, now with 64
 inputs instead of 1,024. The price: the network learns more slowly, as the curve above shows (training accuracy
 and validation accuracy rise together, but late).
 
@@ -221,8 +232,8 @@ Notebook section: [chapter 1, step 2](../lab/01_cnn_from_scratch.html#step-2-glo
 **What it is.** After step 2 the network no longer overfits but learns slowly. Numbers passing through a deep
 network can drift to very large or very small values, which makes the learning steps awkward.
 **Batch normalization** fixes this after each convolution: for every channel it recentres the values of the
-current batch of images to mean 0 and spread 1, then lets the network learn its own scale and shift. Think of
-setting every instrument to a comfortable volume before the next one plays.
+current batch of images to mean 0 and spread 1, then lets the network learn its own scale and shift. It works
+like setting every instrument to a comfortable volume before the next one plays.
 
 ```{python}
 #| fig-alt: "Two histograms of made-up activations: before, centred near 3 and wide; after, centred on 0 with spread 1."
@@ -237,7 +248,7 @@ which are fragile or slow. Layer and group normalization work per image, so they
 batches of 128 the batch version is the standard choice. The honest alternative is to add nothing, and that is
 the comparison.
 
-**What it did here.** Not what was hoped.
+**What it did here.** It does not help.
 
 ```{python}
 #| fig-alt: "Diagram of the network with convolution plus normalization layers in orange, followed by the validation accuracy of this step against the previous one."
@@ -252,8 +263,10 @@ The network does learn faster at first, but it ends at `{python} acc(S, 'batch_n
 `{python} acc(S, 'batch_norm', 'fine')`% (coarse, fine), not above the previous step, so it is **dropped**: "dropped" means not shown to help here.
 
 ::: {.forward-note}
-**Forward note.** Batch normalization is not a bad idea, only one that did not pay on this small network and this
-short budget. It comes back in [chapter 1.5](ch1b-optimization.qmd), on a bigger network, where it helps.
+**Forward note.** Batch normalization is not a bad idea, only one that did not help on this small network and
+this short budget. It comes back in [chapter 1.5](ch1b-optimization.qmd#step-batch-norm) on this chapter's final
+network, about `{python} f"{S15.loc['start', 'parameters_fine'] / S.loc['gap', 'parameters_fine']:.0f}"` times larger,
+at the same 40 epochs, and is kept there: `{python} kept_words('batch_norm')`.
 :::
 
 ::: {.callout-note collapse="true" title="Go deeper: batch normalization"}
@@ -313,8 +326,8 @@ bk.result_strip(S, "learning_rate")
 With three seeds the network ends at `{python} acc(S, 'learning_rate', 'coarse')`% and `{python} acc(S, 'learning_rate', 'fine')`%, no better than before (fine labels are worse), so the rate is **dropped**.
 
 ::: {.forward-note}
-**Forward note.** A higher rate, with a better setup around it, returns in [chapter 1.5](ch1b-optimization.qmd).
-Here it only made this network overfit sooner.
+**Forward note.** A higher rate, with a better setup around it (0.002 there, after batch normalization), returns in
+[chapter 1.5](ch1b-optimization.qmd#step-learning-rate), where it is kept. In this run the network overfit sooner.
 :::
 
 ::: {.callout-note collapse="true" title="Go deeper: learning rate"}
@@ -327,8 +340,8 @@ how fast, and how safely, the network moves. 0.001 is the default the Adam paper
 
 ## Experiment
 
-The pilot is a rough guide, not a decision by the rule: three values, one seed (seed 100, which no other
-experiment uses), both label sets, and the best mean of coarse and fine is taken forward. The lines the notebook
+The pilot is a rough guide, not a decision by the rule: three values, one seed each (seed 100, which no other
+experiment uses; the grey reference in the figure is the mean of three seeds), both label sets, and the best mean of coarse and fine is taken forward. The lines the notebook
 printed are below.
 
 {{< embed /chapters/01_cnn_from_scratch.ipynb#ch1-lr-pilot echo=true >}}
@@ -372,11 +385,11 @@ bk.show_step(S, C, "cosine", "Step 5 · cosine schedule", previous_name="constan
 bk.result_strip(S, "cosine")
 ```
 
-The curves follow the constant-rate run for about 20 epochs and then flatten, ending at `{python} acc(S, 'cosine', 'coarse')`% and `{python} acc(S, 'cosine', 'fine')`%: a schedule that cuts the rate early cost this slow learner a little, so it is **dropped**.
+The curves follow the constant-rate run for about 20 epochs and then flatten, ending at `{python} acc(S, 'cosine', 'coarse')`% and `{python} acc(S, 'cosine', 'fine')`%: a schedule that cuts the rate early may have cost this slow learner a little (worse on the coarse labels, the same on the fine ones), so it is **dropped**.
 
 ::: {.forward-note}
 **Forward note.** The guess is that a schedule pays off when the network has already converged or the training is
-long, and this one had neither. The cosine schedule is kept in [chapter 1.5](ch1b-optimization.qmd), where both hold.
+long, and this one had neither. The cosine schedule is kept in [chapter 1.5](ch1b-optimization.qmd#step-schedule), where both hold.
 :::
 
 ::: {.callout-note collapse="true" title="Go deeper: cosine schedule"}
@@ -395,7 +408,8 @@ optimizer = keras.optimizers.Adam(learning_rate=schedule)
 
 ## Experiment
 
-The change: `schedule` goes from `"constant"` to `"cosine"`, with no warmup.
+The change: `schedule` goes from `"constant"` to `"cosine"`, with no warmup (no stretch at the start where the rate
+rises slowly from zero).
 
 {{< embed /chapters/01_cnn_from_scratch.ipynb#ch1-step-cosine echo=true >}}
 
@@ -405,7 +419,7 @@ Notebook section: [chapter 1, step 5](../lab/01_cnn_from_scratch.html#step-5-cos
 
 ## Step 6 · two convolutions per block <span class="verdict verdict-kept">Kept</span> {#step-double-conv}
 
-**What it is.** Three steps about *how* the network trains failed, so the network itself changes: it is held back by how
+**What it is.** Three steps about *how* the network trains failed, so the network itself changes: it is probably held back by how
 little it can compute. Each block gets two 3 × 3 convolutions in a row, with a ReLU between them. Two small
 filters stacked see the same 5 × 5 patch as one big 5 × 5 filter would.
 
@@ -417,7 +431,7 @@ fig.stacked_filters()
 **Why people use it.** The ReLU in between lets the network compute more complex patterns, and two 3 × 3 filters
 need fewer weights than one 5 × 5 filter (18 against 25 per pair of channels).
 
-**Why this and not something else.** One big filter sees the same patch with one less non-linearity and more
+**Why this and not something else.** One big filter sees the same patch with one less ReLU and more
 weights. More blocks (as in step 1) would also shrink the image further. Wider layers are the other way to make
 the network bigger, and they come next.
 
@@ -432,7 +446,7 @@ bk.show_step(S, C, "double_conv", "Step 6 · two convolutions per block", previo
 bk.result_strip(S, "double_conv")
 ```
 
-Both label sets improve beyond the noise threshold, so it is **kept**; a gap between training and validation accuracy comes back, but validation is still higher at the end.
+Both label sets improve beyond the noise threshold, so it is **kept**; a gap between training and validation accuracy starts to open again, but validation is still higher at the end.
 
 ::: {.callout-note collapse="true" title="Go deeper: stacked small filters"}
 ::: {.panel-tabset}
@@ -464,8 +478,8 @@ it looks for more kinds of patterns at the same time. All the widths double, fro
 fig.width_toy()
 ```
 
-**Why people use it.** More filters means more patterns to tell the classes apart. The network was still far
-from memorizing the training images, so it had room to learn.
+**Why people use it.** More filters means more patterns to tell the classes apart. The training accuracy was still
+well below 100%, so the network had room to learn.
 
 **Why this and not something else.** Depth (step 1) and double convolutions (step 6) already added computation in
 sequence; width adds it in parallel, and the two are independent. A wider dense layer would add weights exactly where the
@@ -482,7 +496,7 @@ bk.show_step(S, C, "width", "Step 7 · wider layers", previous_name="double conv
 bk.result_strip(S, "width")
 ```
 
-Width helps again and is **kept**, but the curves show an old friend: the network now memorizes the training set, and
+Width helps again and is **kept**, but the curves show a problem seen before: the network now memorizes the training set, and
 validation accuracy slides back after its peak, so the next problem is overfitting.
 
 ::: {.callout-note collapse="true" title="Go deeper: width"}
@@ -522,7 +536,7 @@ fig.augmentation_examples()
 **Why people use it.** It is nearly free training data, and it teaches something true: a bus moved by three pixels
 or mirrored is still a bus.
 
-**Why this and not something else.** Dropout and weight decay (next steps) limit the network from the inside;
+**Why this and not something else.** Regularizers that act inside the network, such as dropout and weight decay (next steps), limit the network from the inside;
 augmentation changes what it sees, which is the cause of memorizing. Real extra images would be better and are
 not available. The alterations must keep the label: mirroring a bus is safe, mirroring a digit 6 is not.
 
@@ -540,8 +554,9 @@ bk.result_strip(S, "augmentation")
 Validation accuracy rises to `{python} acc(S, 'augmentation', 'coarse')`% and `{python} acc(S, 'augmentation', 'fine')`%, training and validation curves are close again, and augmentation is **kept**.
 
 ::: {.forward-note}
-**Forward note.** Stronger alterations than these two (cutting out squares, automatic policies) are tested in
-[chapter 1.5](ch1b-optimization.qmd).
+**Forward note.** Stronger alterations than these two are tested in [chapter 1.5](ch1b-regularization.qmd#step-cutout):
+Cutout is `{python} S15.loc['cutout', 'verdict']`, TrivialAugment is `{python} S15.loc['trivial_augment', 'verdict']`
+and MixUp is `{python} S15.loc['mixing', 'verdict']`.
 :::
 
 ::: {.callout-note collapse="true" title="Go deeper: augmentation"}
@@ -585,7 +600,7 @@ fig.label_smoothing_bars()
 **Why people use it.** The loss rewards a network for pushing the right probability towards 1, so it keeps growing
 its confidence, even on images it has only memorized. A softer target often helps on images it has not seen.
 
-**Why this and not something else.** Dropout and weight decay restrict the network; label smoothing changes the
+**Why this and not something else.** Dropout and weight decay (next steps) restrict the network; label smoothing changes the
 *target*, so it needs no extra layers and costs nothing. Its drawback is that the loss can no longer reach 0, so
 loss curves from here on are on another scale and cannot be compared with the grey curve.
 
@@ -652,10 +667,11 @@ bk.show_step(S, C, "dropout", "Step 10 · dropout 0.3", previous_name="label smo
 bk.result_strip(S, "dropout")
 ```
 
-The network ends at `{python} acc(S, 'dropout', 'coarse')`% and `{python} acc(S, 'dropout', 'fine')`%, the same as before within the noise, so dropout is **dropped**: not shown to help here, perhaps because augmentation already does the regularizing.
+The network ends at `{python} acc(S, 'dropout', 'coarse')`% and `{python} acc(S, 'dropout', 'fine')`%, the same as before within the noise, so dropout is **dropped**: not shown to help here, a likely reason being that augmentation and label smoothing already do the regularizing (not tested here).
 
 ::: {.forward-note}
-**Forward note.** [Chapter 1.5](ch1b-optimization.qmd) gives dropout a second look on a bigger network.
+**Forward note.** [Chapter 1.5](ch1b-regularization.qmd#step-dropout) retests dropout on a larger network, after weight decay, and drops
+it again (the same on both label sets: `{python} pp(S15, 'dropout', 'coarse')` and `{python} pp(S15, 'dropout', 'fine')` points).
 :::
 
 ::: {.callout-note collapse="true" title="Go deeper: dropout"}
@@ -708,10 +724,11 @@ bk.show_step(S, C, "weight_decay", "Step 11 · weight decay", previous_name="lab
 bk.result_strip(S, "weight_decay")
 ```
 
-The validation curves lie on top of the reference (`{python} acc(S, 'weight_decay', 'coarse')`% and `{python} acc(S, 'weight_decay', 'fine')`%), so weight decay is **dropped**: once augmentation regularizes the network there is little left for another regularizer to fix at this budget.
+The validation curves lie on top of the reference (`{python} acc(S, 'weight_decay', 'coarse')`% and `{python} acc(S, 'weight_decay', 'fine')`%), so weight decay is **dropped**: a likely reason, not tested here, is that augmentation already regularizes the network, so there is little left for another regularizer to fix at this strength and budget. In [chapter 1.5](ch1b-optimization.qmd#step-weight-decay), where the network memorizes the training set, the same tool pays.
 
 ::: {.forward-note}
-**Forward note.** Weight decay with a tuned strength is kept in [chapter 1.5](ch1b-optimization.qmd).
+**Forward note.** Weight decay is kept in [chapter 1.5](ch1b-optimization.qmd#step-weight-decay), with a strength ten
+times the one used here (a total shrink of 10 instead of 1), on a larger network that memorizes the training set.
 :::
 
 ::: {.callout-note collapse="true" title="Go deeper: weight decay"}
@@ -719,7 +736,7 @@ The validation curves lie on top of the reference (`{python} acc(S, 'weight_deca
 ## How it works
 
 At every update each weight is multiplied by `1 − learning_rate × weight_decay`. @loshchilov2019decoupled showed
-that for Adam this "decoupled" form is not the same as adding an L2 penalty to the loss, and generalizes better;
+that for Adam this "decoupled" form is not the same as adding an L2 penalty (a term in the loss that grows with the size of the weights), and generalizes better;
 Keras's `weight_decay` argument is the decoupled one.
 
 ## Experiment
@@ -749,13 +766,15 @@ bk.summary_plot(S)
    lacks capacity or memorizes. Each step followed it: memorizing led to pooling and then to augmentation; too little
    capacity led to more convolutions and wider layers.
 2. **A technique fixes a specific problem.** Batch normalization, a higher rate and the cosine schedule made the
-   network learn faster or finish more calmly, and it ended no better, because this small network was held back by
-   its size, not by how it learned.
+   network learn faster or finish more calmly, and it ended no better. A likely reason is that this small network was limited by its size rather than by how it
+   learned (not tested here).
 3. **Capacity and regularization come as a pair.** Width brought the overfitting back and augmentation took it away:
    `{python} pp(S, 'augmentation', 'coarse')` and `{python} pp(S, 'augmentation', 'fine')` points, the largest gain of the chapter.
 4. **"Dropped" means not shown to help here**: with three seeds, one value and 40 epochs. Dropout and weight decay came out the same once
-   augmentation was in place; batch normalization, the learning rate and the schedule may well help a bigger network
-   or a longer budget, as [chapter 1.5](ch1b-optimization.qmd) will show.
+   augmentation was in place. The other tools came back in [chapter 1.5](ch1b-optimization.qmd) under different
+   conditions: batch normalization on the final network (about
+   `{python} f"{S15.loc['start', 'parameters_fine'] / S.loc['gap', 'parameters_fine']:.0f}"` times larger, same 40 epochs, with only the size changed)
+   and the schedule with a longer budget.
 5. **The budget is part of every verdict**, and the test set gives the honest number.
 
 ## The final model on the test set

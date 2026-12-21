@@ -58,7 +58,7 @@ fixed seed, and is identical in every experiment.
 ## Normalization of the input {#normalization}
 
 A network learns more easily when its inputs are on a similar scale. A pixel value starts between 0 and 1, with an
-average near 0.5 and a spread that differs from channel to channel. **Normalization** subtracts from each colour channel
+average near 0.5 and a spread of `{python} f"{std.min():.2f}"` to `{python} f"{std.max():.2f}"` depending on the channel. **Normalization** subtracts from each colour channel
 its mean and divides by its standard deviation, so that each channel ends with a mean of 0 and a standard deviation of 1.
 The **standard deviation** is the typical distance of a value from the average.
 
@@ -74,9 +74,9 @@ that enters the network, from any set, goes through the same layer.
 
 ::: {.callout-note collapse="true" title="Go deeper: why the layer is inside the model"}
 The layer holds the two statistics as fixed numbers and has nothing to learn. A model that owns its normalization cannot
-be given inputs prepared in two different ways. An earlier project showed the risk: a ResNet was trained on images
-scaled to 0-1 and tested on images normalized for ImageNet, and the lower test score looked like overfitting while part of
-it came from the mismatch. With the layer inside the model, a second place where the preprocessing could differ does not exist.
+be given inputs prepared in two different ways. A common mistake shows the risk: a network is trained on images
+scaled to 0-1 and tested on images normalized in another way, and the lower test score looks like overfitting while part of
+it comes from the mismatch. With the layer inside the model, a second place where the preprocessing could differ does not exist.
 :::
 
 ## Why a single number is not enough: noise {#noise}
@@ -84,9 +84,11 @@ it came from the mismatch. With the layer inside the model, a second place where
 Two models whose scores differ by a fraction of a point are not necessarily different. Two kinds of **noise** blur every comparison.
 
 **Sampling noise.** The validation set is a sample of 5,000 images. A model with a true accuracy of 50% scores slightly
-more or less on another sample of that size. The size of this effect, the standard error, is
+more or less on another sample of that size. The size of this effect, the **standard error** (how much an estimate such as a score or a mean wobbles from sample to sample), is
 $\sqrt{p(1-p)/n}$ for accuracy $p$ and $n$ images: about `{python} f"{mf.simulation(SIM, 'standard_error_points', 0.5):.1f}"`
-points at 50% accuracy.
+points at 50% accuracy. All models are scored on the same validation images, which removes part of this noise from a
+comparison: two models that disagree on a fraction $d$ of the images differ with an error of about $\sqrt{d/n}$, smaller than for
+two unrelated models. It does not remove all of it.
 
 **Run-to-run noise.** Training starts from random weights and shows the images in a random order. A **seed** fixes
 these random numbers: the same seed repeats a run, a different seed gives a different run of the same setup.
@@ -97,8 +99,11 @@ finals = mf.seed_curves("01_baseline", "coarse")
 ```
 
 The three curves belong to one experiment, the baseline of chapter 1. The final scores differ by
-`{python} f"{max(finals) - min(finals):.1f}"` points although nothing was changed except the seed. A difference smaller than
-that spread cannot be credited to a change. Every experiment is therefore run with three seeds, and the spread is measured.
+`{python} f"{max(finals) - min(finals):.1f}"` points although nothing was changed except the seed (the last epoch is the score used; the decline after a peak is explained in
+[how to read a curve](learning.qmd#read-a-curve)). A difference smaller than
+that spread is not enough to credit a change. Every experiment is therefore run with three seeds, and the spread is measured.
+The rule below measures only this seed noise, not the sampling noise: a difference of about a point or less is weak evidence
+even when it passes the rule.
 
 ## The keep/drop rule {#rule}
 
@@ -106,18 +111,18 @@ A change is judged on the mean of its three seeds against the mean of the three 
 The **threshold** is twice the pooled standard deviation: the typical seed-to-seed spread of the two experiments, doubled.
 A change is **better** on a label set when the mean difference is above the threshold, **worse** when it is below minus
 the threshold, and the **same** otherwise. It is **Kept** when it is better on at least one label set and worse on none;
-otherwise it is **Dropped**. "Dropped" means "not shown to help here", not "never works".
+otherwise it is **Dropped**, so a move below minus the threshold drops the change too. "Dropped" means "not shown to help here", not "never works".
 
 ```{python}
-#| fig-alt: "Two panels with two bell-shaped bands each, grey for the network before a change and blue for the network after it. For the kept change the bands barely overlap and the difference is larger than the red threshold bar. For the dropped change the bands overlap and the difference is smaller than the threshold."
-mf.rule_picture(S, "depth", "cosine", "baseline", "gap")
+#| fig-alt: "Two panels with two bell-shaped bands each, grey for the network before a change and blue for the network after it. For the kept change the bands barely overlap and the difference is larger than the red threshold bar. For the dropped change the bands overlap almost completely and the difference is far smaller than the threshold."
+mf.rule_picture(S, "depth", "dropout", "baseline", "label_smoothing")
 ```
 
 Each band shows where the validation accuracy of an experiment is likely to fall, given its mean and its standard deviation
 over three seeds. A change that moves the band by more than the red bar is kept. The rule is lenient, not strict: with no
 real effect a change still passes about `{python} f"{mf.simulation(SIM, 'keep_rate', 0):.0f}"`% of the time, and three seeds that
-happen to agree make the threshold small. A real gain of one seed spread is kept only
-`{python} f"{mf.simulation(SIM, 'keep_rate', 1):.0f}"`% of the time. The tables of every step stay visible so that a borderline
+happen to agree make the threshold small. A real gain of one seed spread on both label sets is kept only
+`{python} f"{mf.simulation(SIM, 'keep_rate', 1):.0f}"`% of the time (simulated with independent normal noise). The tables of every step stay visible so that a borderline
 case can be judged directly.
 
 ::: {.callout-note collapse="true" title="Go deeper: the formula, the simulation, the t-test"}
@@ -129,14 +134,17 @@ For each label set, with $s$ the sample standard deviation of the three seeds,
 $$\text{threshold} = 2\sqrt{\frac{s_\text{new}^2 + s_\text{ref}^2}{2}}.$$
 
 The standard error of a difference of two means of three seeds is about 0.82 $s$, so the threshold is about 2.45 standard
-errors. A $t$ test at the 5% level with 4 degrees of freedom asks for 2.78, so the rule is somewhat more lenient than that test.
+errors. For a $t$ distribution with 4 degrees of freedom, a value above 2.45 happens by chance, per direction, in
+`{python} f"{100 * mf.t4_upper_tail(2.449):.1f}"`% of comparisons with no real effect, so per label set about that share comes out "better".
+"Better on at least one of two label sets" raises it to about `{python} f"{100 * (1 - (1 - mf.t4_upper_tail(2.449)) ** 2):.0f}"`%, against 5% for a single test.
+(The familiar 2.78 is the two-sided 5% value, which cuts 2.5% off each direction; 2.45 is a one-direction cut.)
 It is a rule of thumb, not a test. Dietterich [-@dietterich1998approximate] compares tests for such comparisons and notes that tests built on one
 validation set miss the variation caused by training itself, which is why the seeds are repeated.
 
 ## Experiment
 
 A simulation draws many pairs of experiments whose runs are the true accuracy plus normal noise, applies the rule on two label sets
-and counts how often the change is kept. A true gain of zero, one and two seed spreads is kept
+and counts how often the change is kept. The noise is independent and normal, and the same true gain is added on both label sets. A true gain of zero, one and two seed spreads is kept
 `{python} f"{mf.simulation(SIM, 'keep_rate', 0):.0f}"`%, `{python} f"{mf.simulation(SIM, 'keep_rate', 1):.0f}"`% and
 `{python} f"{mf.simulation(SIM, 'keep_rate', 2):.0f}"`% of the time.
 

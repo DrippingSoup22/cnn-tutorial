@@ -33,9 +33,9 @@ def flatten_vs_gap() -> None:
     figure, axis = plt.subplots(figsize=(8.4, 3.3))
     _clean(axis)
     axis.set_xlim(0, 21)
-    axis.set_ylim(-6.2, 5.3)
+    axis.set_ylim(-6.2, 6.4)
     # flatten: one channel, 16 numbers in a row-by-row list
-    axis.text(0, 5.0, "Flatten: every place stays separate", fontweight="bold", fontsize=10)
+    axis.text(0, 5.9, "Flatten: every place stays separate", fontweight="bold", fontsize=10)
     _grid(axis, maps[0], 0, 4.4)
     for index, value in enumerate(maps[0].ravel()):
         row, column = divmod(index, 8)
@@ -44,7 +44,7 @@ def flatten_vs_gap() -> None:
     axis.annotate("", xy=(2.0, -1.3), xytext=(2.0, 0.3), arrowprops=dict(arrowstyle="-|>", color="#555"))
     axis.text(0, -4.7, "16 numbers, each tied\nto one place in the image", fontsize=9, color="#444")
     # global average pooling: three channels, one number each
-    axis.text(10.0, 5.0, "Global average pooling: one number per channel", fontweight="bold", fontsize=9.5)
+    axis.text(10.0, 5.9, "Global average pooling: one number per channel", fontweight="bold", fontsize=9.5)
     for channel in range(3):
         x0 = 10.5 + channel * 3.4
         _grid(axis, maps[channel], x0, 4.4, cell=0.7, fontsize=7.5)
@@ -91,15 +91,15 @@ def lr_pilot_curves() -> None:
     figure, axes = plt.subplots(1, 2, figsize=(8.6, 3.1), sharex=True)
     for axis, label_type in zip(axes, ("coarse", "fine")):
         old = bk._history("01_gap", label_type)["val_accuracy"] * 100
-        axis.plot(np.arange(1, len(old) + 1), old, color=GREY, linestyle="--", linewidth=2, label="0.001 (reference)")
+        axis.plot(np.arange(1, len(old) + 1), old, color=GREY, linestyle="--", linewidth=2, label="0.001: mean of 3 seeds (reference)")
         for rate, colour in ((0.003, BLUE), (0.01, ORANGE), (0.03, RED)):
             values = bk._history(f"01_lr_sweep_{rate}", label_type)["val_accuracy"] * 100
-            axis.plot(np.arange(1, len(values) + 1), values, color=colour, linewidth=2, label=str(rate))
+            axis.plot(np.arange(1, len(values) + 1), values, color=colour, linewidth=2, label=f"{rate}: 1 seed (seed 100)")
         axis.set(title=f"{label_type} labels", xlabel="epoch", ylabel="validation accuracy (%)")
     handles, labels = axes[0].get_legend_handles_labels()
-    figure.legend(handles, ["learning rate " + label for label in labels], frameon=False, fontsize=8.5, ncol=4,
+    figure.legend(handles, ["learning rate " + label for label in labels], frameon=False, fontsize=8, ncol=2,
                   loc="lower center")
-    figure.tight_layout(rect=(0, 0.08, 1, 1))
+    figure.tight_layout(rect=(0, 0.14, 1, 1))
     plt.show()
 
 
@@ -219,7 +219,7 @@ def label_smoothing_bars(classes: int = 20, epsilon: float = 0.1) -> None:
         axis.set(title=title, xlabel="class (1 is the right one)", xticks=[1, 5, 10, 15, 20], ylim=(0, 1.12))
     axes[0].set_ylabel("probability asked for")
     axes[1].text(2.5, smooth[0] - 0.02, f"{smooth[0]:.3f}", color=ORANGE, fontweight="bold", va="top", fontsize=9)
-    axes[1].text(8, smooth[1] + 0.03, f"{smooth[1]:.3f} each", color=BLUE, fontsize=9)
+    axes[1].text(5, 0.2, f"the 19 other classes: {smooth[1]:.3f} each\n(bars too short to see)", color=BLUE, fontsize=9)
     figure.tight_layout()
     plt.show()
 

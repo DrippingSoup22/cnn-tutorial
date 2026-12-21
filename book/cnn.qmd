@@ -10,7 +10,7 @@ import bookkit as bk
 import cnn_figures as cf
 
 image = cf.shown_image()
-checked_accuracy = cf.check_model(500)
+saved_accuracy = cf.check_model()
 fields = cf.receptive_fields(3)
 parameters = cf.baseline_parameters()
 flat = 32 * 8 * 8
@@ -22,14 +22,19 @@ dense_weights = flat * 128
 A **convolutional neural network (CNN)** is a stack of a few simple operations, repeated. This page explains each operation
 of the baseline network of [chapter 1](ch1.qmd#step-baseline), in the order the image meets it, and nothing else:
 convolution, feature map, ReLU, max pooling, flatten and the dense layers with the softmax output. The same real image, a
-castle from the validation set, is used throughout. Images, pixels and channels are explained on
+castle from the validation set, is used throughout.
+
+The baseline is small: the image, a convolution with `{python} bk.BASELINE_CONFIG['widths'][0]` filters, a pooling, a
+convolution with `{python} bk.BASELINE_CONFIG['widths'][1]` filters, a pooling, a flatten, a dense layer of 128 numbers
+and a softmax output, `{python} f"{sum(parameters.values()):,}"` parameters in all (fine labels). In the text below, K is the
+number of classes: 20 coarse or 100 fine. Images, pixels and channels are explained on
 [the page about images as numbers](learning.qmd#image-as-numbers).
 
 ## Convolution {#convolution}
 
 A **filter** (also called a **kernel**) is a small grid of numbers, here 3 × 3. It is placed on a 3 × 3 **patch** of the
 image, each patch value is multiplied by the filter value above it, and the nine products are added. The result is
-one number: large when the patch looks like the filter, near zero when it does not. Sliding the filter over every
+one number: large and positive when the patch looks like the filter, near zero or negative when it does not. Sliding the filter over every
 position gives one number per position. The operation is a stamp pressed everywhere on the image, each time scoring how
 well the spot matches.
 
@@ -68,7 +73,7 @@ result[i, j] = (image[i:i+3, j:j+3] * kernel).sum() + bias
 A colour image has three channels, so a filter is really 3 × 3 × 3 numbers: `{python} 3 * 3 * 3` weights and a bias. The
 same filter is used at every position, so the first convolution of the baseline, with 16 filters, has only
 `{python} f"{parameters['convolution 1']:,}"` parameters, however large the image is. This sharing of weights, local
-filters and subsampling is the design of the convolutional networks of [@lecun1998gradient]. Strictly, the operation
+filters and subsampling (averaging in that paper) is the design of the convolutional networks of [@lecun1998gradient]. Strictly, the operation
 that is computed is a cross-correlation (the filter is not flipped); deep-learning libraries call it convolution anyway.
 :::
 
@@ -84,13 +89,17 @@ layer then treats this stack the way the first treated the colour channels.
 cf.feature_map_grids(image)
 ```
 
-The maps come from a saved model of chapter 1, the final network, which is deeper and wider than the baseline (the same
-kind of layers, three blocks, up to 128 filters). On the first 500 validation images it classifies
-`{python} f"{checked_accuracy * 100:.1f}"`% correctly, where guessing gives 1%, so the weights are the real trained ones.
-Bright means a strong response. The eight maps shown are those with the strongest average response. Early maps
-look like edge, outline and colour detectors of the image. Late maps are small and coarse, and no longer
-readable as a picture: they record where larger patterns (parts of objects) were found, in a form that is
-useful to the next layers rather than to a human.
+The maps come from a saved model of chapter 1 with the same
+operations, three blocks of two convolutions each, up to 128 filters; the maps are taken before its head. The model is
+rebuilt and its weights loaded, and the rebuilt model reproduces the `{python} f"{saved_accuracy * 100:.1f}"`% validation
+accuracy recorded for this model, on all validation images, so the weights are the real trained ones.
+
+The maps shown are the outputs after the ReLU step explained next (which sets negative values to zero, hence the black
+areas). The first-block maps (32 × 32) are the output of the first convolution of the block; the last-block maps (8 × 8) are
+the output of the last convolution of the network, before the last pooling. Bright means a strong response. The eight
+maps shown are those with the strongest average response. Early maps appear to be edge, outline and colour detectors of the
+image. Late maps are small and coarse, and no longer readable as a picture: they appear to record where larger patterns
+(parts of objects) were found, in a form that is useful to the next layers rather than to a human.
 
 ## ReLU {#relu}
 
@@ -103,8 +112,8 @@ cf.relu_curve()
 ```
 
 A network needs this step for a reason: without it, a convolution followed by another convolution (or a dense layer) is
-still a single linear operation, so ten layers could never do more than one. The bend at zero is the small
-non-linearity that lets stacked layers build patterns a single layer cannot.
+still a single linear operation (each output is a weighted sum of the inputs), so ten layers could never do more than one. The bend at zero is the small
+non-linearity (a step that is not a plain weighted sum) that lets stacked layers build patterns a single layer cannot.
 
 ```{python}
 #| classes: no-invert
@@ -114,8 +123,8 @@ cf.relu_before_after(image)
 
 ::: {.callout-note collapse="true" title="Go deeper: why stacked linear layers collapse"}
 ReLU is `max(0, x)`. Two layers without it compute `W2 · (W1 · x) = (W2 · W1) · x`, which is one layer with the
-weights `W2 · W1`. With ReLU between them the two layers cannot be merged. Rectified linear units were shown to learn
-better features than the binary units they replaced in restricted Boltzmann machines [@nair2010relu].
+weights `W2 · W1`. With ReLU between them the two layers cannot be merged. An early result [@nair2010relu] showed that rectified units learn better features than binary units, on object
+recognition (NORB) and face verification (LFW).
 :::
 
 ## Max pooling {#pooling}
@@ -123,7 +132,7 @@ better features than the binary units they replaced in restricted Boltzmann mach
 **Max pooling** looks at each 2 × 2 window of a map and keeps only the largest value. The map becomes half as wide and half
 as high, a quarter of the numbers. What is kept is the strongest response of each window, so the exact position of a
 pattern inside the window stops mattering: a small shift of the object moves the pattern within its window and the result
-stays the same.
+stays the same, as long as the pattern stays in its window.
 
 ```{python}
 #| fig-alt: "A 4 by 4 grid of numbers split into four coloured 2 by 2 windows and the 2 by 2 result with the maximum of each window; a second grid with the strongest value moved by one place gives the same result."
@@ -180,7 +189,7 @@ A **dense layer** connects every input number to every output number with its ow
 and ends in a **softmax**, which turns the scores into probabilities that add up to one. The largest probability is the
 prediction. Of the `{python} f"{sum(parameters.values()):,}"` parameters of the baseline, the dense layer holds
 `{python} f"{parameters['dense'] / sum(parameters.values()) * 100:.1f}"`%: the convolutions are cheap, the head is where
-the weights, and the risk of memorizing, sit. How scores, softmax and the loss work together is explained on
+most of the weights sit, and a large number of weights makes memorizing easier. How scores, softmax and the loss work together is explained on
 [the page about learning](learning.qmd#softmax-loss).
 
 ```{python}

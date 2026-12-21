@@ -13,6 +13,9 @@ import bookkit as bk
 from bookkit import BLUE, GREEN, GREY, NEW_EDGE, NEW_FILL, ORANGE, RED, SLAB, SLAB_EDGE
 
 
+PURPLE = "#7b4fa3"
+
+
 def _clean(axis) -> None:
     axis.axis("off")
     axis.grid(False)
@@ -123,12 +126,13 @@ def loss_examples() -> dict:
     for axis, (title, probabilities) in zip(axes, predictions.items()):
         colours = [GREEN if index == correct else GREY for index in range(len(classes))]
         axis.bar(classes, probabilities, color=colours)
-        loss = -np.log(probabilities[correct])
+        shown = round(float(probabilities[correct]), 3)  # the loss is computed from the printed probability
+        loss = -np.log(shown)
         result[title] = loss
         axis.set_ylim(0, 1.08)
         axis.set_title(title, fontsize=10)
-        axis.text(0.97, 0.95, f"probability of the right class: {probabilities[correct]:.2f}\n"
-                  f"loss = -ln({probabilities[correct]:.2f}) = {loss:.2f}", transform=axis.transAxes,
+        axis.text(0.97, 0.95, f"probability of the right class: {shown:.3f}\n"
+                  f"loss = -ln({shown:.3f}) = {loss:.2f}", transform=axis.transAxes,
                   ha="right", va="top", fontsize=8.5,
                   bbox=dict(boxstyle="round", facecolor="white", edgecolor="#ccc"))
         axis.tick_params(labelsize=8.5)
@@ -179,14 +183,15 @@ def _draw_descent(axis, path: np.ndarray, colour: str, title: str) -> None:
 def descent_figure() -> None:
     """One weight, the loss as a hill-and-valley curve, and a few updates downhill."""
     figure, axis = plt.subplots(figsize=(8.0, 3.2))
-    path = _path(-1.0, 0.25, 7)
+    path = _path(-1.0, 0.25, 16)
     _draw_descent(axis, path, ORANGE, "")
     axis.set_ylabel("loss")
     axis.annotate("start: random weight,\nhigh loss", xy=(path[0], _loss_curve(path[0])), xytext=(-1.2, 6.9),
                   fontsize=8.5, arrowprops=dict(arrowstyle="->", color="#555"))
     axis.annotate("each update: a small step\nin the downhill direction", xy=(path[2], _loss_curve(path[2])),
                   xytext=(1.5, 5.6), fontsize=8.5, arrowprops=dict(arrowstyle="->", color="#555"))
-    axis.annotate("low loss: a good weight", xy=(path[-1], _loss_curve(path[-1])), xytext=(3.2, 2.7),
+    axis.annotate("after 16 updates: close to the\nbottom of the valley, a low loss", xy=(path[-1], _loss_curve(path[-1])),
+                  xytext=(-1.3, 0.6),
                   fontsize=8.5, arrowprops=dict(arrowstyle="->", color="#555"))
     figure.tight_layout()
     plt.show()
@@ -195,28 +200,30 @@ def descent_figure() -> None:
 def learning_rate_figure() -> None:
     """The same loss curve with a step that is too small, about right, and too big."""
     figure, axes = plt.subplots(1, 3, figsize=(9.0, 3.1), sharey=True)
-    settings = [("too small", 0.03, 8, BLUE, "after 8 updates the weight\nhas barely moved"),
-                ("about right", 0.25, 8, GREEN, "settles in the valley"),
-                ("too big", 1.9, 8, RED, "jumps from side to side,\nthe loss goes up")]
+    settings = [("too small", 0.03, 16, BLUE, "after 16 updates the weight\nhas hardly moved"),
+                ("about right", 0.25, 16, GREEN, "reaches the bottom\nof the valley"),
+                ("too big", 2.1, 8, RED, "jumps from side to side,\nthe loss stays high")]
     for axis, (name, learning_rate, updates, colour, note) in zip(axes, settings):
         path = _path(-1.0, learning_rate, updates)
-        path = np.clip(path, -1.5, 5.5)
         _draw_descent(axis, path, colour, f"learning rate {name}")
-        axis.text(0.5, 0.9, note, transform=axis.transAxes, ha="center", va="top", fontsize=8.5,
+        axis.text(0.5, 0.4 if name == "too big" else 0.9, note, transform=axis.transAxes, ha="center", va="top", fontsize=8.5,
                   bbox=dict(boxstyle="round", facecolor="white", edgecolor="#ccc"))
     axes[0].set_ylabel("loss")
     figure.tight_layout()
     plt.show()
 
 
-def real_lr_curves(experiments: dict[str, str]) -> None:
-    """Validation loss per epoch of real runs that differ only in the learning rate."""
+def real_lr_curves(experiments: dict[str, str], reference: str, reference_label: str) -> None:
+    """Validation accuracy per epoch of one-seed pilot runs that differ only in the learning rate, and the
+    three-seed mean of the book's own setting (blue, thick)."""
     figure, axis = plt.subplots(figsize=(8.0, 3.2))
-    for (experiment, label), colour in zip(experiments.items(), (GREEN, ORANGE, RED)):
+    history = bk._history(reference, "coarse")["val_accuracy"] * 100
+    axis.plot(np.arange(1, len(history) + 1), history, color=BLUE, linewidth=2.8, label=reference_label)
+    for (experiment, label), colour in zip(experiments.items(), (GREEN, PURPLE, RED)):
         history = bk._history(experiment, "coarse")["val_accuracy"] * 100
-        axis.plot(np.arange(1, len(history) + 1), history, color=colour, linewidth=2.2, label=label)
+        axis.plot(np.arange(1, len(history) + 1), history, color=colour, linewidth=1.8, label=label)
     axis.set(xlabel="epoch", ylabel="validation accuracy (%)")
-    axis.legend(frameon=False, fontsize=9)
+    axis.legend(frameon=False, fontsize=9, loc="center right", bbox_to_anchor=(1.0, 0.32))
     figure.tight_layout()
     plt.show()
 
@@ -250,7 +257,7 @@ def training_loop(batch: int, updates: int, epochs: int) -> None:
     _arrow(axis, (8.2, 2.55), (8.2, 1.85))
     _arrow(axis, (6.95, 1.15), (1.5, 2.55), rad=-0.25)
     axis.text(3.3, 0.55, "repeat with the next batch", fontsize=8.5, color="#444", ha="center", rotation=0)
-    axis.text(10.0, 3.7, f"{updates} updates = every\ntraining image seen once\n= 1 epoch", fontsize=9, va="top")
+    axis.text(10.0, 3.7, f"{updates} updates = about every\ntraining image seen once\n= 1 epoch", fontsize=9, va="top")
     axis.text(10.0, 1.7, f"chapter 1: {epochs} epochs", fontsize=9, va="top", fontweight="bold")
     figure.tight_layout()
     plt.show()
@@ -312,9 +319,10 @@ def reading_guide(experiment: str = "01_depth") -> None:
                  title="the gap" if kind == "loss" else "the gap")
     peak = int(np.argmin(history["val_loss"]))
     top_left, top_right, bottom_left, bottom_right = axes[0, 0], axes[0, 1], axes[1, 0], axes[1, 1]
-    top_left.annotate("1. where does validation level off?\nthat is what the network really learned",
-                      xy=(epochs[-1], history["val_accuracy"][-1] * 100),
-                      xytext=(epochs[len(epochs) // 3], history["val_accuracy"][-1] * 100 - 38), fontsize=8,
+    best = int(np.argmax(history["val_accuracy"]))
+    top_left.annotate("1. where does validation stop rising?\nthe best epoch shows when\nmemorizing starts",
+                      xy=(epochs[best], history["val_accuracy"][best] * 100),
+                      xytext=(epochs[len(epochs) // 3], history["val_accuracy"][best] * 100 - 21), fontsize=8,
                       arrowprops=dict(arrowstyle="->", color="#555"))
     top_right.annotate("2. when does validation loss turn\nupward? the network is memorizing",
                        xy=(epochs[peak], history["val_loss"][peak]),

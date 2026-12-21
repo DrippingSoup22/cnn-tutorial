@@ -65,7 +65,7 @@ def normalization_histogram(images: np.ndarray, mean: np.ndarray, std: np.ndarra
     axes[0].set(title=f"before: values from 0 to 1\nmean {pixels.mean():.2f}, std {pixels.std():.2f}",
                 xlabel=f"{CHANNELS[channel]} channel value", ylabel="pixels")
     axes[1].hist(normalized, bins=64, color=BLUE)
-    axes[1].set(title=f"after: mean {abs(normalized.mean()):.1f}, std {normalized.std():.1f}",
+    axes[1].set(title=f"after normalization\nmean {abs(normalized.mean()):.1f}, std {normalized.std():.1f}",
                 xlabel=f"{CHANNELS[channel]} channel, normalized")
     for axis in axes:
         axis.axvline(pixels.mean() if axis is axes[0] else 0, color="black", linestyle="--", linewidth=1)
@@ -133,3 +133,9 @@ def simulation(table: pd.DataFrame, quantity: str, setting: float = 0) -> float:
     """One number of `book/data/ch0_simulation.csv`."""
     row = table[(table.quantity == quantity) & (table.setting == setting)]
     return float(row.value.iloc[0])
+
+
+def t4_upper_tail(value: float) -> float:
+    """P(T > value) for a t distribution with 4 degrees of freedom (closed form)."""
+    x = value ** 2 / (4 + value ** 2)
+    return 0.5 - 0.75 * np.sqrt(x) * (1 - x / 3)
