@@ -8,6 +8,6 @@ $link-color: #1f6f9f;
 $primary: #1f6f9f;
 
 /*-- scss:rules --*/
-main.content { max-width: 46rem; }
+main.content:not(.page-columns) { max-width: 46rem; }
 h1, h2, h3 { letter-spacing: -0.01em; }
 h2 { margin-top: 2.6rem; padding-top: 0.4rem; }

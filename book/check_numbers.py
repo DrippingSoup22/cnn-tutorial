@@ -92,10 +92,39 @@ def prose_of(text: str) -> str:
     return text
 
 
+# New page names (chapter 0, 1, 2 structure) and the old pages whose typed-number allowances they inherit.
+ALIASES = {
+    "c0-1-learning": ["learning"], "c0-2-cnn": ["cnn"], "c0-3-data": ["method"], "c0-4-rule": ["method"],
+    "c1-1-first": ["ch1"], "c1-2-learning": ["ch1"], "c1-3-bigger": ["ch1"], "c1-4-finish": ["ch1"],
+    "c1-5-start": ["ch1b-optimization", "ch1b-regularization", "ch1b-inference"],
+    "c1-6-budget": ["ch1b-optimization", "ch1b-regularization", "ch1b-inference"],
+    "c1-7-weights": ["ch1b-optimization", "ch1b-regularization", "ch1b-inference"],
+    "c1-8-data": ["ch1b-optimization", "ch1b-regularization", "ch1b-inference"],
+    "c1-9-after": ["ch1b-optimization", "ch1b-regularization", "ch1b-inference"],
+    "c1-10-review": ["ch1b-optimization", "ch1b-regularization", "ch1b-inference"],
+    "c2-1-depth": ["ch2"], "c2-2-build": ["ch2"], "c2-3-compare": ["ch2"], "appendix-tools": ["tools"],
+}
+
+
+def step_table_key(stem: str) -> str:
+    """Which step table a page's `{#step-...}` headings belong to ('ch1' for 1.1-1.4, 'ch1b' for 1.5-1.10)."""
+    if stem.startswith("c1-"):
+        number = int(stem.split("-")[1])
+        return "ch1" if number <= 4 else "ch1b"
+    return stem
+
+
+def allowed_for(allowed: dict, name: str) -> set:
+    """Typed numbers allowed on a page: its own entries, those of the old pages it came from, and '*'."""
+    stem = name.removesuffix(".qmd")
+    sources = [name, *[f"{old}.qmd" for old in ALIASES.get(stem, [])], "*"]
+    return set().union(*(allowed.get(source, set()) for source in sources))
+
+
 def verdict_problems(path: Path, text: str, step_tables: dict[str, pd.DataFrame]) -> list[str]:
     """Headings with an id `step-<name>` must carry the Kept/Dropped label the CSV says."""
     problems = []
-    chapter = path.stem
+    chapter = step_table_key(path.stem)
     for heading in re.finditer(r"^#{2,4} .*\{#step-([\w-]+)\}\s*$", text, flags=re.M):
         name = heading.group(1).replace("-", "_")
         keys = [key for key in step_tables if chapter.startswith(key)]
@@ -127,7 +156,7 @@ def main(pages: list[str]) -> int:
         problems = verdict_problems(path, text, step_tables)
         for token in RESULT_NUMBER.findall(prose_of(text)):
             number = normalize(token)
-            ok = number in known or number in allowed.get(path.name, set()) or number in allowed.get("*", set())
+            ok = number in known or number in allowed_for(allowed, path.name)
             if not ok:
                 problems.append(f"{path.name}: number '{token}' is not in the CSVs, the notebook outputs or check_allowed.txt")
         for problem in problems:

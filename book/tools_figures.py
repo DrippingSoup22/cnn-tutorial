@@ -1,4 +1,4 @@
-"""The table of the page book/tools.qmd: one row per tool tested in chapters 1, 1.5 and 2.
+"""The table of the page book/appendix-tools.qmd: one row per tool tested in the first and second pass of chapter 1 and in chapter 2.
 
 Verdicts and numbers come from the CSVs in `book/data`; the descriptions and the literature sentences are typed text.
 Every literature sentence rests on a paper that was read (abstract or full text); the paper is linked from
@@ -12,17 +12,24 @@ from IPython.display import HTML, display
 
 import bookkit as bk
 
-PAGES = {"ch1": "ch1.qmd", "ch15": {"optimization": "ch1b-optimization.qmd", "regularization": "ch1b-regularization.qmd",
-                                     "inference": "ch1b-inference.qmd"}, "ch2": "ch2.qmd"}
+FIRST_PASS, SECOND_PASS = [f"c1-{n}-" for n in range(1, 5)], [f"c1-{n}-" for n in range(5, 11)]
 
-# the page of each chapter 1.5 step
-PAGE_15 = {"he_init": "optimization", "batch_norm": "optimization", "learning_rate": "optimization",
-           "epochs": "optimization", "schedule": "optimization", "size": "optimization",
-           "weight_decay": "optimization", "optimizer": "optimization", "dropout": "regularization",
-           "cutout": "regularization", "trivial_augment": "regularization", "mixing": "regularization",
-           "ema": "regularization", "tta": "inference", "ensemble": "inference"}
 
-# tool, what it does, chapter 1 steps, chapter 1.5 step, chapter 2 comparison ids (or the section id), literature keys
+def page_of(anchor: str, pass_prefixes: list[str] | None = None) -> str:
+    """The section page (`c1-3-bigger.qmd` ...) whose heading carries the id `{#anchor}`; ids such as `step-dropout`
+    exist in both passes of chapter 1, so a pass can be given."""
+    for path in sorted(bk.BOOK_DATA.parent.glob("c[12]-*.qmd")):
+        if pass_prefixes and not path.name.startswith(tuple(pass_prefixes)):
+            continue
+        if re.search(r"^#{2,4} .*\{#" + re.escape(anchor) + r"\}\s*$", path.read_text(), flags=re.M):
+            return path.name
+    raise KeyError(f"no section page has a heading with id {anchor}")
+
+
+# a tool tested in chapter 2 is named by its section id there
+CH2_SECTION = {"size": "deeper-wider"}
+
+# tool, what it does, first-pass steps, second-pass step, chapter 2 comparison ids (or the section id), literature keys
 # (the first step or id of a list is the link target)
 ROWS = [
     ("Depth and width", "more blocks, then more filters per block", ["depth", "width"], "size", None, ["simonyan2015vgg", "zagoruyko2016wide"]),
@@ -48,6 +55,16 @@ ROWS = [
     ("Pre-activation blocks", "batch normalization and ReLU come before each convolution", None, None, ("preactivation", ["B1"]), ["he2016identity"]),
     ("Depth against width (residual)", "how a fixed size budget is split between blocks and filters", None, None, ("size", ["B2"]), ["zagoruyko2016wide"]),
 ]
+
+# the rows of the table, grouped by the part of the pipeline they belong to
+GROUPS = {
+    "The network": ["Depth and width", "Global average pooling", "Two convolutions per block", "Batch normalization", "Dropout",
+                    "He initialization", "Residual connections", "Pre-activation blocks", "Depth against width (residual)"],
+    "Optimization and loss": ["Learning rate", "Cosine schedule (with warmup)", "Weight decay", "SGD with Nesterov momentum",
+                              "Number of epochs", "Label smoothing"],
+    "The data": ["Crop and flip augmentation", "Cutout", "TrivialAugment", "MixUp"],
+    "Prediction": ["Average of the weights (EMA)", "Test-time augmentation", "Ensemble of the seeds"],
+}
 
 # the typed sentences: what the literature usually finds
 LITERATURE = {
@@ -104,8 +121,8 @@ def _cite(sentence: str, bib: dict) -> str:
 
 
 def _ch2_label(section: str) -> tuple[str, str]:
-    """The label (css class, word) that chapter 2 itself gives to a section, read from the heading of `ch2.qmd`."""
-    text = (bk.BOOK_DATA.parent / "ch2.qmd").read_text()
+    """The label (css class, word) that chapter 2 itself gives to a section, read from its heading."""
+    text = (bk.BOOK_DATA.parent / page_of("step-" + section)).read_text()
     match = re.search(r'verdict-(\w+)">(\w+)</span> \{#step-' + section + r"\}", text)
     return "verdict-" + match.group(1), match.group(2)
 
@@ -124,25 +141,24 @@ def _kept_ch1(steps: pd.DataFrame, names: list[str]) -> bool:
 
 
 def catalog_kept(tool_start: str) -> bool:
-    """The verdict of a tool that is not a step of the table (test-time augmentation), from the chapter 1.5 catalog."""
+    """The verdict of a tool that is not a step of the table (test-time augmentation), from the second-pass catalog."""
     catalog = pd.read_csv(bk.BOOK_DATA / "ch15_catalog.csv")
     return catalog[catalog.tool.str.startswith(tool_start)].verdict.iloc[0].startswith("kept")
 
 
-def _verdicts() -> list[dict]:
-    """The three chapter verdicts of every row, read from the CSVs."""
+def _verdicts() -> dict[str, dict]:
+    """The verdict cells of every tool (by tool name), read from the CSVs."""
     ch1, ch15 = bk.read_steps("ch1"), bk.read_steps("ch15")
     comparisons = pd.read_csv(bk.BOOK_DATA / "ch2_comparisons.csv").set_index("id")
-    rows = []
+    rows = {}
     for tool, what, steps1, step15, spec2, _ in ROWS:
         cells, final = {}, None
         if steps1:
             kept = _kept_ch1(ch1, steps1)
-            cells["ch1"] = _pill(kept, f"ch1.qmd#step-{steps1[0].replace('_', '-')}")
+            cells["ch1"] = _pill(kept, f"{page_of('step-' + steps1[0].replace('_', '-'), FIRST_PASS)}#step-{steps1[0].replace('_', '-')}")
             final = kept
         if step15:
-            page = PAGES["ch15"][PAGE_15[step15]]
-            link = f"{page}#step-{step15.replace('_', '-')}"
+            link = f"{page_of('step-' + step15.replace('_', '-'), SECOND_PASS)}#step-{step15.replace('_', '-')}"
             if step15 == "ensemble":
                 cells["ch15"], final = _pill(None, link, "Extra"), None
             elif step15 == "epochs":
@@ -154,8 +170,9 @@ def _verdicts() -> list[dict]:
             cells["ch2"] = "applied"
         elif spec2:
             section, ids = spec2
+            section = CH2_SECTION.get(section, section)
             css, word = _ch2_label(section)
-            cells["ch2"] = f'<a href="ch2.qmd#step-{section}" style="text-decoration:none"><span class="verdict {css}">{word}</span></a>'
+            cells["ch2"] = f'<a href="{page_of("step-" + section)}#step-{section}" style="text-decoration:none"><span class="verdict {css}">{word}</span></a>'
             kept = bool(comparisons.loc[ids, "kept_or_better"].all())
             if css == "verdict-start":
                 final = None
@@ -170,19 +187,19 @@ def _verdicts() -> list[dict]:
             cells["final"] = _pill(None, word="Protocol")
         else:
             cells["final"] = _pill(final)
-        rows.append(cells)
+        rows[tool] = cells
     return rows
 
 
 def mixup_note(steps: pd.DataFrame) -> str:
-    """The MixUp result as a sentence (numbers from the step table of chapter 1.5)."""
+    """The MixUp result as a sentence (numbers from the step table of the second pass)."""
     row = steps.loc["mixing"]
     return (f"{bk.points(row['coarse_difference'])} points on the coarse labels and "
             f"{bk.points(row['fine_difference'])} points on the fine labels")
 
 
 def mixed_precision_note() -> str:
-    """The timing check of mixed precision, from the chapter 1.5 catalog (seconds per epoch of the two settings)."""
+    """The timing check of mixed precision, from the second-pass catalog (seconds per epoch of the two settings)."""
     catalog = pd.read_csv(bk.BOOK_DATA / "ch15_catalog.csv")
     note = catalog[catalog.tool == "Mixed precision"].verdict.iloc[0]
     first, second = re.search(r"\((\d+\.\d+) against (\d+\.\d+) s per epoch\)", note).groups()
@@ -190,16 +207,21 @@ def mixed_precision_note() -> str:
 
 
 def tools_table() -> None:
-    """The table of all tested tools, as HTML."""
+    """The table of all tested tools, as HTML: rows grouped by part of the pipeline, one header row per group."""
     bib, verdicts = _bib(), _verdicts()
-    head = ("<tr><th>Tool</th><th>Ch&nbsp;1</th><th>Ch&nbsp;1.5</th><th>Ch&nbsp;2</th><th>Final</th>"
-            "<th style=\"min-width:9.5rem\">What the literature usually finds</th></tr>")
+    rows = {tool: (what,) for tool, what, *_ in ROWS}
+    columns = ("ch1", "ch15", "ch2", "final")
+    head = ("<tr><th>Tool</th><th>First pass<br><small>1.1&ndash;1.4</small></th><th>Second pass<br><small>1.5&ndash;1.10</small></th>"
+            "<th>Chapter 2</th><th>Final</th><th>What the literature usually finds</th></tr>")
     body = []
-    cell = '<td style="white-space:nowrap">{}</td>'
-    for (tool, what, *_), cells in zip(ROWS, verdicts):
-        body.append(f"<tr><td><b>{html.escape(tool)}</b><br><small>{html.escape(what)}</small></td>"
-                    + "".join(cell.format(cells.get(name, "–")) for name in ("ch1", "ch15", "ch2", "final"))
-                    + f"<td>{_cite(LITERATURE[tool], bib)}</td></tr>")
-    display(HTML('<style>#tools-table th, #tools-table td {padding-left:.25rem; padding-right:.25rem}</style>'
-                 '<div style="overflow-x:auto"><table id="tools-table" class="table table-sm" style="font-size:.8rem">'
-                 f"<thead>{head}</thead><tbody>{''.join(body)}</tbody></table></div>"))
+    cell = '<td class="verdict-cell">{}</td>'
+    for group, tools in GROUPS.items():
+        body.append(f'<tr class="group-row"><th colspan="6">{html.escape(group)}</th></tr>')
+        for tool in tools:
+            what = rows[tool][0]
+            body.append(f"<tr><td><b>{html.escape(tool)}</b><br><small>{html.escape(what)}</small></td>"
+                        + "".join(cell.format(verdicts[tool].get(name, "&ndash;")) for name in columns)
+                        + f"<td>{_cite(LITERATURE[tool], bib)}</td></tr>")
+    display(HTML('<table id="tools-table" class="table table-sm">'
+                 '<colgroup><col style="width:21%"><col style="width:9%"><col style="width:9%"><col style="width:9%"><col style="width:9%">'
+                 f'<col style="width:43%"></colgroup><thead>{head}</thead><tbody>{"".join(body)}</tbody></table>'))

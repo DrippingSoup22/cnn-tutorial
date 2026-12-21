@@ -1,0 +1,275 @@
+---
+title: "1.7 Weights, optimizer and dropout"
+---
+
+```{python}
+#| include: false
+import sys
+sys.path.insert(0, "book")
+import bookkit as bk
+import ch1b_figures as fig
+import ch1b_reg_figures as rfig
+import pandas as pd
+from bookkit import acc, pp, parameters
+
+S = bk.read_steps("ch15")
+C = bk.chain15(S)
+PILOTS = pd.read_csv(bk.BOOK_DATA / "ch15_pilots.csv")
+
+
+def thr(step, label_type):
+    """The noise threshold of a step, in points."""
+    return f"{S.loc[step, f'{label_type}_threshold']:.1f}"
+
+
+def pilot_value(tool, candidate):
+    """Fine validation accuracy of one pilot candidate, one decimal."""
+    row = PILOTS[(PILOTS["tool"] == tool) & (PILOTS["candidate"].astype(str) == str(candidate))]
+    return f"{row['fine_validation'].iloc[0]:.1f}"
+```
+
+::: {.page-meta}
+Chapter 1 · section 7 of 10 · steps 19 to 21 · about 13 minutes
+:::
+
+After section 1.6 the network is large, trained for 100 epochs with a cosine schedule, and it memorizes the training images. This section tests three tools that act on the weights and the units: weight decay, which shrinks the weights at every update; the optimizer, SGD instead of Adam; and dropout, which switches units off during training. The questions are how much of the gap between training and validation accuracy these tools close, and whether a tool dropped on the small network works on this one. The gap that remains leads to the data tools of section 1.8.
+
+::: {.callout-tip title="Before starting"}
+Words like *overfitting* and *optimizer* are explained in [how a network learns](c0-1-learning.qmd). A pilot is the quick one-seed trial that picks a value before a step is judged; it is explained in
+[how a change is judged](c0-4-rule.qmd#pilots), and its plots show the picked value in teal.
+:::
+
+## Step 19 · weight decay <span class="verdict verdict-kept">Kept</span> {#step-weight-decay}
+
+**What it is.** The weights are the numbers the network learns. **Weight decay** shrinks every weight a tiny bit at each
+update, so a weight stays large only if the loss keeps pushing it up. A weight that the loss does not need drifts back
+towards zero. The picture shows two weights in a toy example: one the loss needs, one it hardly uses.
+
+```{python}
+#| fig-alt: "Two panels with two weights over time. Without weight decay both stay where they are. With weight decay the unused weight falls to zero and the needed weight settles slightly below its target."
+fig.weight_decay_toy()
+```
+
+**Why people use it.** A network that memorizes tends to use many large, finely tuned weights to fit single images. Small
+weights tend to give smoother, simpler functions, which memorize less. It is one number and an old, well-tested idea. The
+version used here is the **decoupled** one: the shrink is applied to the weight directly, not mixed into the gradient, which
+suits Adam better [@loshchilov2019decoupled].
+
+**Why this and not something else.** The neighbours are the other ways to fight memorizing. Dropout (Step 21) switches units off, only in the layer where it is placed. Augmentation (section 1.8) changes the data and leaves the network alone. Weight decay acts on every
+weight of the network, including all the convolutions, with no change to the data or the architecture, and needs one number. That makes it
+the cheapest to try first.
+
+**What it did here.** Its strength is set by the **total shrink** S: if nothing pushed back, a weight would shrink over the
+whole run to exp(−S) of its size. The [pilot](c0-4-rule.qmd#pilots) tries S = 1, 3 and 10.
+
+```{python}
+#| fig-alt: "Dot plot of the pilot (axis not starting at 0): validation accuracy on the fine labels for total shrink 1, 3 and 10; 10 is highest and shown in teal."
+fig.pilot_bars("weight_decay", "pilot: total shrink S of weight decay", {"1": "S = 1", "3": "S = 3", "10": "S = 10"})
+```
+
+S = 10 is a very strong decay: with no gradient a weight would shrink to about one twenty-thousandth of its size. It is the strongest value tried, at the edge of the grid.
+
+```{python}
+#| fig-alt: "Diagram of the unchanged network followed by the validation accuracy with weight decay against the previous step: the new curve is below for about 80 epochs, crosses near epoch 85 and ends above."
+bk.show_step(S, C, "weight_decay", "Step 19 · weight decay", previous_name="no weight decay")
+```
+
+```{python}
+bk.result_strip(S, "weight_decay")
+```
+
+Both gains are beyond the noise, so weight decay is **kept**. The curve has an unusual shape: for about 80 epochs the validation curve lies mostly below the reference and is noisy, then
+climbs, crosses it near epoch 85 and ends above it. The notebook's guess, not a tested fact: while the rate is high, the strong decay keeps
+the weights small and moving, and only when the cosine brings the rate down do they settle.
+
+::: {.forward-note}
+**Back from the first pass.** Weight decay was [dropped in section 1.4](c1-4-finish.qmd#step-weight-decay) with one untuned value (S = 1), on a network
+that was not memorizing. Now the network memorizes and the value is much stronger. The change of verdict is probably due to the network
+now memorizing and the value being much stronger (a guess). S = 1 was only run once, in the pilot: `{python} pilot_value('weight_decay', 1)`% against
+`{python} acc(S, 'size', 'fine')`% for the reference (the mean of three seeds), so that is not a verdict.
+:::
+
+::: {.callout-note collapse="true" title="Go deeper: weight decay"}
+::: {.panel-tabset}
+## How it works
+
+At every update, each weight is multiplied by `1 − learning_rate × wd`, in addition to the usual gradient step. For Adam
+this decoupled form is not the same as adding an L2 penalty to the loss, and it was found to generalize better
+[@loshchilov2019decoupled]. The strength is set through S: `wd = S / (the sum of the learning rate over all updates)`, computed from the
+actual schedule, so that the total shrink is about exp(−S) whatever the rate and the length of the run. Keras decays every trainable
+variable, including biases and the scale and shift of batch normalization; that is left as it is.
+The grid brackets common practice: an SGD recipe (rate 0.1, coupled decay 5e-4, momentum 0.9; the momentum multiplies the effect by about 10) corresponds to an S of about 9
+at this schedule, and the best normalized values found for decoupled decay with Adam in [@loshchilov2019decoupled] (0.025 and 0.05, on its CIFAR-10 and ImageNet32 runs) to about 2 to 5, according to the notebook's calculation.
+
+## Experiment
+
+The change: `weight_decay_shrink` goes from `None` to the pick. The pilot prints the decay value `wd` and `exp(-S)` for each candidate.
+
+{{< embed /chapters/01b_training_toolkit.ipynb#ch15-pilot-weight-decay echo=true >}}
+
+{{< embed /chapters/01b_training_toolkit.ipynb#ch15-step-weight-decay echo=true >}}
+
+Caveat: S = 10 is at the edge of the grid; a stronger decay was not tried. Notebook section:
+[Step 7: weight decay (second look)](../lab/01b_training_toolkit.html#step-7-weight-decay-second-look).
+:::
+:::
+
+## Step 20 · the optimizer: SGD instead of Adam <span class="verdict verdict-dropped">Dropped</span> {#step-optimizer}
+
+**What it is.** The [optimizer](c0-1-learning.qmd#gradient-descent) turns the gradients into updates of the weights. **SGD**
+(stochastic gradient descent) takes one step along the gradient, of size learning rate × gradient, with the same learning rate for every weight.
+**Momentum** keeps part of the previous step, so the updates smooth out like a rolling ball; the **Nesterov** version
+measures the gradient slightly ahead, where the ball is about to be. **Adam**, used so far, adapts every weight on its own:
+it tracks how large the recent gradients of that weight were and scales the step so that every weight moves about as far,
+whatever its gradient size.
+
+```{python}
+#| fig-alt: "Two bar charts, log scale, of the step of three weights with small, medium and large gradients. With SGD the steps differ by a factor of 100. With Adam they are about equal."
+fig.sgd_vs_adam_steps()
+```
+
+**Why people use it.** Adam works well with little tuning, which is why it is the default. SGD with momentum often generalizes
+a little better when its learning rate is tuned: in a comparison across several networks and tasks, SGD and SGD with momentum matched or beat
+adaptive methods on the held-out data [@wilson2017marginal], and the paper recommends tuning the step size and its decay.
+
+**Why this and not something else.** Other adaptive methods (AdaGrad, RMSprop) are Adam's relatives and share its trade-off. SGD
+is the one rival with a long record on image networks. It needs a good rate, hence the pilot, and it works well with a warmup and a decay
+(already in place, the 5-epoch warmup unchanged). The weight decay is kept at S = 10, with `wd` recomputed for each rate so that the total
+shrink stays the same.
+
+**What it did here.** The [pilot](c0-4-rule.qmd#pilots) tries rates 0.05, 0.1 and 0.2, with momentum 0.9 fixed.
+
+```{python}
+#| fig-alt: "Dot plot of the pilot (axis not starting at 0): validation accuracy on the fine labels for SGD rates 0.05, 0.1 and 0.2; the larger the rate the better, 0.2 in teal."
+fig.pilot_bars("optimizer", "pilot: SGD learning rate", {"sgd-0.05": "rate 0.05", "sgd-0.1": "rate 0.1", "sgd-0.2": "rate 0.2"})
+```
+
+The bigger the rate, the better, so the pick is 0.2, the edge of the grid.
+
+```{python}
+#| fig-alt: "Diagram of the unchanged network followed by the validation accuracy with SGD against Adam: the two curves lie nearly on top of each other."
+bk.show_step(S, C, "optimizer", "Step 20 · SGD with Nesterov momentum", previous_name="Adam")
+```
+
+```{python}
+bk.result_strip(S, "optimizer")
+```
+
+The result is the same (the fine labels at `{python} pp(S, 'optimizer', 'fine')` points, just below their threshold of `{python} thr('optimizer', 'fine')`), so SGD is **dropped** and Adam stays. With the schedule and the weight decay in place, the
+optimizer makes little difference here. A gap between training and validation accuracy remains, and it is the subject of the rest of this section and of section 1.8.
+
+::: {.callout-note collapse="true" title="Go deeper: SGD and Adam"}
+::: {.panel-tabset}
+## How it works
+
+SGD with momentum keeps a running velocity `v ← 0.9 · v + gradient` and moves the weight by `learning_rate × v`. Adam [@kingma2015adam]
+keeps running averages of the gradient and of its square for every weight, and divides the first by the square root of the second, so
+the step does not depend on the scale of the gradient. The price of the adaptation is that its solutions have sometimes been found to generalize
+worse in the literature [@wilson2017marginal], which is the reason to test SGD at all.
+
+## Experiment
+
+The change: `optimizer` goes from `("adam", 0.002)` to `("sgd", pick)`. SGD uses momentum 0.9 with Nesterov, fixed and not tuned.
+
+{{< embed /chapters/01b_training_toolkit.ipynb#ch15-pilot-optimizer echo=true >}}
+
+{{< embed /chapters/01b_training_toolkit.ipynb#ch15-step-optimizer echo=true >}}
+
+Caveat: the pick is at the edge of the grid, so a still larger rate may behave differently; the warmup was not re-tuned for SGD.
+Notebook section: [Step 8: optimizer](../lab/01b_training_toolkit.html#step-8-optimizer).
+:::
+:::
+
+## The problem that remains
+
+The network after Step 20 is the one with weight decay, since SGD was dropped. It is a plain stack of convolutions, four blocks of two, with
+`{python} parameters(S, 'weight_decay')` parameters, and it recognizes `{python} acc(S, 'weight_decay', 'coarse')`% of the
+validation images with the 20 coarse classes and `{python} acc(S, 'weight_decay', 'fine')`% with the 100 fine ones.
+
+The network still memorizes. On the fine labels it ends training at
+`{python} rfig.end_accuracy('15_weight_decay', 'fine', 'accuracy')`% on the images it trains on and
+`{python} rfig.end_accuracy('15_weight_decay', 'fine', 'val_accuracy')`% on the validation images it never trains on: a gap of
+about `{python} f"{float(rfig.gap('15_weight_decay', 'fine')):.0f}"` points. This is [overfitting](c0-1-learning.qmd#overfitting), and weight decay
+shrank it but did not remove it.
+
+```{python}
+#| fig-alt: "Training and validation accuracy of the network after weight decay, fine labels: training accuracy reaches about 100 percent, validation stays far below, the gap between the two is shaded."
+fig.gap_curve("15_weight_decay", "fine")
+```
+
+Dropout, the last tool of this section, acts on the units of the network and is the classic remedy for a layer that memorizes. The data tools of section 1.8 then act on the images.
+
+## Step 21 · dropout, a second look <span class="verdict verdict-dropped">Dropped</span> {#step-dropout}
+
+**What it is.** At every training update, **dropout** switches off a random share of the [units](c0-1-learning.qmd#parameters) of the [dense layer](c0-2-cnn.qmd#dense-head);
+each update picks different ones. No unit can lean on a particular partner, so the knowledge has to be spread over many
+units. When the network predicts, all units are on. Dropout was already tried in [the first pass](c1-4-finish.qmd#step-dropout) and
+dropped. It gets a second look because the situation changed: the network is much bigger and, as the curve above
+shows, it now memorizes strongly, which is the situation dropout was made for.
+
+```{python}
+#| fig-alt: "Two small networks of circles joined by lines. On the left, during a training update, three circles of the second hidden layer are grey and dashed and their lines are faint. On the right, when predicting, all circles are on."
+rfig.dropout_network()
+```
+
+**Why people use it.** It is cheap, has one setting (the share switched off), and is the classic remedy against a
+dense layer that memorizes [@srivastava2014dropout].
+
+**Why this and not something else.** Weight decay (Step 19) acts on all weights; augmentation
+(section 1.8) acts on the images; dropout acts on the units. Versions made for convolution layers exist
+(SpatialDropout, DropBlock); they were not tested here. The dropout sits after the dense layer of 128 units, as in
+the first pass. The [pilot](c0-4-rule.qmd#pilots) tries only the rates 0.1 and 0.3: with 128 units, a rate of 0.5 would leave about 64 units to tell
+100 classes apart.
+
+**What it did here.** The pilot prefers 0.3 (`{python} pilot_value('dropout', 0.3)`% against
+`{python} pilot_value('dropout', 0.1)`% for 0.1; one seed each), the top of the small grid.
+
+```{python}
+#| fig-alt: "Fine validation accuracy of the two pilot rates, one seed each, the picked one in teal. The horizontal axis does not start at zero."
+fig.pilot_bars("dropout", "pilot: dropout rate", {"0.1": "rate 0.1", "0.3": "rate 0.3"})
+```
+
+```{python}
+#| fig-alt: "Diagram of the network with a dropout layer after the dense layer in orange, followed by the validation accuracy of this step against weight decay."
+bk.show_step(S, C, "dropout", "Step 21 · dropout 0.3", previous_name="weight decay")
+```
+
+```{python}
+bk.result_strip(S, "dropout")
+```
+
+The network ends at `{python} acc(S, 'dropout', 'coarse')`% and `{python} acc(S, 'dropout', 'fine')`%, the same as before within the
+noise, so dropout is **dropped**: not shown to help here. The verdict equals the one of the first pass, although the network
+now memorizes and the rate was chosen by a pilot.
+
+::: {.callout-note collapse="true" title="Go deeper: dropout"}
+::: {.panel-tabset}
+## How it works
+
+During training every unit of the layer is kept with a probability of 0.7 and the kept ones are scaled up, so that
+the layer's output has the same size on average and nothing changes at prediction time. @srivastava2014dropout argue
+that this stops units from co-adapting, and that it behaves like averaging a huge number of thinned networks.
+
+## Experiment
+
+The change is one entry of the configuration: `dropout_rate` goes from 0.0 to the pick. The starting-loss check (the loss of the untrained network must match the value expected for
+guessing; see [section 1.5](c1-5-start.qmd#step-start)) passes, since dropout is off when that loss is measured.
+
+{{< embed /chapters/01b_training_toolkit.ipynb#ch15-step-dropout echo=true >}}
+
+In the curves the training accuracy is a little lower for most of the run but still reaches about 100%, and the
+validation curve lies on the grey one. A guess, not tested: dropout acts only on the head, which holds about 79,000 of
+the `{python} parameters(S, 'dropout')` parameters (fine labels), while most of the memorizing happens in the
+convolutions, which dropout on the head does not reach. Weight decay may also regularize the head already.
+Notebook section: [Step 9: dropout (second look)](../lab/01b_training_toolkit.html#step-9-dropout-second-look).
+:::
+:::
+
+## Key points
+
+- Weight decay with a strong total shrink (S = 10) is kept, and it narrows the memorizing gap without closing it.
+- SGD with momentum matches Adam on this network, so Adam stays.
+- Dropout on the dense layer is dropped again: the network memorizes mostly in its convolutions, which dropout on the head does not reach.
+- A large gap between training and validation accuracy remains, and the data tools of the next section address it.
+
+Next: [1.8 Changing the data](c1-8-data.qmd)

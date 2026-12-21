@@ -1,0 +1,32 @@
+---
+title: "Chapter 0 · Before the first network"
+---
+
+::: {.page-meta}
+Chapter 0 · 4 sections · about 35 minutes in all
+:::
+
+Chapter 0 gathers everything that is needed before the first network is built: how a network learns, how a convolutional network
+sees an image, what the data looks like and how it is fed to the network, and how a change to a network is judged. It trains
+nothing. Its sections are short and are written for a reader who has never trained a network.
+
+A reader who already knows these ideas can go straight to [chapter 1](c1.qmd). The later chapters link back to the exact place of
+chapter 0 that defines a term, so skipping it costs nothing.
+
+| Section | What it answers | Minutes |
+|---|---|---|
+| [0.1 How a network learns](c0-1-learning.qmd) | What goes in, what is learned, how a mistake is measured and how the network improves | 13 |
+| [0.2 How a CNN sees](c0-2-cnn.qmd) | How convolution, ReLU, pooling and dense layers turn a picture into a guess | 11 |
+| [0.3 The data and its preparation](c0-3-data.qmd) | What CIFAR-100 is, how it is split and normalized, how batches are loaded and runs are stored | 6 |
+| [0.4 How a change is judged](c0-4-rule.qmd) | Why scores are noisy, how Kept and Dropped are decided, how a value is picked with a pilot | 5 |
+
+## Needed before
+
+Nothing. The text needs no mathematics beyond arithmetic and no programming. Closed boxes marked **Go deeper** hold the
+formulas, code and papers, and can be skipped.
+
+## Conventions of this chapter
+
+- Sections 0.1 and 0.2 describe the baseline network of chapter 1, so they use its numbers as examples.
+- Every network in the book is trained twice, once on the 20 coarse labels and once on the 100 fine labels (section 0.3).
+- Every change is run with three seeds and judged by one rule (section 0.4); the words Kept and Dropped come from it.

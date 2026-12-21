@@ -1,0 +1,185 @@
+---
+title: "2.3 The comparison"
+---
+
+::: {.page-meta}
+Chapter 2 · section 3 of 3 · question 5 · about 10 minutes
+:::
+
+Is the final residual network better than the final network of chapter 1, and why? Two comparisons answer it: one with the
+best plain network of chapter 1, and one with the final network's own plain twin, which isolates the shortcuts. The section ends
+with the summary of the chapter, its table of networks, the test set and the limits of what was measured.
+
+```{python}
+#| include: false
+import sys
+sys.path.insert(0, "book")
+import bookkit as bk
+import ch2_figures as fig
+from ch2_figures import val, train, params, millions, seconds, change, threshold, final_value
+
+N = fig.read_networks()
+CMP = fig.read_comparisons()
+SPD = fig.read_speed()
+FIN = fig.read_final_table()
+```
+
+## Is the final network better than chapter 1's final network, and why? <span class="verdict verdict-start">Comparison</span> {#step-final}
+
+**What it is.** The final network is the residual network of the last step: three stages of 3 blocks, base width 64,
+option A shortcuts, 19 convolutions and one dense layer. The parameter cap of chapter 1 holds, but its limit of 9 convolutions does not (see
+[question 4](c2-2-build.qmd#step-deeper-wider)). It is compared with the final network of chapter 1, the best plain network that fits the cap. Both are predicted with the mirror average, which is a tool of [chapter 1](c1-9-after.qmd#step-tta) (step 26)
+used unchanged.
+
+**Why compare.** A comparison with the previous best is the test of the whole chapter: depth and shortcuts were
+meant to push past what a plain stack could do.
+
+**Why this and not something else.** The rule decides, as in every chapter, with the reading fixed in advance: better on
+at least one label set and worse on none means that the residual network beats the plain one within the same cap. One
+caution applies: the two networks differ in many ways at once (strided convolutions against max pooling, no hidden dense
+layer, depth, width, shortcuts), so this comparison can say which network is better, but not that the shortcuts caused
+the gap. The second comparison, against the plain twin, addresses that.
+
+**What it did here.** The residual network is better on both label sets.
+
+```{python}
+#| fig-alt: "Diagram of the final network of chapter 1: four stages of convolutions with pooling, wide slabs, then an average and a dense layer."
+fig.reference_diagram("The final network of chapter 1: 8 convolutions, max pooling, dense layer")
+```
+
+```{python}
+#| fig-alt: "Validation accuracy per epoch of the final residual network against the final network of chapter 1: the residual curve starts lower, then overtakes and ends above on both label sets."
+fig.curve_vs("02_size", "15_trivial_augment", "final residual network", "chapter 1 final network", title="Without the mirror average, mean of 3 seeds")
+```
+
+```{python}
+fig.comparison_strip(CMP, "F", note="(both with the mirror average)")
+```
+
+Without the mirror average the picture is the same (`{python} val(N, 'size', 'coarse')`% and `{python} val(N, 'size', 'fine')`% against
+`{python} val(N, 'chapter 1.5 final', 'coarse')`% and `{python} val(N, 'chapter 1.5 final', 'fine')`%). On the test set, touched once, the
+final network reaches `{python} final_value(FIN, 'chapter 2 final', 'coarse', 'test_mean')`% (coarse) and `{python} final_value(FIN, 'chapter 2 final', 'fine', 'test_mean')`% (fine),
+against `{python} final_value(FIN, 'chapter 1.5 final', 'coarse', 'test_mean')`% and `{python} final_value(FIN, 'chapter 1.5 final', 'fine', 'test_mean')`%.
+It also has fewer parameters (`{python} millions(N, 'size')` million against `{python} millions(N, 'chapter 1.5 final')` million), at a cost in time:
+with both networks trained in the same way, an epoch of the final network takes `{python} fig.one_decimal(SPD['final_over_chapter15_cost_both_compiled'])` times as long
+(`{python} f"{SPD['final_seconds_per_epoch']:.2f}"` s against `{python} f"{SPD['chapter15_compiled_seconds_per_epoch']:.2f}"` s).
+
+### What do the shortcuts contribute in the final network?
+
+The plain twin of the final network, the same layers without the additions, answers this. It has exactly the same
+parameters, and it was trained with the same recipe and three seeds.
+
+```{python}
+#| fig-alt: "Diagram of the final network with orange arcs over every block, followed by the validation accuracy of the residual network against its plain twin: the residual curve is ahead, most clearly in the first half of training."
+fig.show_resnet_step("The final network against its plain twin: shortcuts added", fig.FINAL, fig.FINAL_TWIN, "02_size",
+                     "02_final_plain_twin", "residual", "plain twin")
+```
+
+```{python}
+fig.comparison_strip(CMP, "E", note="(a diagnosis, no step is kept or dropped)")
+```
+
+The shortcuts help at the final size too, but much less than at 56 layers (`{python} change(CMP, 'A3', 'coarse')` and `{python} change(CMP, 'A3', 'fine')` points):
+at 20 layers a plain network trains well and the shortcuts add a little. Their lead is largest in the first 30 epochs of the curve and narrows as the
+learning rate comes down: the shortcuts make the network learn faster, and most of that lead is gone at the end.
+
+For information, the twin alone already beats the final network of chapter 1
+(`{python} val(N, 'final plain twin', 'coarse')`% and `{python} val(N, 'final plain twin', 'fine')`%, no mirror average). The gain of the final network over
+chapter 1 therefore splits in two (all totals here are without the mirror average, so they differ from the strip above). On the coarse labels, `{python} fig.one_decimal(fig.gain(N, 'size', 'final plain twin', 'coarse'))` of
+`{python} fig.one_decimal(fig.gain(N, 'size', 'chapter 1.5 final', 'coarse'))` points come with the shortcuts and `{python} fig.one_decimal(fig.gain(N, 'final plain twin', 'chapter 1.5 final', 'coarse'))` from the rest of the
+network. On the fine labels, `{python} fig.one_decimal(fig.gain(N, 'size', 'final plain twin', 'fine'))` of `{python} fig.one_decimal(fig.gain(N, 'size', 'chapter 1.5 final', 'fine'))` points come with the shortcuts and
+`{python} fig.one_decimal(fig.gain(N, 'final plain twin', 'chapter 1.5 final', 'fine'))` from the rest. The rule did not judge the twin against chapter 1, and the rest is a mix of layout, depth and
+width that was not separated, so this is a split of the gain, not two measured effects.
+
+One more reading: the better networks did not close the [generalization gap](c0-1-learning.qmd#read-a-curve), the distance
+between the accuracy on the training images and on new ones. Measured on the training images as they are,
+the gap between training and validation accuracy is
+`{python} fig.one_decimal(fig.generalization_gap(N, 'chapter 1.5 final', 'coarse'))` points (coarse) for the final network of chapter 1,
+`{python} fig.one_decimal(fig.generalization_gap(N, 'size', 'coarse'))` for the final network and
+`{python} fig.one_decimal(fig.generalization_gap(N, 'final plain twin', 'coarse'))` for the twin, and about 15 points on the fine labels for all three.
+The better networks fit the training images better, and the validation accuracy rose by about as much.
+
+::: {.callout-note collapse="true" title="Go deeper: the mirror average, speed and the plain twin"}
+::: {.panel-tabset}
+## How it works
+
+The mirror average (test-time augmentation with the flipped image) is explained in [step 26 of chapter 1](c1-9-after.qmd#step-tta). It is applied to the
+final numbers only, never to the per-epoch curves, and it is not judged again here. The final network is a different
+family from chapter 1's: strided convolutions instead of max pooling, a 3 × 3 stem, no hidden dense layer, and blocks
+with shortcuts, so only the comparison with the twin isolates the shortcuts.
+
+## Experiment
+
+Training in this chapter is *compiled*: the training step is handed to `torch.compile`, which fuses many small operations
+into fewer large ones. It was treated as a speed setting, not a change of the experiment, and checked by training the final network of chapter 1
+compiled once (one seed, fine labels): it reached `{python} fig.one_decimal(SPD['chapter15_compiled_fine_validation_seed0'])`%,
+inside the range of the three eager seeds, at `{python} f"{SPD['chapter15_compiled_seconds_per_epoch']:.2f}"` s per epoch against
+`{python} f"{SPD['chapter15_eager_seconds_per_epoch']:.2f}"` s eager. That is one run on one network, a rough check; the residual
+networks were only trained compiled.
+
+The plain twin was trained with the reading of the comparison fixed in the code beforehand.
+
+Notebook sections: [the final comparison](../lab/02_resnet.html#the-final-comparison) and
+[the plain twin of the final network](../lab/02_resnet.html#comparison-e-the-plain-twin-of-the-final-network).
+:::
+:::
+
+## What was learned {.unnumbered}
+
+The chapter went from a plain network with a generalization gap to a residual network that does better with fewer
+parameters. With the mirror average, validation accuracy rose from `{python} final_value(FIN, 'chapter 1.5 final', 'coarse')`% and
+`{python} final_value(FIN, 'chapter 1.5 final', 'fine')`% to `{python} final_value(FIN, 'chapter 2 final', 'coarse')`% and `{python} final_value(FIN, 'chapter 2 final', 'fine')`% (coarse, fine).
+The figure shows the validation accuracy of every network, without the mirror average; the bar is one standard deviation over the seeds.
+
+```{python}
+#| fig-alt: "Validation accuracy of eight networks, coarse labels above and fine labels below. Plain 56 is far lowest, the residual networks rise with size, the final residual network is highest with a filled dot, the plain twin and the final network of chapter 1 follow close behind."
+fig.summary_networks(N)
+```
+
+1. **Depth without shortcuts hurt, a lot.** The 56-layer plain network was `{python} change(CMP, 'A1', 'coarse')` points (coarse) and `{python} change(CMP, 'A1', 'fine')` (fine)
+   below the 20-layer one, and worse on the training images too, so it is not overfitting.
+2. **Shortcuts remove it.** The same 56 layers with shortcuts were better by `{python} change(CMP, 'A3', 'coarse')` and `{python} change(CMP, 'A3', 'fine')` points, and with
+   them depth paid (`{python} change(CMP, 'A4', 'coarse')` and `{python} change(CMP, 'A4', 'fine')` points over 20 layers). At the final size the plain twin says they still help, by
+   `{python} change(CMP, 'E', 'coarse')` and `{python} change(CMP, 'E', 'fine')` points.
+3. **A rearranged block gave nothing at 56 layers.** Pre-activation was the same, as the paper's numbers suggested: its gains are at
+   very great depth. The check of the starting loss taught something else: a residual network can start far above the
+   logarithm of the number of classes without being broken.
+4. **Inside the cap, shallow and wide won.** The size question gave the largest gain, `{python} change(CMP, 'B2', 'coarse')` and `{python} change(CMP, 'B2', 'fine')` points.
+5. **The residual network beats chapter 1's best plain network** within the same cap, at a higher cost in training time.
+
+Parameters, speed and accuracy of the networks side by side (seconds per epoch as trained; the 100-epoch recipe is
+the same for all, and chapter 1's was run without compilation):
+
+```{python}
+fig.networks_table(N)
+```
+
+The test set was touched once, for the final network with the mirror average and for the ensemble of its three seeds
+(the predictions of the three networks averaged, at three times the cost). The numbers of the final network of chapter 1 are quoted from the notebook of its
+second pass, and those of its first network from the notebook of its first pass:
+
+```{python}
+fig.final_test_table(FIN)
+```
+
+The test score is within a few tenths of a point of the validation score for the single networks, so there is no sign
+that the decisions of the chapter inflated the validation numbers.
+
+**Honest limits.**
+
+- Every pilot used one seed, and the recipe was tuned for a plain network in chapter 1, not for this one.
+- The plain twin is the only evidence about the shortcuts at the final size. It says they help, with three seeds and margins
+  of about twice their thresholds. It does not say what makes the rest of the gain, because the twin differs from the final network of
+  chapter 1 in layout, width and depth at once.
+- The degradation found here is much larger than the paper's; the likely culprit is the recipe, but this was not tested.
+- Training was compiled; the check of that setting covers the final network of chapter 1 only.
+- Pre-activation was tested at 56 layers only, and projection shortcuts, bottleneck blocks, very deep thin networks and
+  dropout inside blocks were not tested; they are listed in the [catalog of tools](appendix-tools.qmd).
+
+## Key points
+
+- The residual network beats the final network of chapter 1 on both label sets, with fewer parameters and a longer epoch.
+- Against its plain twin the shortcuts still help at 20 layers, but far less than at 56; the rest of the gain comes from layout, depth and width together.
+- The test set was touched once, and it agrees with validation, so the decisions of the chapter did not inflate the numbers.
+
+Next: [Appendix A, tools at a glance](appendix-tools.qmd)

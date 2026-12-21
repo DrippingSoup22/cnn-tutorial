@@ -1,0 +1,117 @@
+---
+title: "0.3 The data and its preparation"
+---
+
+```{python}
+#| include: false
+import sys
+sys.path.insert(0, "book")
+import bookkit as bk
+import method_figures as mf
+from cnn_tutorial.data import compute_channel_mean_and_std, load_cifar100, split_train_validation
+
+cifar = load_cifar100()
+train_indices, validation_indices = split_train_validation(cifar.train_fine_labels, validation_per_class=50, seed=0)
+counts = mf.split_counts(cifar, train_indices, validation_indices)
+mean, std = compute_channel_mean_and_std(cifar.train_images[train_indices])
+```
+
+::: {.page-meta}
+Chapter 0 · section 3 of 4 · about 6 minutes
+:::
+
+Every experiment in this book uses the same images, prepared in the same way. This section describes the dataset, the
+single preparation step applied to its pixels, and how the images reach the network in batches. It answers one question:
+what exactly does the network see, and how is it fed? The next section describes the rule that judges a change.
+
+## CIFAR-100 {#cifar100}
+
+**CIFAR-100** is a collection of 60,000 small colour photographs, 32 × 32 pixels each [@krizhevsky2009cifar]. Every image
+carries two labels. The **fine label** names one of 100 classes (apple, bicycle, maple tree, ...). The **coarse label**
+names one of 20 groups of five fine classes, such as "fruit and vegetables" or "vehicles 1".
+
+```{python}
+#| fig-alt: "Thirty small photographs in five rows, one row per fine class of the coarse class fruit and vegetables: apple, mushroom, orange, pear and sweet pepper."
+#| classes: no-invert
+coarse = list(cifar.coarse_class_names).index("fruit_and_vegetables")
+mf.coarse_class_photos(cifar, coarse)
+```
+
+```{python}
+names = list(cifar.coarse_class_names)
+mf.hierarchy_table(cifar, [names.index(n) for n in ("fruit_and_vegetables", "vehicles_1", "flowers", "large_natural_outdoor_scenes")])
+```
+
+The two label sets make two tasks, and the coarse one is not the fine one with bigger classes: the groups follow meaning,
+not looks. "Large man-made outdoor things" holds a bridge, a road and a skyscraper. Guessing at random gives 5% on the
+coarse labels and 1% on the fine labels (**chance level**), so every accuracy in the book is read against these two numbers.
+Every model is therefore trained twice, once per label set.
+
+The images are divided into [training, validation and test sets](c0-1-learning.qmd#splits). The validation set takes the same
+number of images from every class, 50 per fine class, so it is **stratified**: it holds
+`{python} counts['validation'][0]` images of each fine class and `{python} counts['validation'][1]` of each coarse class,
+and the training set `{python} f"{counts['training'][0]:,}"` and `{python} f"{counts['training'][1]:,}"`. The split is made once, with a
+fixed seed, and is identical in every experiment.
+
+## Normalization of the input {#normalization}
+
+A network learns more easily when its inputs are on a similar scale. A pixel value starts between 0 and 1, with an
+average near 0.5 and a spread of `{python} f"{std.min():.2f}"` to `{python} f"{std.max():.2f}"` depending on the channel. **Normalization** subtracts from each colour channel
+its mean and divides by its standard deviation, so that each channel ends with a mean of 0 and a standard deviation of 1.
+The **standard deviation** is the typical distance of a value from the average.
+
+```{python}
+#| fig-alt: "Two histograms of the red channel of the training images. Left, values between 0 and 1 with a mean of about 0.5. Right, the same values after normalization, centred on 0 with a standard deviation of 1."
+mf.normalization_histogram(cifar.train_images[train_indices][:10000], mean, std)
+```
+
+The shape of the histogram does not change; only its position and width do. The mean and the standard deviation are
+computed on the training images only: validation and test images must not influence anything the model uses.
+The subtraction and the division are done by the **first layer of the model**, not by the data loader, so every image
+that enters the network, from any set, goes through the same layer.
+
+::: {.callout-note collapse="true" title="Go deeper: why the layer is inside the model"}
+The layer holds the two statistics as fixed numbers and has nothing to learn. A model that owns its normalization cannot
+be given inputs prepared in two different ways. A common mistake shows the risk: a network is trained on images
+scaled to 0-1 and tested on images normalized in another way, and the lower test score looks like overfitting while part of
+it comes from the mismatch. With the layer inside the model, a second place where the preprocessing could differ does not exist.
+:::
+
+## Loading: batches and data loaders {#loading}
+
+A network never receives the `{python} f"{len(train_indices):,}"` training images at once. They arrive in **batches**
+(see [batch and epoch](c0-1-learning.qmd#batch-epoch)) of 128 images, and a **data loader** is the small program that prepares them.
+In every epoch the training loader shuffles the training images, cuts them into batches of 128, passes each image through its
+transform and stacks the results into one block of numbers.
+
+The transform of a training image may include
+augmentation (random changes that make each epoch show slightly different pictures); a validation or test image only
+goes through the normalization. The training set holds `{python} f"{len(train_indices):,}"` images, which makes
+`{python} len(train_indices) // 128` full batches, and the last `{python} len(train_indices) % 128` images of the shuffled order
+are left out of that epoch, a different few each time. A very small batch would make batch normalization unreliable. The validation and test loaders keep every image and
+do not shuffle, since the order does not change their scores.
+
+Each label set gets its own datasets, with the same images and different labels: the coarse labels
+for the 20-class task and the fine labels for the 100-class task. The seed of a run fixes the shuffling and the augmentation, so the
+same seed gives nearly the same run again.
+
+## How the training harness stores a run {#run-cache}
+
+A **run** is one network trained on one label set with one seed. An **experiment** is the same setup run with three seeds on both label sets, so six runs.
+The training harness (the file `cnn_tutorial/training.py`) trains a run and saves what it produced in a folder named after the experiment,
+the label set and the seed: the score of the kept model, the curves of every epoch and a fingerprint. The **fingerprint** is a
+hash of everything that defines the run except its seed: the architecture, the optimizer, the loss, the number of epochs, the batch size,
+the training transform and the images with their labels.
+
+When an experiment is requested again, a saved run with the same fingerprint is loaded instead of being trained again. A saved run
+with the same name but a different fingerprint raises an error, so a result of an older definition can never be read as the result of a new one.
+The tables and curves in this book are read from these saved runs.
+
+## Key points
+
+- CIFAR-100 holds 60,000 small colour photographs with two label sets: 100 fine classes and 20 coarse classes.
+- The validation set takes 50 images from every fine class, is made once with a fixed seed and stays the same in every experiment.
+- The normalization layer is the first layer of the model, with statistics computed from the training images only.
+- Images reach the network in shuffled batches of 128; each run is saved with a fingerprint, so a changed definition cannot reuse an old result.
+
+Next: [0.4 How a change is judged](c0-4-rule.qmd).

@@ -1,4 +1,4 @@
-"""Small teaching illustrations and result helpers for the optimization page of chapter 1.5 (book/ch1b-optimization.qmd).
+"""Small teaching illustrations and result helpers for the pages 1.5 to 1.7 of chapter 1 (book/c1-5-start.qmd, c1-6-budget.qmd, c1-7-weights.qmd).
 
 Nothing here trains a network: the figures are toys with made-up numbers, or read the pilot table.
 """
@@ -8,7 +8,7 @@ import pandas as pd
 from IPython.display import Markdown, display
 
 import bookkit as bk
-from bookkit import BLUE, GREY, ORANGE
+from bookkit import BLUE, GREY, ORANGE, TEAL
 
 
 def summary_value(item: str, label_type: str) -> float:
@@ -112,7 +112,7 @@ def warmup_schedule(peak: float = 0.002, epochs: int = 100, warmup: int = 5) -> 
 
 
 def pilot_bars(tool: str, title: str, labels: dict[str, str] | None = None) -> None:
-    """The one-seed pilot of a tool: fine-label validation accuracy of every candidate as a dot; the pick in orange.
+    """The one-seed pilot of a tool: fine-label validation accuracy of every candidate as a dot; the pick in teal (orange is kept for what is new in a step).
 
     Dots, not bars: the axis does not start at 0, and the length of a bar would exaggerate the differences.
     """
@@ -124,7 +124,7 @@ def pilot_bars(tool: str, title: str, labels: dict[str, str] | None = None) -> N
     positions = list(range(len(rows)))
     axis.hlines(positions, low, rows["fine_validation"], color="#bbb", linewidth=1)
     axis.scatter(rows["fine_validation"], positions, s=110, zorder=3,
-                 color=[ORANGE if picked else BLUE for picked in rows["picked"]])
+                 color=[TEAL if picked else BLUE for picked in rows["picked"]])
     for position, value in zip(positions, rows["fine_validation"]):
         axis.text(value + 0.25, position, f"{value:.1f}%", va="center", fontsize=9)
     axis.set_yticks(positions, names)
@@ -155,7 +155,7 @@ def weight_decay_toy(learning_rate: float = 0.05, decay: float = 0.3, updates: i
             path_useful.append(useful)
             path_unused.append(unused)
         axis.plot(path_useful, color=BLUE, linewidth=2.4, label="weight the loss needs")
-        axis.plot(path_unused, color=ORANGE, linewidth=2.4, label="weight the loss hardly uses")
+        axis.plot(path_unused, color=TEAL, linewidth=2.4, label="weight the loss hardly uses")
         axis.set(title=title, xlabel="update", ylim=(-0.05, 1.1))
     axes[0].set_ylabel("value of the weight")
     axes[0].legend(frameon=False, fontsize=8, loc="center right")
@@ -204,3 +204,25 @@ def kept_gain(steps: pd.DataFrame, names: list[str], label_type: str) -> str:
     """The sum of the changes of the kept steps in `names`, in points with a sign, for prose."""
     kept = [name for name in names if steps.loc[name, "kept"]]
     return bk.points(float(sum(steps.loc[name, f"{label_type}_difference"] for name in kept)))
+
+
+# ----------------------------------------------------------------------------------- the memorizing gap (section 1.7)
+
+
+def gap_curve(experiment: str, label_type: str = "fine") -> None:
+    """Training and validation accuracy per epoch of one experiment, the gap between them shaded.
+
+    Not a step figure, so teal marks the training accuracy and blue the validation accuracy; orange stays unused.
+    """
+    history = bk._history(experiment, label_type)
+    epochs = np.arange(1, len(history["accuracy"]) + 1)
+    train, validation = history["accuracy"] * 100, history["val_accuracy"] * 100
+    figure, axis = plt.subplots(figsize=(8.0, 3.4))
+    axis.plot(epochs, train, color=TEAL, linewidth=2.4, label="training accuracy")
+    axis.plot(epochs, validation, color=BLUE, linewidth=2.4, label="validation accuracy")
+    axis.fill_between(epochs, validation, train, color=TEAL, alpha=0.12)
+    axis.text(40, 28, "the gap: known on the training\nimages, not on new ones", fontsize=8.5, color="#444", va="center")
+    axis.set(xlabel="epoch", ylabel="accuracy (%)", ylim=(0, 105), xlim=(1, len(epochs)))
+    axis.legend(loc="lower right", frameon=False)
+    figure.tight_layout()
+    plt.show()

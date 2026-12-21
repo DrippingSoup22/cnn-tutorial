@@ -1,6 +1,8 @@
----
-title: "References"
----
+# E · References {.unnumbered}
+
+::: {.page-meta}
+Appendix E · every paper cited in the book
+:::
 
 ::: {#refs}
 :::

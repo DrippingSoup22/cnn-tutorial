@@ -6,29 +6,38 @@ project:
 book:
   title: "Training CNNs, one change at a time"
   subtitle: "A beginner's tutorial on CIFAR-100, with every result measured"
+  sidebar:
+    collapse-level: 1
   chapters:
     - index.qmd
-    - part: "Part 1: Foundations"
+    - part: book/c0.qmd
       chapters:
-        - book/learning.qmd
-        - book/cnn.qmd
-        - book/method.qmd
-    - part: "Part 2: A CNN from scratch"
+        - book/c0-1-learning.qmd
+        - book/c0-2-cnn.qmd
+        - book/c0-3-data.qmd
+        - book/c0-4-rule.qmd
+    - part: book/c1.qmd
       chapters:
-        - book/ch1.qmd
-    - part: "Part 3: The training toolkit (chapter 1.5)"
+        - book/c1-1-first.qmd
+        - book/c1-2-learning.qmd
+        - book/c1-3-bigger.qmd
+        - book/c1-4-finish.qmd
+        - book/c1-5-start.qmd
+        - book/c1-6-budget.qmd
+        - book/c1-7-weights.qmd
+        - book/c1-8-data.qmd
+        - book/c1-9-after.qmd
+        - book/c1-10-review.qmd
+    - part: book/c2.qmd
       chapters:
-        - book/ch1b-optimization.qmd
-        - book/ch1b-regularization.qmd
-        - book/ch1b-inference.qmd
-    - part: "Part 4: Residual networks"
-      chapters:
-        - book/ch2.qmd
-    - book/tools.qmd
+        - book/c2-1-depth.qmd
+        - book/c2-2-build.qmd
+        - book/c2-3-compare.qmd
   appendices:
-    - book/running.qmd
+    - book/appendix-tools.qmd
     - book/glossary.qmd
-    - part: "Lab notebooks"
+    - book/running.qmd
+    - part: "D · Lab notebooks"
       chapters:
         - lab/00_data.ipynb
         - lab/01_cnn_from_scratch.ipynb
@@ -37,6 +46,7 @@ book:
     - book/references.qmd
 
 bibliography: book/references.bib
+
 
 execute:
   freeze: auto
@@ -57,6 +67,7 @@ format:
     number-sections: false
     css: book/styles.css
     callout-appearance: simple
+    include-after-body: book/theme-toggle.html
     include-in-header:
       text: |
         <meta name="color-scheme" content="light">

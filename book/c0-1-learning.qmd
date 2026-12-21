@@ -1,0 +1,318 @@
+---
+title: "0.1 How a network learns"
+execute:
+  echo: false
+  warning: false
+---
+
+```{python}
+#| include: false
+import sys
+sys.path.insert(0, "book")
+import numpy as np
+import bookkit as bk
+import learning_figures as lf
+
+IMAGE, IMAGE_NAME = lf.load_train_image()
+BASELINE = bk._history("01_baseline", "coarse")
+PEAK = int(np.argmax(BASELINE["val_accuracy"]))
+STEPS = bk.read_steps("ch1")
+HEAD_PARAMETERS = 2048 * 128 + 128  # the layer from 2,048 numbers to 128 units of the first network
+TOTAL_PARAMETERS = int(STEPS.loc["baseline", "parameters_coarse"])
+GAP = bk._history("01_gap", "coarse")
+SWEEP = {rate: bk._history(f"01_lr_sweep_{rate}", "coarse") for rate in ("0.003", "0.01", "0.03")}
+```
+
+::: {.page-meta}
+Chapter 0 · section 1 of 4 · about 13 minutes
+:::
+
+This section explains how a neural network is trained: what goes in, what is learned, how a mistake is measured and how the
+network improves. It is the shallow, complete version, and it answers one question: what does "the network learns" mean?
+Closed boxes marked **Go deeper** hold the formulas, a little code and the papers, and can be skipped. The words defined here
+(pixel, weight, loss, epoch, overfitting and a few more) are used in every later section.
+
+## An image as numbers {#image-as-numbers}
+
+A computer does not see a picture; it stores numbers. A **pixel** is one tiny square of the picture, and
+each pixel holds three numbers from 0 (none) to 255 (the most): how much red, green and blue light it has.
+The red values of the whole picture form one grid, the green values a second grid and the blue values a third.
+Each grid is called a **channel**. A [CIFAR-100](c0-3-data.qmd#cifar100) image has 32 × 32 pixels and 3 channels, so it is a stack of
+`{python} IMAGE.size` numbers. A stack of grids like this is a **tensor**, and its **shape** is the list of its sizes:
+`{python} " × ".join(map(str, IMAGE.shape))` (channels × height × width).
+
+```{python}
+#| fig-alt: "A CIFAR-100 training image enlarged, a six by six patch of it showing the green values as numbers between 0 and 255, and the red, green and blue planes of the image."
+#| classes: no-invert
+lf.image_as_numbers(IMAGE, IMAGE_NAME)
+```
+
+A network never receives "a picture of an elephant". It receives `{python} IMAGE.size` numbers, and everything it
+learns is a way of turning such numbers into a guess.
+
+## Network, layer, weight, parameter {#parameters}
+
+A **network** is a chain of **layers**. The simplest layer takes a list of numbers and computes several
+**weighted sums**: each output (one **unit**) is the inputs multiplied by their own factors, added together, plus a
+constant called the bias. The factors are the **weights**. At the start they are random, so the network knows nothing;
+**training** is the search for good weights. Weights and biases together are the network's **parameters**.
+
+```{python}
+#| fig-alt: "A layer with three inputs and two output units. Each unit is a weighted sum of all three inputs plus a bias, so the layer has eight parameters."
+lf.layer_diagram()
+```
+
+Parameters are learned. **Hyperparameters** are the choices made before training and not learned: how many
+layers, how wide, how many [epochs](#batch-epoch) (passes over the training images). Counting parameters is plain multiplication: a layer from 2,048 numbers to
+128 units has 2,048 × 128 weights and 128 biases, which is `{python} f"{HEAD_PARAMETERS:,}"` parameters. This is the
+size of the dense layer at the end of the first network of [chapter 1](c1-1-first.qmd#step-baseline), which holds
+`{python} f"{HEAD_PARAMETERS / TOTAL_PARAMETERS * 100:.0f}"`% of that network's `{python} f"{TOTAL_PARAMETERS:,}"`
+parameters (with the 20 coarse labels).
+More parameters mean a network that can fit more complicated patterns, and also one that can memorize more.
+The layers that find patterns in images (convolution, ReLU, pooling) are explained on the
+[next section](c0-2-cnn.qmd#convolution).
+
+::: {.callout-note collapse="true" title="Go deeper: one weighted sum"}
+## How it works
+
+For inputs $x_1 \dots x_n$, weights $w_1 \dots w_n$ and a bias $b$, one output is
+$y = w_1 x_1 + \dots + w_n x_n + b$. Written as code, a whole layer is one matrix product:
+
+```python
+y = weights @ x + bias   # weights: (units, n), x: (n,), bias: (units,)
+```
+
+A stack of such layers alone would still be one big weighted sum. Between layers a simple bend is
+added (see [ReLU](c0-2-cnn.qmd#relu)), which is what lets a network learn curved, complicated rules.
+:::
+
+## Prediction, softmax and loss {#softmax-loss}
+
+For an image, the last layer of a classifier produces one number per class, called a **score**. The scores can be
+any size, so **softmax** turns them into **probabilities**: all positive, adding to 1, the biggest score getting
+the biggest share. The class with the highest probability is the network's **prediction**, and
+**accuracy** is the share of images for which that prediction is right.
+
+Accuracy says whether the guess was right, but not by how much. Training needs a smoother signal, the **loss**
+(here, the **cross-entropy**): minus the natural logarithm (ln) of the probability given to the correct class. It can
+be read as how surprised the network is by the right answer. A probability near 1 gives a loss near 0; a probability
+near 0 gives a large loss.
+
+The loss is used instead of accuracy because accuracy hardly reacts to a small change of a weight: a guess stays right
+or wrong, so accuracy stays the same and gives no direction to follow. The loss changes a little with every small
+change of a weight, and that tells which way to move.
+
+```{python}
+#| fig-alt: "Two bar charts of probabilities over five classes. In the good prediction the correct class has most of the probability and the loss is small. In the bad prediction it has little and the loss is large."
+LOSSES = lf.loss_examples()
+```
+
+This gives a rough check that costs nothing. An untrained network has no idea, so it spreads the probability evenly
+over K classes (K is the number of classes), each getting 1/K, and its loss is ln K. CIFAR-100 has 100 **fine**
+classes, grouped into 20 **coarse** classes ([details](c0-3-data.qmd#cifar100)). With the 20 coarse classes the loss is
+`{python} f"{lf.chance_losses((20, 100))[20]:.1f}"`, and with the 100 fine classes
+`{python} f"{lf.chance_losses((20, 100))[100]:.1f}"`. For a plain network, the loss measured before the first update
+should be roughly this; one far away points to a bug. The average over the first epoch is already lower, because the
+network learns during that epoch: the first network of chapter 1 has an epoch-1 training loss of
+`{python} f"{BASELINE['loss'][0]:.2f}"` and a validation loss of `{python} f"{BASELINE['val_loss'][0]:.2f}"`, against
+`{python} f"{np.log(20):.1f}"` for chance. The same logic gives the **chance level** of accuracy: 5% for 20 classes
+and 1% for 100.
+
+::: {.callout-note collapse="true" title="Go deeper: softmax and cross-entropy"}
+## How it works
+
+With scores $z_1 \dots z_K$ and correct class $c$:
+
+$$p_k = \frac{e^{z_k}}{\sum_j e^{z_j}}, \qquad \text{loss} = -\ln p_c$$
+
+```python
+p = np.exp(z - z.max()); p /= p.sum()   # subtracting the maximum avoids huge numbers
+loss = -np.log(p[correct])
+```
+
+Over a whole batch the loss is the average of the per-image losses.
+:::
+
+## Gradient descent {#gradient-descent}
+
+The loss depends on the weights, so it can be pictured as a landscape: each combination of weights is a place, the
+loss is its height, and good weights are in a valley. With one weight the landscape is a curve. Training starts at
+a random place and repeats one move: find which direction goes downhill (the **gradient** tells this, computed
+by the library) and take a small step that way. Each such step is an **update** of the weights.
+Real networks have millions of weights, so the landscape has millions of directions, but the move is the same.
+
+```{python}
+#| fig-alt: "A loss curve with one valley. A path of dots starts high on the left and moves in small steps down into the valley."
+lf.descent_figure()
+```
+
+The rule that decides each step is the **optimizer**. The plain version moves the weight against the slope (downhill) by the slope times a small number.
+**Adam** [@kingma2015adam] is a popular optimizer that keeps track of recent slopes and adapts the step for every
+weight; it is used throughout this book, and a later chapter compares other optimizers.
+
+::: {.callout-note collapse="true" title="Go deeper: the update rule"}
+## How it works
+
+For a weight $w$, loss $L$ and learning rate $\eta$ (the next section), one plain update is
+$w \leftarrow w - \eta \, \partial L / \partial w$. The slopes of all weights are found at once by
+**backpropagation**, which applies the chain rule layer by layer from the output back to the input.
+
+The same two lines in the style of PyTorch (Keras runs them inside its training call):
+
+```python
+loss.backward()      # backpropagation: fills in the slope of every weight
+optimizer.step()     # moves every weight a small step downhill
+```
+:::
+
+## Learning rate {#learning-rate}
+
+The **learning rate** is the size of the step, and it is the most important hyperparameter. With a step that is too
+small, progress is slow and training may end before reaching the valley. With one that is too big, the weights jump
+over the valley and the loss can grow instead of shrinking. A value in between settles down.
+
+```{python}
+#| fig-alt: "Three panels of the same loss curve. With a small learning rate the dots barely move, with a medium one they settle in the valley, with a large one they jump from side to side and go uphill."
+lf.learning_rate_figure()
+```
+
+::: {.callout-note collapse="true" title="Go deeper: learning rates on a real network"}
+::: {.panel-tabset}
+## How it works
+
+The learning rate is a single number given to the optimizer. In Keras:
+
+```python
+optimizer = keras.optimizers.Adam(learning_rate=1e-3)
+```
+
+Its good value depends on the network and the optimizer, so it is found by trying a few values, as the
+experiment shows. Later chapters also let the learning rate change during training.
+
+## Experiment
+
+[Chapter 1](c1-2-learning.qmd#step-learning-rate) tries three learning rates, all larger than the book's own 0.001, on the
+3-block network with average pooling (one seed each; this is a pilot, not a full search). Validation accuracy (the
+accuracy on images kept out of training, [explained below](#splits)) ends at
+`{python} f"{SWEEP['0.003']['val_accuracy'][-1] * 100:.1f}"`% with 0.003 and at
+`{python} f"{SWEEP['0.01']['val_accuracy'][-1] * 100:.1f}"`% with 0.01. With 0.03 it stays at
+`{python} f"{SWEEP['0.03']['val_accuracy'][-1] * 100:.1f}"`%, which is chance level, and the validation loss stays at
+`{python} f"{SWEEP['0.03']['val_loss'][-1]:.2f}"`, close to ln 20: probably the weights jump around and nothing is
+learned. Among the three, the smallest is best, but that does not make smaller always better: the blue curve is the
+book's own 0.001 (mean of three seeds, ending at `{python} f"{GAP['val_accuracy'][-1] * 100:.1f}"`%), and the
+three-seed test of 0.003 in chapter 1 found no gain over it.
+
+```{python}
+#| fig-alt: "Validation accuracy per epoch for four learning rates. 0.001 (mean of three seeds) and 0.003 reach about 50 percent, 0.01 is lower, and 0.03 stays flat at chance level."
+lf.real_lr_curves({"01_lr_sweep_0.003": "0.003 (one seed)", "01_lr_sweep_0.01": "0.01 (one seed)",
+                   "01_lr_sweep_0.03": "0.03 (one seed)"}, "01_gap", "0.001 (book's setting, mean of 3 seeds)")
+```
+:::
+:::
+
+## Batch, epoch and the training loop {#batch-epoch}
+
+Computing the loss over all images before every update would be slow. Instead the network looks at a small group of
+images, a **batch**, measures the loss on it, and updates the weights. The loss of one batch is an estimate of the
+loss over all the images, noisy but cheap, and good enough to give the direction. One pass over the training images
+is an **epoch**. In this book a batch has 128 images; with 45,000 training images that makes 351 updates per epoch
+(the last, incomplete batch is dropped), and [chapter 1](c1.qmd) trains for 40 epochs. **Training** is this loop run again and again: guess, measure the loss,
+adjust, repeat.
+
+```{python}
+#| fig-alt: "A loop of four boxes: take a batch of 128 images, the network guesses, the loss is measured, the weights are adjusted; then the loop repeats with the next batch. 351 updates make one epoch."
+lf.training_loop(batch=128, updates=351, epochs=40)
+```
+
+::: {.callout-note collapse="true" title="Go deeper: the loop as code"}
+## How it works
+
+Frameworks hide the loop, but its shape is this. The code is written in the style of PyTorch, the library underneath; the
+chapters use Keras, a library on top of PyTorch in which one call (`fit`) runs the whole loop:
+
+```python
+for epoch in range(40):
+    for images, labels in batches:           # 351 batches per epoch
+        loss = loss_function(network(images), labels)
+        loss.backward()                      # slopes of all weights
+        optimizer.step()                     # one update
+        optimizer.zero_grad()
+```
+
+A batch is a compromise: one image gives a noisy slope, all images give a slow update. The noise of small
+batches is also a mild regularizer.
+:::
+
+## Training, validation and test sets {#splits}
+
+A network can do well on images it has seen and badly on new ones, so it is judged on images that were kept out of
+training. The images are split into three groups. The **training set** (45,000 images) is what the weights learn from.
+The **validation set** (5,000 images) is used during the work to compare versions and make choices. The **test set**
+(10,000 images) is used only at the end of each chapter, for its final result. Keeping it hidden matters for the same reason
+a student must not see the exam in advance: a score on seen questions says nothing about what was learned.
+Every choice made by looking at validation scores leaks a little of the validation set into the network's design,
+so the test set stays untouched as the honest judge.
+
+```{python}
+#| fig-alt: "A horizontal bar split into three parts: 45,000 training images, 5,000 validation images and 10,000 test images."
+lf.split_bar(45_000, 5_000, 10_000)
+```
+
+## Overfitting and underfitting {#overfitting}
+
+**Capacity** is how complicated a pattern the network can represent; it grows with the number of parameters.
+Two things can go wrong. A network with too little capacity, or too little training, scores low on both
+training and validation images: it **underfits**. A network with plenty of capacity can instead **memorize** the
+training images, noise included. Its training accuracy keeps climbing, while the validation accuracy stops
+improving and may drop. This is **overfitting**. The aim of training is **generalization**: doing well on images the
+network has never seen. A network that "generalizes better" scores higher on new images, not on the training ones.
+
+The real curve below is the first network of chapter 1. The training accuracy ends near
+`{python} f"{BASELINE['accuracy'][-1] * 100:.0f}"`%, the validation accuracy peaks at
+`{python} f"{BASELINE['val_accuracy'][PEAK] * 100:.1f}"`% in epoch `{python} PEAK + 1` and then slides.
+
+```{python}
+#| fig-alt: "Training and validation accuracy of the first network of chapter 1: training accuracy climbs to about 96 percent, validation stops near 49 percent and slowly falls; the gap between them is shaded."
+bk.annotated_curve("01_baseline")
+```
+
+The two problems have opposite cures. An underfitting network needs more capacity or more learning (a wider or deeper
+network, more epochs, a better learning rate). A memorizing network needs **regularization**: anything that makes
+memorizing harder, or gives the network more varied images to learn from. [Chapter 1](c1.qmd) tries both kinds, one
+at a time, and measures whether each helps.
+
+## How to read a training curve {#read-a-curve}
+
+During training the library records the loss and the accuracy after each epoch, on the training images and on
+the validation images. The training numbers are averages over the batches while the weights are still changing, so
+they are a little pessimistic compared with a measurement after the epoch. Four curves result, and the pattern of the four says what is wrong. The figure below
+is a real run of chapter 1 (a network one block deeper than the first).
+
+```{python}
+#| fig-alt: "Four panels from a real run. Top: accuracy and loss for training and validation, with arrows to the level where validation stops rising and the epoch where validation loss turns upward. Bottom: the gaps between training and validation, which grow with the epochs."
+lf.reading_guide("01_depth")
+```
+
+A short checklist:
+
+- **Both training and validation accuracy are low and close together:** underfitting.
+- **Training keeps rising, validation stops, and the gap opens:** overfitting. The best validation epoch shows when
+  memorizing starts, but it can only be picked by looking at the validation images, which leaks a little of them. The
+  scores reported in this book are therefore those of the last epoch, and the test set gives the final honest number.
+- **Validation loss rises while validation accuracy is flat:** the network is becoming overconfident in
+  its wrong answers, often an early sign of memorizing (in the first network of chapter 1 the loss and the accuracy
+  turn at about the same time).
+- **Two runs with different random seeds differ by a point or so:** this is noise, not a result. A change
+  counts only if it beats the noise (the [rule](c0-4-rule.qmd#rule)).
+- **The loss stays near ln K for several epochs:** nothing is being learned; look at the learning rate first. (The
+  average of epoch 1 alone is already a little lower, see above.)
+
+## Key points
+
+- A picture is a stack of numbers; a network turns them into one score per class.
+- Learning is the search for good weights: the loss measures a mistake, and gradient descent changes the weights to lower it.
+- The learning rate, the batch and the epoch set how fast and in what steps the search goes.
+- Training, validation and test images are kept apart; a gap between training and validation accuracy signals memorizing.
+- A change counts only if it beats the run-to-run noise (section 0.4).
+
+Next: [0.2 How a CNN sees](c0-2-cnn.qmd).

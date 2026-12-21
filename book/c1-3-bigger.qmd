@@ -1,0 +1,204 @@
+---
+title: "1.3 A bigger network and augmentation"
+---
+
+
+```{python}
+#| include: false
+import sys
+sys.path.insert(0, "book")
+import bookkit as bk
+import ch1_figures as fig
+from bookkit import acc, pp, parameters
+
+S = bk.read_steps("ch1")
+C = bk.chain(S)
+S15 = bk.read_steps("ch15")
+```
+
+::: {.page-meta}
+Chapter 1 · section 3 of 10 · steps 6 to 8 · about 9 minutes
+:::
+
+The network learns calmly now, so it is given more room: two convolutions per block (step 6) and wider layers (step 7). More
+room brings the memorizing back, and the third change answers it: data augmentation (step 8), which shows the network altered
+copies of the training images. Capacity and regularization come as a pair here, and the largest gain of the whole chapter
+(`{python} pp(S, 'augmentation', 'fine')` points on the fine labels) comes from the second member of the pair.
+
+
+## Step 6 · two convolutions per block <span class="verdict verdict-kept">Kept</span> {#step-double-conv}
+
+**What it is.** Three steps about *how* the network trains failed, so the network itself changes: it is probably held back by how
+little it can compute. Each block gets two 3 × 3 convolutions in a row, with a ReLU between them. Two small
+filters stacked see the same 5 × 5 patch as one big 5 × 5 filter would.
+
+```{python}
+#| fig-alt: "A 5 by 5 grid of pixels, then the 3 by 3 positions after one filter, then a single value after the second filter, which sees the whole 5 by 5 patch."
+fig.stacked_filters()
+```
+
+**Why people use it.** The ReLU in between lets the network compute more complex patterns, and two 3 × 3 filters
+need fewer weights than one 5 × 5 filter (18 against 25 per pair of channels).
+
+**Why this and not something else.** One big filter sees the same patch with one less ReLU and more
+weights. More blocks (as in step 1) would also shrink the image further. Wider layers are the other way to make
+the network bigger, and they come next.
+
+**What it did here.** The network grows from `{python} parameters(S, 'gap')` to `{python} parameters(S, 'double_conv')` parameters.
+
+```{python}
+#| fig-alt: "Diagram of the network with two convolutions per block, the new ones in orange, followed by the validation accuracy against the previous step."
+bk.show_step(S, C, "double_conv", "Step 6 · two convolutions per block", previous_name="global average pooling")
+```
+
+```{python}
+bk.result_strip(S, "double_conv")
+```
+
+Both label sets improve beyond the noise threshold, so it is **kept**; a gap between training and validation accuracy starts to open again, but validation is still higher at the end.
+
+::: {.callout-note collapse="true" title="Go deeper: stacked small filters"}
+::: {.panel-tabset}
+## How it works
+
+A 3 × 3 filter reads a 3 × 3 patch. A second one on top of its output reads a 3 × 3 patch of those results, and each
+of those saw 3 × 3 pixels, so together they cover 5 × 5 of the image: the [receptive field](c0-2-cnn.qmd#receptive-field) grows by 2 per
+extra filter. With `C` channels the weights are `2 × 9 × C²` for two small filters against `25 × C²` for one
+big one. This design is the heart of the VGG networks [@simonyan2015vgg].
+
+## Experiment
+
+The change: `convs_per_stage` goes from 1 to 2, with the widths unchanged, so the network has 6 convolutions.
+An epoch takes a little longer.
+
+{{< embed /chapters/01_cnn_from_scratch.ipynb#ch1-step-double-conv echo=true >}}
+
+Notebook section: [chapter 1 notebook, step 6](../lab/01_cnn_from_scratch.html#step-6-double-convolutions).
+:::
+:::
+
+## Step 7 · wider layers <span class="verdict verdict-kept">Kept</span> {#step-width}
+
+**What it is.** The second way to make a network bigger. Each convolution has more **filters** (its "width"), so
+it looks for more kinds of patterns at the same time. All the widths double, from 16, 32, 64 to 32, 64, 128.
+
+```{python}
+#| fig-alt: "Two sets of tiny coloured squares, each a different 3 by 3 filter: a smaller set for the old width and a larger set for the new."
+fig.width_toy()
+```
+
+**Why people use it.** More filters means more patterns to tell the classes apart. The training accuracy was still
+well below 100%, so the network had room to learn.
+
+**Why this and not something else.** Depth (step 1) and double convolutions (step 6) already added computation in
+sequence; width adds it in parallel, and the two are independent. A wider dense layer would add weights exactly where the
+network memorized in step 0, so the convolutions are widened. Capacity keeps growing, and overfitting is dealt with if it returns.
+
+**What it did here.** More filters means more weights: they go from `{python} parameters(S, 'double_conv')` to `{python} parameters(S, 'width')`, and epochs slow down.
+
+```{python}
+#| fig-alt: "Diagram of the network with wider layers in orange, followed by the validation accuracy against the previous step."
+bk.show_step(S, C, "width", "Step 7 · wider layers", previous_name="double convolutions")
+```
+
+```{python}
+bk.result_strip(S, "width")
+```
+
+Width helps again and is **kept**, but the curves show a problem seen before: the network now memorizes the training set, and
+validation accuracy slides back after its peak, so the next problem is overfitting.
+
+::: {.callout-note collapse="true" title="Go deeper: width"}
+::: {.panel-tabset}
+## How it works
+
+The weights of a convolution grow with both its input and its output channels, so doubling the widths multiplies
+the convolution weights by about 4, which is why the parameter count jumps. Widths that double from block to block
+are a habit from VGG-style networks [@simonyan2015vgg]: the maps get smaller, so the filters can get more
+numerous at about the same cost per block.
+
+## Experiment
+
+The change: `widths` goes from `(16, 32, 64)` to `(32, 64, 128)`. The last epoch is reported, so the peak
+that the validation curve reaches before it falls back is not counted.
+
+{{< embed /chapters/01_cnn_from_scratch.ipynb#ch1-step-width echo=true >}}
+
+Notebook section: [chapter 1 notebook, step 7](../lab/01_cnn_from_scratch.html#step-7-width).
+:::
+:::
+
+## Step 8 · data augmentation <span class="verdict verdict-kept">Kept</span> {#step-augmentation}
+
+**What it is.** More photos are not available, but more can be made out of the ones that exist. **Data augmentation**
+shows the network a randomly altered copy of each training image every time it is used. Two alterations are used:
+the picture is shifted by up to 4 pixels (a black border of 4 pixels is added and a random 32 × 32 window is cut), and
+it is mirrored left to right half of the time. The network never sees exactly the same image twice, so it cannot
+memorize pixels. Only the training images are altered; the validation images stay as they are.
+
+```{python}
+#| classes: no-invert
+#| fig-alt: "Four real CIFAR-100 images, each with four randomly shifted and mirrored copies; black borders show the padding."
+fig.augmentation_examples()
+```
+
+**Why people use it.** It is nearly free training data, and it teaches something true: a bus moved by three pixels
+or mirrored is still a bus.
+
+**Why this and not something else.** Regularizers that act inside the network, such as dropout and weight decay (next steps), limit the network from the inside;
+augmentation changes what it sees, which is the cause of memorizing. Real extra images would be better and are
+not available. The alterations must keep the label: mirroring a bus is safe, mirroring a digit 6 is not.
+
+**What it did here.** The biggest jump of the chapter, with no new parameters.
+
+```{python}
+#| fig-alt: "Diagram of the unchanged network followed by the validation accuracy with augmentation against the previous step."
+bk.show_step(S, C, "augmentation", "Step 8 · data augmentation", previous_name="wider layers")
+```
+
+```{python}
+bk.result_strip(S, "augmentation")
+```
+
+Validation accuracy rises to `{python} acc(S, 'augmentation', 'coarse')`% and `{python} acc(S, 'augmentation', 'fine')`%, training and validation curves are close again, and augmentation is **kept**.
+
+::: {.forward-note}
+**Forward note.** Stronger alterations than these two are tested in [section 1.8](c1-8-data.qmd#step-cutout) (steps 22 to 24):
+Cutout is `{python} S15.loc['cutout', 'verdict']`, TrivialAugment is `{python} S15.loc['trivial_augment', 'verdict']`
+and MixUp is `{python} S15.loc['mixing', 'verdict']`.
+:::
+
+::: {.callout-note collapse="true" title="Go deeper: augmentation"}
+::: {.panel-tabset}
+## How it works
+
+This is the standard CIFAR recipe used, for example, by @he2016deep. In torchvision it is two lines:
+
+```python
+v2.RandomCrop(32, padding=4)   # pad with 4 pixels of zeros, cut a random 32 x 32 window
+v2.RandomHorizontalFlip()      # mirror with probability 0.5
+```
+
+A new random choice is made every time an image is loaded, so over 40 epochs the network sees 40 different
+versions of each image.
+
+## Experiment
+
+The change: `augmentation` goes from `False` to `True`. An epoch takes a little longer, for the altered images.
+The notebook also shows the cure on the loss: the validation loss stops rising.
+
+{{< embed /chapters/01_cnn_from_scratch.ipynb#ch1-step-augmentation echo=true >}}
+
+The start is slower: for the first 10 epochs or so the previous step is ahead, probably because a network that
+cannot memorize learns more slowly. Notebook section:
+[chapter 1 notebook, step 8](../lab/01_cnn_from_scratch.html#step-8-augmentation).
+:::
+:::
+
+## Key points {.unnumbered}
+
+- Two convolutions per block and wider layers were kept: each added capacity and a clear gain.
+- More capacity brought overfitting back; augmentation removed it, with no new parameters.
+- Random crops and flips are the mildest form of augmentation. Stronger forms are tested in the second pass (section 1.8).
+
+Next: [1.4 Finishing the first network](c1-4-finish.qmd)

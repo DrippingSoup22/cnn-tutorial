@@ -1,4 +1,4 @@
-"""Figures, tables and number helpers for chapter 2 (book/ch2.qmd). Nothing here trains a network.
+"""Figures, tables and number helpers for chapter 2 (book/c2-*.qmd). Nothing here trains a network.
 
 Numbers come from `book/data/ch2_*.csv`; curves from the saved histories read through `bookkit._history`.
 """
@@ -153,7 +153,7 @@ def networks_table(networks: pd.DataFrame) -> None:
     lines = ["| network | layers | parameters | seconds per epoch | validation, coarse | validation, fine |",
              "|---|---|---|---|---|---|"]
     readable = {"plain20": "plain 20", "plain56": "plain 56", "resnet20": "residual 20", "resnet56": "residual 56",
-                "preactivation": "pre-activation 56", "size": "residual 3 × 64 (final)", "final plain twin": "plain twin 3 × 64"}
+                "chapter 1.5 final": "chapter 1, final network", "preactivation": "pre-activation 56", "size": "residual 3 × 64 (final)", "final plain twin": "plain twin 3 × 64"}
     for name, row in networks.iterrows():
         layers = "8 conv + 2 dense" if name.startswith("chapter 1.5") else row["layers"]
         lines.append(f"| {readable.get(name, name)} | {layers} | {row['parameters_fine']:,} | {row['seconds_per_epoch']:.2f} | "
@@ -199,9 +199,9 @@ def final_test_table(final: pd.DataFrame) -> None:
         value = rows[column].iloc[0] if len(rows) else np.nan
         return "–" if pd.isna(value) else f"{one_decimal(value)} %"
 
-    entries = [("chapter 1 (no mirror average)", "chapter 1 final", "coarse", "fine"),
-               ("chapter 1.5", "chapter 1.5 final", "coarse", "fine"),
-               ("chapter 1.5, ensemble of 3 seeds", "chapter 1.5 final", "coarse_ensemble", "fine_ensemble"),
+    entries = [("chapter 1, first network (no mirror average)", "chapter 1 final", "coarse", "fine"),
+               ("chapter 1, final network", "chapter 1.5 final", "coarse", "fine"),
+               ("chapter 1, final network, ensemble of 3 seeds", "chapter 1.5 final", "coarse_ensemble", "fine_ensemble"),
                ("chapter 2, residual network", "chapter 2 final", "coarse", "fine"),
                ("chapter 2, ensemble of 3 seeds", "chapter 2 final", "coarse_ensemble", "fine_ensemble")]
     lines = ["| network | coarse, validation | coarse, test | fine, validation | fine, test |", "|---|---|---|---|---|"]
@@ -362,7 +362,7 @@ def show_resnet_step(title: str, config: dict, previous: dict | None, experiment
 
 
 def reference_diagram(title: str) -> None:
-    """Chapter 1.5's final network: four stages of two convolutions with batch normalization and max pooling, then
+    """The final network of chapter 1: four stages of two convolutions with batch normalization and max pooling, then
     global average pooling and two dense layers."""
     figure, axis = plt.subplots(figsize=(8.6, 3.0))
     axis.axis("off")
@@ -537,7 +537,7 @@ def size_pilot_bars(pilots: pd.DataFrame) -> None:
 def summary_networks(networks: pd.DataFrame) -> None:
     """Validation accuracy of every network, coarse and fine, with the seed spread; the filled dot is the chain's kept step."""
     order = ["chapter 1.5 final", "plain20", "plain56", "resnet20", "resnet56", "preactivation", "size", "final plain twin"]
-    names = {"chapter 1.5 final": "chapter 1.5\nfinal", "plain20": "plain 20", "plain56": "plain 56", "resnet20": "residual\n20",
+    names = {"chapter 1.5 final": "chapter 1\nfinal", "plain20": "plain 20", "plain56": "plain 56", "resnet20": "residual\n20",
              "resnet56": "residual\n56", "preactivation": "pre-\nactivation\n56", "size": "residual\n3 × 64\n(final)", "final plain twin": "plain twin\n3 × 64"}
     figure, axes = plt.subplots(2, 1, figsize=(8.6, 5.2), sharex=True)
     for axis, label_type in zip(axes, ("coarse", "fine")):

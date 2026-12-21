@@ -1,0 +1,157 @@
+---
+title: "1.10 Chapter 1 in review"
+---
+
+```{python}
+#| include: false
+import sys
+sys.path.insert(0, "book")
+import bookkit as bk
+import ch1b_inf_figures as fig
+import ch1b_reg_figures as regfig
+from bookkit import acc, pp, parameters
+
+S = bk.read_steps("ch15")
+C = bk.chain15(S)
+F = bk.read_final("ch15")
+M = bk.pd.read_csv(bk.BOOK_DATA / "ch15_summary.csv").set_index("item")
+T = bk.pd.read_csv(bk.BOOK_DATA / "ch15_catalog.csv")
+N = bk.pd.read_csv(bk.BOOK_DATA / "ch2_networks.csv").set_index("name").loc["chapter 1.5 final"]
+GAP = {kind: N[f"{kind}_train_mean"] - N[f"{kind}_validation_mean"] for kind in ("coarse", "fine")}
+def m(item, label_type="coarse", digits=1):
+    """A value of the summary table, formatted."""
+    return f"{M.loc[item, label_type]:.{digits}f}"
+
+def f(label_set, column):
+    """A value of the final table, formatted with one decimal."""
+    return f"{F.loc[label_set, column]:.1f}"
+
+def signed(item, label_type):
+    return bk.points(M.loc[item, label_type])
+```
+
+
+::: {.page-meta}
+Chapter 1 · section 10 of 10 · final test and review · about 7 minutes
+:::
+
+The network is complete: sections 1.5 to 1.9 fixed its design, its training and the way it answers. This section does three things. It scores the final network once on the
+10,000 [test images](c0-1-learning.qmd#splits), which were never used to choose anything. It sums up what the second pass of chapter 1 showed, with the gain of every part
+and the lessons that hold beyond this network. And it explains why the next chapter changes the network itself, instead of adding more tools.
+
+## The final test {#final-test}
+
+The final network is the last configuration that was kept: four blocks of two convolutions with widths 64, 128,
+256 and 512 (`{python} f"{M.loc['final_parameters', 'fine'] / 1e6:.2f}"` million parameters), [batch normalization](c1-5-start.qmd#step-batch-norm) (step 14) after each, trained for 100 epochs with
+Adam ([learning rate](c1-5-start.qmd#step-learning-rate)), a [cosine schedule](c1-6-budget.qmd#step-schedule) with warmup,
+[weight decay](c1-7-weights.qmd#step-weight-decay), [label smoothing](c1-4-finish.qmd#step-label-smoothing), crop, flip,
+[TrivialAugment](c1-8-data.qmd#step-trivial-augment) and [Cutout](c1-8-data.qmd#step-cutout), and
+predicting with the mirror average. Sections 1.5 to 1.9 describe each part.
+
+The validation images were used many times during the second pass, to pick tools and values, so a validation score is a little
+optimistic. The **test set** (10,000 images) was kept aside and used **once**, here, for the three seeds and their
+ensemble. It is the clean number.
+
+```{python}
+fig.final_scores_table(F)
+```
+
+The single network reaches `{python} f('coarse', 'test_mean')`% on the 20 coarse classes and `{python} f('fine', 'test_mean')`% on the 100 fine classes
+of the test set; the ensemble reaches `{python} f('coarse_ensemble', 'test_mean')`% and `{python} f('fine_ensemble', 'test_mean')`%. The final network of the first pass
+([section 1.4](c1-4-finish.qmd#the-final-model-on-the-test-set)) scored `{python} m('chapter1_final_test')`% and `{python} m('chapter1_final_test', 'fine')`% on the same test images, so the single network gains
+`{python} signed('test_gain_over_chapter1', 'coarse')` points (coarse) and `{python} signed('test_gain_over_chapter1', 'fine')` points (fine).
+
+Three remarks.
+
+- **No sign of inflated validation numbers.** The test score is within a fraction of a point of the validation
+  score everywhere (the largest difference is `{python} f"{(F['test_mean'] - F['validation_mean']).abs().max():.1f}"` points). With 5,000 and 10,000 images the standard error (the typical size of the random error of a measured accuracy) of the difference between two scores is about 0.9 points at 50% accuracy, so a difference of a point or less is noise.
+- **The 100-class network asked the 20-class question.** Mapping each fine prediction to its coarse class gives
+  `{python} m('fine_as_coarse_test')`% on the test set, slightly above the network trained for the coarse labels. The gap is half a
+  point with three seeds, so nothing is built on it.
+- **Single choices.** Each tool was tested with one setting (a small pilot of one seed picked it), at one budget and
+  one size. Several picks lie at the edge of the tested range, so a larger value might be better.
+
+## What the second pass showed {#second-pass-review}
+
+The network started the second pass (step 12) at `{python} m('start_validation')`% (coarse) and `{python} m('start_validation', 'fine')`% (fine) on the validation images. It ended
+at `{python} m('end_validation_without_tta')`% and `{python} m('end_validation_without_tta', 'fine')`%, or `{python} m('end_validation_with_tta')`% and `{python} m('end_validation_with_tta', 'fine')`% with the mirror average.
+Of the `{python} int(M.loc['steps_judged_kept', 'coarse'] + M.loc['steps_judged_dropped', 'coarse'])` steps judged by the rule, `{python} int(M.loc['steps_judged_kept', 'coarse'])` were kept and
+`{python} int(M.loc['steps_judged_dropped', 'coarse'])` dropped. Two more changes were kept without that judgement: the longer training budget (step 16, a change of protocol) and the mirror average (step 26).
+
+The gain from the start, split by the part of the pipeline that changed:
+
+```{python}
+#| fig-alt: "Horizontal bars of the validation gain in points by part of the pipeline, for the coarse and the fine labels: network, optimization, input data, prediction. The optimization and the network have the longest bars, the input data and the prediction the shortest."
+fig.gains_by_part(M)
+```
+
+The network and the optimization give nearly all of it. The input-data tools (Cutout, TrivialAugment) together add
+about one point and the prediction (the mirror average) another.
+
+The accuracy of every step, with kept changes as filled dots and dropped ones as hollow dots:
+
+```{python}
+#| fig-alt: "Validation accuracy of every step of the second pass, coarse labels above and fine labels below; kept steps are filled dots, dropped steps hollow dots. Accuracy rises with the optimization steps and the bigger network, then stays almost flat."
+bk.summary_plot(S)
+```
+
+What to take away:
+
+1. **Verdicts are not permanent.** Batch normalization (step 14), the learning rate (15), the cosine schedule (17) and weight
+   decay (19) were dropped in the first pass and kept in the second, after the budget, the network and the tuning had all changed; the
+   data cannot say which change mattered. Dropout stayed dropped. A "dropped" verdict means *not shown to help in that setting*.
+2. **Size gave the biggest step, and brought memorizing back.** More room is the first thing to try, and the regularizers have work only after it.
+3. **Late tools give little.** After the size, the schedule and weight decay, tools such as SGD, dropout and the
+   weight average gave nothing, Cutout and TrivialAugment a little, and MixUp lost. He initialization changed nothing measurable either: a plain Keras
+   default and Adam are hard to beat here. A tool can fail even where it is meant to help; a possible reason, not tested tool by tool, is that the setup already
+   regularizes strongly and that 100 epochs may be short for strong data tools.
+4. **Pilots are rough.** At least five picks sit at the edge of their grid, the largest or smallest value tried: the network size, the weight decay strength S = 10, SGD at 0.2,
+   dropout at 0.3 and Cutout of 16 pixels (the learning rate of 0.002 and cosine-5 are edge picks too). Better values may exist beyond the grid; each pilot is a single seed,
+   and the rule on three seeds judges only the pick.
+5. **The cheapest gain comes after training.** The mirror average costs no training; the ensemble costs three
+   networks and is reported as an extra.
+6. **The test set gives the clean number**, and it agrees with the validation score here.
+
+## Why the next chapter changes the network {#why-chapter-2}
+
+The size cap now binds: the network has `{python} f"{M.loc['final_parameters', 'fine'] / 1e6:.2f}"` million parameters and eight convolutions, and the
+network [memorized](c0-1-learning.qmd#overfitting) the training set at step 18 (network size). At the end, a gap of `{python} f"{GAP['coarse']:.1f}"` (coarse) and `{python} f"{GAP['fine']:.1f}"` (fine)
+points remains between the accuracy on clean training images and on validation images, and the
+[regularizers](c0-1-learning.qmd#overfitting) tried after weight decay gave little or nothing more. The obvious next move is a bigger
+and deeper network, and the size pilot did favour the bigger ones. But plain stacks of convolutions get harder
+to train as they get deeper: on CIFAR-10 a 56-layer plain network was found to be worse than a 20-layer one, even on
+the training set [@he2016deep]. [Chapter 2](c2.qmd) adds **residual connections**, the change that removes this obstacle, and tests
+them with the same rule.
+
+## Every tool of the second pass
+
+The catalog lists each tool considered, where it was tested and the verdict; the tools that were not tested carry the reason.
+
+::: {.callout-note collapse="true" title="The full catalog"}
+```{python}
+#| echo: false
+from IPython.display import Markdown, display
+lines = ["| tool | category | where tested | verdict |", "|---|---|---|---|"]
+# the catalog is a lab record; two strings are rephrased for the page
+FIXES = {"chapter 0": "the data and method page",
+         "made for small batches; ours is 128": "made for small batches, and the batches here have 128 images",
+         "on the 1.97M network": "on a larger size-pilot network"}
+for _, row in T.iterrows():
+    cells = [str(row[c]) for c in ("tool", "category", "where tested", "verdict")]
+    for old, new in FIXES.items():
+        cells = [cell.replace(old, new) for cell in cells]
+    lines.append("| " + " | ".join(cells) + " |")
+display(Markdown("\n".join(lines)))
+```
+:::
+
+## Key points
+
+- The final network of the second pass reaches `{python} f('coarse', 'test_mean')`% (coarse) and `{python} f('fine', 'test_mean')`% (fine) on the test set, `{python} signed('test_gain_over_chapter1', 'coarse')` and `{python} signed('test_gain_over_chapter1', 'fine')` points over the network of section 1.4; the test score agrees with the validation score.
+- Most of the gain came from the network size and the optimization; the data tools and the prediction added about one point each.
+- Verdicts belong to their setup: several tools dropped in the first pass were kept in the second.
+- The size cap now binds and plain stacks of convolutions get harder to train as they deepen, so chapter 2 changes the network with residual connections.
+
+::: {.next-section}
+Next: [Chapter 2 · Residual networks](c2.qmd)
+:::

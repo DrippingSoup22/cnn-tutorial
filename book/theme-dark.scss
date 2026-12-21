@@ -10,6 +10,6 @@ $primary: #5aa5d8;
 $navbar-bg: #16181d;
 
 /*-- scss:rules --*/
-main.content { max-width: 46rem; }
+main.content:not(.page-columns) { max-width: 46rem; }
 h1, h2, h3 { letter-spacing: -0.01em; color: #eceff4; }
 h2 { margin-top: 2.6rem; padding-top: 0.4rem; border-bottom-color: #2e333c; }

@@ -1,0 +1,261 @@
+---
+title: "2.1 Why depth fails, and the shortcut"
+---
+
+::: {.page-meta}
+Chapter 2 · section 1 of 3 · questions 1 and 2 · about 9 minutes
+:::
+
+Chapter 1 ended with a network that was already at the size cap, so the next gain is expected from depth. This section asks
+whether depth helps a plain network (it does not, and the loss is large) and whether a shortcut between the layers of a block
+removes the problem (it does). Both questions repeat results of the residual-network paper [@he2016deep] with the recipe
+of this book; neither ends in a keep or drop decision, so both are labelled **Demonstration**. The next section builds on the
+56-layer residual network found here.
+
+::: {.callout-tip title="Before starting"}
+[Batch normalization](c1-2-learning.qmd#step-batch-norm) (BN), [global average pooling](c1-1-first.qmd#step-gap) and the
+[depth step](c1-1-first.qmd#step-depth) are introduced in chapter 1. Words such as *convolution*, *feature map* or *overfitting* are
+explained in [0.1](c0-1-learning.qmd) and [0.2](c0-2-cnn.qmd).
+:::
+
+```{python}
+#| include: false
+import sys
+sys.path.insert(0, "book")
+import bookkit as bk
+import ch2_figures as fig
+from ch2_figures import val, train, params, millions, seconds, change, threshold, final_value
+
+N = fig.read_networks()
+CMP = fig.read_comparisons()
+```
+
+## Does depth hurt a plain network? <span class="verdict verdict-start">Demonstration</span> {#step-plain-depth}
+
+**What it is.** A **plain network** has nothing between its input and its output except layers: the signal
+crosses every layer in turn. The layout is the CIFAR layout of the residual-network paper:
+
+- one convolution at the start (the **stem**);
+- three **stages** with 16, 32 and 64 filters;
+- global average pooling and one dense layer.
+
+A stage is a series of **blocks**. A block is two 3 × 3 convolutions with batch normalization and a ReLU. The first block
+of stages 2 and 3 uses a convolution with a *stride* of 2: its window jumps two pixels at a time, so the maps become half
+as wide and half as tall (it replaces max pooling). The depth is the number of weight layers, `6 × blocks + 2`: 3 blocks
+per stage give **20 layers**, 9 blocks give **56 layers**.
+
+**Why people use it.** Depth lets every layer build on the one before: edges, then corners, then wheels and windows
+(chapter 1 describes this in its [depth step](c1-1-first.qmd#step-depth)). More layers, more patterns that can be combined.
+
+**Why this and not something else.** A network can also be made bigger by making it wider, which is tested in the
+[question 4](c2-2-build.qmd#step-deeper-wider). Depth is tested first because the paper reports its trouble on exactly this layout, and here that
+experiment is repeated. Two things the result could be confused with are considered in advance. One is overfitting, a good fit to the training
+images and a poor one to new images: the data here exclude it (see below). The other is *vanishing gradients*, where the
+gradient shrinks layer by layer on its way back, so the early layers barely learn: the paper argues that it is not the cause,
+because batch normalization is in every block.
+
+**What it did here.** The deeper network is much worse, and the curve shows that it is worse on the training images
+too.
+
+```{python}
+#| fig-alt: "Diagram of the plain network with 9 blocks per stage, all blocks in orange, followed by the training accuracy of the 56-layer network against the 20-layer one: the 56-layer curve stays far below."
+fig.show_resnet_step("Plain network, 56 layers: 9 blocks per stage", fig.PLAIN56, fig.PLAIN20, "02_plain56", "02_plain20",
+                     "plain 56", "plain 20", metric="accuracy")
+```
+
+```{python}
+fig.comparison_strip(CMP, "A1", note="(the demonstration of the paper, no step is kept or dropped)")
+```
+
+On the training images as they are, without augmentation, the 56-layer network reaches
+`{python} train(N, 'plain56', 'coarse')`% (coarse) and `{python} train(N, 'plain56', 'fine')`% (fine), against
+`{python} train(N, 'plain20', 'coarse')`% and `{python} train(N, 'plain20', 'fine')`% for the 20-layer one, and its validation accuracy
+(`{python} val(N, 'plain56', 'coarse')`% and `{python} val(N, 'plain56', 'fine')`%) is only a little below that. It has not learned the training set, let
+alone memorized it. This is the **degradation problem**: a deeper plain network is worse even where overfitting cannot
+be the reason. It has three times the parameters (`{python} params(N, 'plain56')` against `{python} params(N, 'plain20')`).
+
+::: {.callout-note collapse="true" title="Go deeper: the degradation problem"}
+::: {.panel-tabset}
+## How it works
+
+The paper argues that a deeper network *could* never be worse: its extra layers could copy their input unchanged (an
+identity), and the other layers could be copied from the shallower network. So some deeper network does at least as
+well. Training does not find it: "current solvers on hand are unable to find solutions that are comparably good or
+better than the constructed solution (or unable to do so in feasible time)" [@he2016deep]. A stack of convolutions and ReLUs
+has to learn an identity exactly, and that is hard.
+
+The paper checks the usual suspect. With batch normalization the forward signals have non-zero variance and the backward
+gradients have healthy norms, so neither vanishes; it conjectures instead that deep plain networks may have
+exponentially low convergence rates, and leaves the reason to future work. Training three times longer still showed the
+problem on ImageNet [@he2016deep]. Here the cause is not settled either, and no longer training was tried.
+
+## Experiment
+
+The recipe is the final recipe of chapter 1, for 100 epochs and three seeds, and the 20-layer network is the starting point of the
+square formed with question 2. The gap found here is much larger than the paper's. A guess, not tested: the
+recipe (Adam, strong weight decay, heavy augmentation, Glorot initialization) differs from the paper's SGD recipe and may
+hit a deep plain network harder. The three coarse seeds of the 56-layer network also disagree (a standard deviation of
+`{python} fig.one_decimal(N.loc['plain56', 'coarse_validation_std'])` points on validation), while the fine seeds agree
+(`{python} fig.one_decimal(N.loc['plain56', 'fine_validation_std'])`). Accuracy on the clean training images (the notebook also
+checks that the right builder was used for each saved network):
+
+```{python}
+fig.training_table(N, ["plain20", "plain56", "resnet20", "resnet56"],
+                   {"plain20": "plain 20", "plain56": "plain 56", "resnet20": "residual 20", "resnet56": "residual 56"})
+```
+
+Notebook sections: [the four comparisons](../lab/02_resnet.html#the-four-comparisons) and
+[plain 56](../lab/02_resnet.html#a2-plain56-depth-without-shortcuts).
+:::
+:::
+
+## Do shortcuts fix it? <span class="verdict verdict-start">Demonstration</span> {#step-shortcuts}
+
+**What it is.** A **residual connection**, or **shortcut**, adds the input of a block to the output of its two
+convolutions. A plain block computes `F(x)`, the result of its layers. A residual block computes `x + F(x)`: the layers
+only have to learn the *correction* to the input. If the best a block can do is nothing, the correction must only become
+zero, which small weights give. A plain block would have to rebuild its input through two convolutions, two batch
+normalizations and a ReLU. It is like editing a draft instead of rewriting it from memory.
+
+```{python}
+#| fig-alt: "Two rows of boxes. Top: a plain block, input x, conv, BN, ReLU, conv, BN, ReLU, output. Bottom: a residual block with an orange arc carrying the input x over the layers to an orange plus sign before the final ReLU."
+fig.block_diagram(("plain", "residual"))
+```
+
+The addition needs two inputs of the same shape. In most blocks the shortcut is simply the input. In the first block
+of stages 2 and 3 the output has half the width and height of the input and twice as many filters, so the two cannot be
+added directly. **Option A**, used throughout this chapter, reshapes the input without any weight to learn: it keeps every
+second pixel and adds filters filled with zeros until the count matches. The shortcut therefore adds no parameters, and a
+residual network has exactly the parameters of its **plain twin**, the same layers without the additions.
+
+**Why people use it.** It makes much deeper networks trainable. In the paper, residual networks are easy to optimize
+and gain accuracy from depth, while their plain counterparts show a higher training error as depth grows [@he2016deep].
+
+**Why this and not something else.** Batch normalization and careful initial weights were already in use, and are not
+enough: the plain networks above have both. Shortcuts that *change* the signal were tried by the same authors and were
+worse. Gated shortcuts (as in highway networks), scaling, dropout on the shortcut and a 1 × 1 convolution on every
+shortcut all gave a worse 110-layer network on CIFAR-10, and the gated and 1 × 1 versions a higher training error [@he2016identity]. The plain addition, with
+nothing on the shortcut path, is the simplest and the best of them.
+
+**What it did here.** The four networks form a square: plain or residual, 20 or 56 layers. Each neighbouring pair differs
+by one thing. At 56 layers, the shortcuts alone turn the worst network into the best of the square.
+
+### Shortcuts at 56 layers
+
+```{python}
+#| fig-alt: "Diagram of the 56-layer network with orange arcs over every block, followed by the validation accuracy of the residual 56-layer network against the plain one: the residual curve rises to about 80 percent on coarse labels, the plain one stays near 40."
+fig.show_resnet_step("Residual network, 56 layers: shortcuts added", fig.RESNET56, fig.PLAIN56, "02_resnet56", "02_plain56",
+                     "residual 56", "plain 56")
+```
+
+```{python}
+fig.comparison_strip(CMP, "A3", note="(a demonstration, no step is kept or dropped)")
+```
+
+Same layers, same parameters, and the validation accuracy rises by `{python} change(CMP, 'A3', 'coarse')` points
+(coarse) and `{python} change(CMP, 'A3', 'fine')` points (fine). This is the pair that isolates the shortcuts at depth.
+
+### Shortcuts at 20 layers
+
+```{python}
+fig.comparison_strip(CMP, "A2")
+```
+
+At 20 layers a plain network trains well, and the shortcuts add a modest amount: `{python} change(CMP, 'A2', 'coarse')` and
+`{python} change(CMP, 'A2', 'fine')` points, better on both label sets.
+
+### Depth with shortcuts
+
+```{python}
+fig.comparison_strip(CMP, "A4")
+```
+
+With shortcuts, depth pays: ResNet-56 is better than ResNet-20 by `{python} change(CMP, 'A4', 'coarse')` and
+`{python} change(CMP, 'A4', 'fine')` points. This is the result the chapter hoped for. All four curves, validation accuracy per epoch:
+
+```{python}
+#| fig-alt: "Validation accuracy per epoch of four networks. Dashed: plain 20 (grey) and plain 56 (red, far below). Solid: residual 20 (blue) and residual 56 (green, highest at the end)."
+fig.square_curves()
+```
+
+The residual 56-layer curve pulls clear of the 20-layer one only in the last third of the run, while on the training
+images it is ahead much earlier. The next section starts from the 56-layer residual network.
+
+::: {.forward-note}
+**Forward note.** Shortcuts help most where plain networks fail. In the final network of this chapter, with 20 layers
+and wider blocks, their share is smaller; [question 5](c2-3-compare.qmd#step-final) measures it.
+:::
+
+::: {.callout-note collapse="true" title="Go deeper: shortcuts and option A"}
+::: {.panel-tabset}
+## How it works
+
+With shortcuts, the output of a block is `x + F(x)`. Stacked, the output of any deep block is the input of an earlier one
+plus the sum of the corrections in between, and in backpropagation the gradient reaches every block along the additions,
+without crossing the layers between [@he2016identity]. This is exact only when nothing follows the addition, as in the
+pre-activation block of [question 3](c2-2-build.qmd#step-preactivation); with a ReLU after the addition it holds approximately. Both facts give the network
+a short path through its whole depth.
+
+Option A, where a stage changes the shape, is a small custom layer: it keeps every second pixel and appends zeros.
+
+```python
+# Excerpt of the notebook cell `ch2-residual-block` (without the helpers that count parameters and convolutions)
+class DownsampleShortcut(keras.layers.Layer):
+    def call(self, x):
+        x = x[:, :, 1::2, 1::2]                                              # keep every second pixel
+        return keras.ops.concatenate([x, keras.ops.zeros_like(x)], axis=1)   # append as many zero filters
+
+def shortcut_of(x, width, stride):
+    if stride == 1:
+        return x                                                  # the identity
+    return DownsampleShortcut()(x)                                # option A where the size changes
+
+def build_block(x, width, stride, residual, preactivation, first_of_network):
+    if preactivation:
+        y = x if first_of_network else relu(batch_norm(x))
+        y = convolution(y, width, stride)
+        y = convolution(relu(batch_norm(y)), width)
+    else:
+        y = relu(batch_norm(convolution(x, width, stride)))
+        y = batch_norm(convolution(y, width))
+    if residual:
+        y = keras.layers.Add()([y, shortcut_of(x, width, stride)])  # the shortcut comes from the block input
+    return y if preactivation else relu(y)
+```
+
+Notebook section: [the shortcut where the shape changes](../lab/02_resnet.html#the-shortcut-where-the-shape-changes).
+
+```{python}
+#| fig-alt: "A 4 by 4 grid of numbers 0 to 15 with four pixels in orange, the 2 by 2 grid of those pixels, and the output: that grid plus a second 2 by 2 grid of zeros."
+fig.option_a_figure()
+```
+
+The paper tried two more ways to reshape the shortcut: a 1 × 1 convolution only where the shape changes (option B) and on
+every shortcut (option C). On ImageNet, for a 34-layer network, the top-1 error (the share of images whose first guess is wrong) was 25.03% (A), 24.52% (B) and 24.19% (C),
+and the authors conclude that projections are not essential [@he2016deep]. Option A keeps a plain network and its
+twin at equal parameters, which the comparisons here need. The paper's remark on the cost of option A is that the
+zero filters get no residual learning.
+
+## Experiment
+
+The four networks are trained with the same recipe, three seeds, both label sets, and the comparisons use the rule with
+its thresholds:
+
+```{python}
+fig.comparisons_table(CMP, ["A1", "A2", "A3", "A4"])
+```
+
+A check that an off-by-one error cannot hide: with `same` padding, a strided convolution is centred on pixel `2i + 1`, so
+the shortcut keeps pixels `1::2`, not `::2`; the notebook verifies it against a convolution with only its centre tap.
+Notebook sections: [the shortcut where the shape changes](../lab/02_resnet.html#the-shortcut-where-the-shape-changes) and
+[the four comparisons](../lab/02_resnet.html#the-four-comparisons).
+:::
+:::
+
+## Key points
+
+- A plain network of 56 layers is much worse than one of 20, even on the training images: this is the degradation problem, not overfitting.
+- A residual connection adds the input of a block to its output, so that the block only learns a correction; option A adds no parameter.
+- With shortcuts the 56-layer network is the best of the four, so depth pays; the two plain networks lose, the deeper one by far.
+
+Next: [2.2 Building the final network](c2-2-build.qmd)

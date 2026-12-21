@@ -19,6 +19,7 @@ BOOK_DATA = Path(__file__).parent / "data"
 
 # One palette for the whole book.
 BLUE, ORANGE, GREEN, RED, GREY = "#1f6f9f", "#e07a1f", "#2e7d4f", "#b23a48", "#8a94a3"
+TEAL, VIOLET = "#2a8f8f", "#7a4fa8"  # second and third hue: orange stays reserved for "new in this step"
 SLAB, SLAB_EDGE = "#c9d9e8", "#5b7c99"
 NEW_FILL, NEW_EDGE = "#f9d3a9", ORANGE
 plt.rcParams.update({
@@ -69,7 +70,7 @@ def verdict_label(kept: bool) -> str:
 
 
 def result_strip(steps: pd.DataFrame, step: str, note: str = "") -> None:
-    """Show the one-line result of a step: both label sets, change vs the previous step, threshold, verdict."""
+    """Show the result of a step: the verdict first, then both label sets with the change vs the previous step."""
     row = steps.loc[step]
     parts = []
     for label_type in ("coarse", "fine"):
@@ -85,9 +86,32 @@ def result_strip(steps: pd.DataFrame, step: str, note: str = "") -> None:
             f'<span class="metric">{label_type} labels: <b>{row[f"{label_type}_mean"]:.1f}%</b> '
             f'(<span class="{css}">{points(difference)} points, {verdict}</span>; '
             f'a change counts above ±{threshold:.1f})</span>')
+    first = ""
     if row["coarse_verdict"] != "":
-        parts.append(f'<span class="metric">{verdict_label(bool(row["kept"]))}</span>')
-    display(HTML('<div class="result-strip">' + "".join(parts) + (f" {note}" if note else "") + "</div>"))
+        first = f'<span class="strip-verdict"><span class="strip-label">Verdict</span>{verdict_label(bool(row["kept"]))}</span>'
+    display(HTML('<div class="result-strip">' + first + "".join(parts) + (f" {note}" if note else "") + "</div>"))
+
+
+LEGEND_ITEMS = (
+    ('<span class="swatch swatch-new"></span>', "orange: new in this step"),
+    ('<span class="swatch"></span>', "blue: the network under test"),
+    ('<span class="swatch swatch-prev"></span>', "dashed grey: the previous network or curve"),
+    ('<span class="swatch swatch-pair"><i class="tall"></i><i class="wide"></i></span>',
+     "tall slab = big image; wide slab = many filters"),
+    ('<span class="verdict verdict-kept">Kept</span>', "green: the change helped beyond the noise"),
+    ('<span class="verdict verdict-dropped">Dropped</span>', "red: not shown to help"),
+)
+
+
+def legend_html() -> str:
+    """The legend of the colours and diagrams of the book, as HTML (the home page and the chapter landing pages show it)."""
+    items = "".join(f"<li>{mark}<span>{text}</span></li>" for mark, text in LEGEND_ITEMS)
+    return f'<div class="legend"><div class="legend-title">How to read the figures</div><ul>{items}</ul></div>'
+
+
+def legend() -> None:
+    """Display the legend in the output of a Python cell."""
+    display(HTML(legend_html()))
 
 
 # --------------------------------------------------------------------------------------------- curves

@@ -1,16 +1,16 @@
----
-title: "Running the code"
----
+# C · Running the code {.unnumbered}
 
-## What this appendix covers {.unnumbered}
+::: {.page-meta}
+Appendix C · setup, commands and costs · about 6 minutes
+:::
 
 Everything in the book can be rerun. This page says what the code is, which commands run it, where the data and the
-results are kept, and what each chapter costs. The README of the repository is the reference for the
+results are kept, and what each script costs. The README of the repository is the reference for the
 setup; the commands below are the same ones, kept short.
 
 ## What the code is {#code}
 
-Each chapter is one Python script in the `chapters/` folder, written in the *jupytext percent* format: plain text with
+Each part of the book is one Python script in the `chapters/` folder, written in the *jupytext percent* format: plain text with
 `# %%` marks that divide it into cells. A script is easy to edit and to compare between versions. It is turned into a
 Jupyter notebook and executed in one step, and the executed notebook is what the book shows as a "lab notebook".
 
@@ -24,7 +24,7 @@ The scripts share a small package, `cnn_tutorial/`:
 | `evaluation.py` | the keep/drop rule, the starting loss, the accuracy of saved models on any split |
 
 Every training run is saved. A run that already exists on disk is **not trained again**: the harness loads it instead.
-This is why executing a finished chapter again takes seconds or minutes and not hours, and why the book can be built
+This is why executing a finished script again takes seconds or minutes and not hours, and why the book can be built
 without training anything.
 
 ## The commands {#commands}
@@ -38,7 +38,7 @@ pip install -r requirements.txt --extra-index-url https://download.pytorch.org/w
 pip install -e . --no-deps
 ```
 
-One chapter runs as a script that is turned into an executed notebook (the first chapter is `00_data.py`):
+One script runs that is turned into an executed notebook (the first one is `00_data.py`):
 
 ```bash
 .venv/bin/jupytext --to ipynb --execute chapters/00_data.py
@@ -63,7 +63,7 @@ book with Quarto, which it calls as `.venv/bin/quarto`. That program comes from 
 
 The graphics card is hidden during rendering: the book reads the saved runs, the executed notebooks and the files in
 `book/data/`, and **never trains**. The saved runs (`~/data/cnn-tutorial/runs/*/history.json`) are not part of the
-repository. A computer that does not have them must run the chapters first, which is the full training of the table
+repository. A computer that does not have them must run the scripts first, which is the full training of the table
 below: about 18 hours on one GPU of that class. With the saved runs in place, a page can be rendered on any computer.
 
 A graphics card is needed for the real training runs. The saved runs were made on one GPU (RTX 5080 class), and the driver must support
@@ -78,22 +78,22 @@ Everything outside the repository lives in one folder, `~/data/cnn-tutorial` by 
 - `downloads/` holds the CIFAR-100 archive and its extracted files. They are downloaded once.
 - `runs/<experiment>/<label type>/seed_<n>/` holds the saved runs: the history, the result and the weights.
 
-Inside the repository, `book/data/` holds small tables of results (one row per step, one file per chapter). The pages of the
+Inside the repository, `book/data/` holds small tables of results (one row per step, one file per script). The pages of the
 book quote their numbers from these tables and never from typed text.
 
-## What each chapter costs {#cost}
+## What each script costs {#cost}
 
-Chapter numbers follow the lab notebooks: chapter 0 is the [data and method page](method.qmd), and chapter 1.5 is the three pages of
-Part 3.
+Each script is one lab notebook (appendix D): `00_data.py` covers chapter 0 (sections 0.1 to 0.4), `01_cnn_from_scratch.py` the first
+pass of chapter 1 (sections 1.1 to 1.4), `01b_training_toolkit.py` its second pass (sections 1.5 to 1.10) and `02_resnet.py` chapter 2.
 
 The times below are those of the real runs on one GPU of that class. A rerun with the saved runs in place costs a small fraction.
 
-| Chapter | Script | Runs trained | Time |
+| What it covers | Script | Runs trained | Time |
 |---|---|---|---|
-| 0, the data and method page | `00_data.py` | none | under a minute, with the data already downloaded |
-| 1, a CNN from scratch | `01_cnn_from_scratch.py` | 78 | about 70 minutes |
-| 1.5, the training toolkit | `01b_training_toolkit.py` | about 106 | about 8 h 40 min |
-| 2, residual networks | `02_resnet.py` | 47 | about 8 h, with compiled training |
+| Chapter 0, before the first network | `00_data.py` | none | under a minute, with the data already downloaded |
+| Chapter 1, first pass (1.1 to 1.4) | `01_cnn_from_scratch.py` | 78 | about 70 minutes |
+| Chapter 1, second pass (1.5 to 1.10) | `01b_training_toolkit.py` | about 106 | about 8 h 40 min |
+| Chapter 2, residual networks | `02_resnet.py` | 47 | about 8 h, with compiled training |
 
 A run is one network trained once, with one seed, on one label set.
 
@@ -101,5 +101,5 @@ A run is one network trained once, with one seed, on one label set.
 
 - The **README** in the repository root: setup, layout, troubleshooting.
 - The harness code in `cnn_tutorial/`, listed above.
-- The chapter scripts in `chapters/`, which hold the full code and the longer notes of each experiment.
-- The **lab notebooks**, in the appendix of this book, which are the executed chapters with all code, outputs and notes.
+- The scripts in `chapters/`, which hold the full code and the longer notes of each experiment.
+- The **lab notebooks**, in appendix D of this book, which are the executed scripts with all code, outputs and notes.

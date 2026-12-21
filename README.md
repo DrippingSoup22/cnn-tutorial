@@ -82,8 +82,8 @@ train again (chapter 1 then takes under a minute).
 
 ## The book
 
-The chapters are also written up as a Quarto book (foundations, chapters 1 to 2, a tools page, a glossary) that
-embeds the notebook results: `index.qmd`, `book/*.qmd`, configured in `_quarto.yml`. Numbers come from the
+The chapters are also written up as a Quarto book (chapter 0 before the first network, chapter 1 in ten sections, chapter 2,
+and appendices) that embeds the notebook results: `index.qmd`, `book/*.qmd`, configured in `_quarto.yml`. Numbers come from the
 results files in `book/data/`, which the chapters write. The book never trains: it reads the saved runs, so
 build it after the chapters have been run. It needs Quarto in the project environment
 (`pip install quarto-cli` inside `.venv`).
@@ -92,7 +92,8 @@ build it after the chapters have been run. It needs Quarto in the project enviro
 book/build.sh        # copies the notebooks to lab/ and renders the book into _book/
 ```
 
-Details are in the appendix "Running the code".
+The book numbers differ from the lab notebooks: its chapter 1 holds the notebooks `01` (sections 1.1 to 1.4) and `01b`
+(sections 1.5 to 1.10; called "chapter 1.5" in the lab record). Details are in the appendix "Running the code".
 
 ## Tests
 
