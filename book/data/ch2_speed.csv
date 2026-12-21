@@ -1,0 +1,6 @@
+item,value
+chapter15_compiled_fine_validation_seed0,74.14
+chapter15_compiled_seconds_per_epoch,2.66
+chapter15_eager_seconds_per_epoch,3.96
+final_seconds_per_epoch,7.35
+final_over_chapter15_cost_both_compiled,2.76

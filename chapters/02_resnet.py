@@ -31,6 +31,7 @@
 # Two things are new. The size cap stays at about 5 million parameters, but there is no limit on the number of convolutions: lifting it is the point of the chapter. And training is compiled: Keras hands the training step to `torch.compile`, which fuses many small operations into fewer, larger ones. Chapter 1.5 ran eagerly, that is operation by operation, with no compilation. A network of 56 thin layers spends most of its time launching small operations, so compiling makes it faster. We treat it as a speed setting, not a change of the experiment. That is an assumption, and we check it twice: the evaluation guard shows that a compiled-trained network evaluates the same eagerly, and at the end of the final comparison we train chapter 1.5's network compiled. The price is a compile time at the start of every run, which we report with each experiment.
 
 # %%
+#| label: ch2-setup
 import os
 
 os.environ["KERAS_BACKEND"] = "torch"  # must be set before keras is imported
@@ -111,6 +112,7 @@ print(f"experiment prefix: {PREFIX} | epochs: {EPOCHS} | warmup: {WARMUP_EPOCHS}
 # The data and the training pipeline are those of chapter 1.5's final model: the same stratified split (45,000 training, 5,000 validation and 10,000 test images), the same channel statistics from the training images, both label sets, and the same augmentation, a random crop and flip, then TrivialAugment, then Cutout of 16 (a square of the image erased and filled with the mean colour). The data is built once. From here on it never changes, so any difference between two experiments comes from the network.
 
 # %%
+#| label: ch2-data
 cifar = load_cifar100()
 train_indices, validation_indices = split_train_validation(cifar.train_fine_labels, seed=0)
 mean, std = compute_channel_mean_and_std(cifar.train_images[train_indices])
@@ -148,6 +150,7 @@ print("updates per epoch:", STEPS_PER_EPOCH, "| total updates per run:", EPOCHS 
 # Compiled training is one more setting. The evaluation guard below checks that saved networks evaluate the same eagerly, and a run of chapter 1.5's network compiled, at the end of the final comparison, checks the setting itself. Chapter 1.5's network, loaded below, was trained eagerly: it is a cached definition and stays as it was.
 
 # %%
+#| label: ch2-recipe
 def weight_decay_of(shrink):
     """The decoupled weight decay for a total shrink S: wd = S / (sum of the learning rate over all updates).
 
@@ -226,6 +229,7 @@ def train_experiment(name, build_model, seeds=SEEDS, label_types=LABEL_TYPES, ji
 # We use option A. It is the one of the paper's CIFAR experiment, and it has no parameters, so a residual network has exactly its plain twin's number of parameters. It is a small custom layer, because the compiler crashes on a Keras `Lambda` layer.
 
 # %%
+#| label: ch2-residual-block
 class DownsampleShortcut(keras.layers.Layer):
     """The shortcut of a block that halves the size and doubles the width (He et al. 2016, option A).
 
@@ -331,6 +335,7 @@ def count_convolutions(build_model, num_classes=100):
 # A check by hand, because an off-by-one here would be silent. In a strided convolution with `same` padding, the output pixel i is centred on input pixel 2i + 1 (Keras pads 0 before and 1 after on an even size). A kernel with only its centre tap is the identity, so a 3x3 convolution of that kind with stride 2 must pick the same pixels as the shortcut. The input is a ramp whose value is 8 x row + column, so a shift on either axis shows. The two grids below agree, starting at 9, which is row 1, column 1, and the pixels `::2` (starting at 0) would not: the shortcut would sit one pixel up and to the left of the convolution path. That would matter: a block whose shortcut is shifted would have to learn a translation to cancel it, and "doing nothing is easy (F = 0)" would no longer be true.
 
 # %%
+#| label: ch2-shortcut-alignment
 ramp = np.arange(64, dtype="float32").reshape(1, 1, 8, 8)  # pixel value = 8 * row + column: both axes are checked
 centre_tap = np.zeros((3, 3, 1, 1), dtype="float32")
 centre_tap[1, 1, 0, 0] = 1.0  # the kernel that copies the pixel under its centre
@@ -348,6 +353,7 @@ assert shortcut_out.shape == (1, 2, 4, 4) and not shortcut_out[0, 1].any(), "dou
 # The table counts the parameters of the networks we will meet, with 100 and 20 classes. The code asserts that each count equals the formula, the pre-activation network and the plain twin, and that none is over the size cap. The residual ResNet-20 has 276,948 parameters and ResNet-56 has 862,932, both far under it.
 
 # %%
+#| label: ch2-part-a-networks
 PLAIN20 = {"size": (3, 16), "residual": False, "preactivation": False}
 PLAIN56 = {**PLAIN20, "size": (9, 16)}
 RESNET20 = {**PLAIN20, "residual": True}
@@ -396,6 +402,7 @@ print("Part A networks: plain and residual twins have the counts of the first tw
 # Its description: 4 stages of 2 convolutions with widths (64, 128, 256, 512), batch normalization, max pooling, global average pooling and a Dense layer of 128 units, 4,769,700 parameters (fine labels). It was trained eagerly; everything new in this chapter is compiled. Without the mirror trick it reaches 84.3% (coarse) and 74.4% (fine) on the validation set.
 
 # %%
+#| label: ch2-reference-chapter15
 def build_cnn(num_classes, size, initialization, batch_norm, dropout_rate, mean, std):
     """Chapter 1.5's network, copied as it was: normalization, per width [convolutions, max pooling], global average pooling, two dense layers.
 
@@ -428,6 +435,9 @@ def build_reference_model(num_classes):
 
 experiments = []  # one dict per experiment of the chapter: name, part, change, result, builder, kept, verdict
 PILOT_PICKS = {}
+PILOT_LOG = []  # one record per pilot run, for the book's CSV
+COMPARISON_LOG = {}  # the four comparisons of Part A, by letter
+CLEAN_TRAIN = {}  # per experiment name, the clean training accuracies by label set
 
 
 def parameter_count(result, label_type="fine"):
@@ -448,6 +458,7 @@ print(f"{REFERENCE_NAME}: {parameter_count(reference_result_15):,} parameters (f
 # Plain and residual twins have the same weights, the same shapes, the same order and the same layer names (the addition and the shortcut hold no weights). Loading a saved run with the wrong factory would therefore succeed silently and score garbage. So each experiment keeps its own builder, and before any evaluation of saved runs (clean training accuracy, mirror trick, ensemble, test) one run is evaluated again, eagerly and without the trick. It must reproduce the accuracy saved at the end of its training to within 0.002. This also shows that a network trained compiled gives the same accuracy when evaluated eagerly: a statement about inference. The check of chapter 1.5's network trained compiled, in the final comparison, speaks for training. The guard has passed for chapter 1.5's network: 74.50% again, the same as saved.
 
 # %%
+#| label: ch2-guard
 def guard(experiment):
     """Assert that the saved first fine run of an experiment, re-evaluated eagerly with its builder, scores what it saved."""
     run = experiment["result"].runs_for("fine")[0]
@@ -468,6 +479,7 @@ guard(experiments[0])
 # Three helpers, kept short. `run_step` changes one entry of the configuration, trains the 6 runs, prints the change in parameters and the speed, draws the curves with the reference as a dashed grey line, applies the rule and updates the chain. `pilot` is the small, rough tuning of chapters 1 and 1.5: one seed, fine labels, 100 epochs, the best final validation accuracy wins, and the current value is never a candidate. `print_starting_loss` is the check of chapter 1 (an untrained network should score about ln K) in two modes: inference mode, which uses batch normalization's initial moving statistics, and training mode, which uses the statistics of the batch. The first update sees the second one.
 
 # %%
+#| label: ch2-harness
 def print_starting_loss(config):
     """Print the loss of the untrained model next to ln(K), for both label sets, in two modes.
 
@@ -528,11 +540,16 @@ def pilot(name, key, values):
                                   seeds=(PILOT_SEED,), label_types=("fine",))
         scores[value] = result.mean_validation_accuracy("fine")
         run = result.runs[0]
+        PILOT_LOG.append({"tool": name, "candidate": slug(value), "fine_validation": scores[value],
+                          "parameters": run.parameter_count, "seconds_per_epoch": run.median_seconds_per_epoch})
         print(f"pilot {name} = {slug(value)}: fine validation {100 * scores[value]:.1f}% | {run.parameter_count:,} parameters, "
               f"{run.median_seconds_per_epoch:.2f} s/epoch")
     best = max(scores, key=scores.get)
     print(f"picked {name}: {slug(best)} (one seed, fine labels: a rough choice, not a decision)")
     PILOT_PICKS[name] = slug(best)
+    for record in PILOT_LOG:
+        if record["tool"] == name:
+            record["picked"] = record["candidate"] == slug(best)
     return best
 
 
@@ -557,7 +574,8 @@ def run_step(name, change, check_starting_loss=False):
     print("KEPT" if decision.keep else "DROPPED (the next step builds on the unchanged reference)")
     experiments.append({"name": name, "part": "B", "change": change, "result": result, "config": new_config,
                         "build_model": model_builder(new_config), "kept": decision.keep,
-                        "verdict": "kept" if decision.keep else "dropped"})
+                        "verdict": "kept" if decision.keep else "dropped", "decision": decision,
+                        "reference_name": reference_result.experiment_name})
     if decision.keep:
         current_config, reference_result = new_config, result
 
@@ -576,6 +594,7 @@ def run_step(name, change, check_starting_loss=False):
 # The head is new (global average pooling, then one Dense layer), so we check the starting loss.
 
 # %%
+#| label: ch2-starting-loss-plain20
 print_starting_loss(PLAIN20)
 
 # %% [markdown]
@@ -583,6 +602,7 @@ print_starting_loss(PLAIN20)
 # The first number is inference mode and the second is training mode. For a plain network they agree. That will not stay true for the residual network of step B1.
 
 # %%
+#| label: ch2-demo-plain20
 def run_demo(name, config):
     """Train one experiment of Part A (the 6 runs) and record it; the rule is applied later, on the four comparisons."""
     result = train_experiment(f"{PREFIX}_{name}", model_builder(config))
@@ -611,6 +631,7 @@ print(f"for information, chapter 1.5's final network: {parameter_count(reference
 # The risk we wrote down is on the table. With batch normalization and strong augmentation, plain-56 may do about as well as plain-20, or better, since it has three times the parameters.
 
 # %%
+#| label: ch2-demo-plain56
 plain56_result = run_demo("plain56", PLAIN56)
 
 # %% [markdown]
@@ -622,6 +643,7 @@ plain56_result = run_demo("plain56", PLAIN56)
 # The change is the `residual` entry, from False to True: a shortcut around each block. A block now computes x + F(x), where F is its two convolutions, instead of F(x) alone. It learns a correction to its input. Two reasons to expect help. First, a construction (He et al. 2016, sections 1 and 4.1): a deeper plain network could copy a shallower one if its extra layers were the identity, so it should never train worse. But a stack of convolutions and ReLUs must learn that identity exactly, and our training does not find it; with x + F(x), copying needs only F near 0, which small weights give. Second, the way back: an addition hands the gradient unchanged to both of its inputs, so in backpropagation every block is reached along the shortcuts without crossing the layers between (He et al. 2016b, equations 4 and 5). No parameters are added. This step changes the network.
 
 # %%
+#| label: ch2-demo-resnet20
 resnet20_result = run_demo("resnet20", RESNET20)
 
 # %% [markdown]
@@ -633,6 +655,7 @@ resnet20_result = run_demo("resnet20", RESNET20)
 # The change is the `residual` entry again, this time on plain-56 (equivalently, the `size` entry of ResNet-20): the same 56 layers, with a shortcut around each block, and still 862,932 parameters. This step changes the network.
 
 # %%
+#| label: ch2-demo-resnet56
 resnet56_result = run_demo("resnet56", RESNET56)
 
 # %% [markdown]
@@ -650,6 +673,7 @@ resnet56_result = run_demo("resnet56", RESNET56)
 # The readings, fixed in advance. For (a): worse means degradation reproduced. Same means not shown at 56 layers with our recipe, and the text would say how much less it shows. Better means not reproduced, with a guess that the three times larger network wins under strong regularization. In every case the chapter continues to Part B. Comparison (c) is the evidence for what shortcuts do at depth, because it is the pair that differs by the shortcuts alone at 56 layers. (b) differs by them alone too, at 20 layers; (b) and (d) are told as they come.
 
 # %%
+#| label: ch2-plain-vs-residual
 demos = {experiment["name"]: experiment for experiment in experiments if experiment["part"] == "A"}
 COMPARISONS = [  # (letter, new, reference, what it shows)
     ("a", "plain56", "plain20", "depth without shortcuts"),
@@ -671,6 +695,7 @@ for letter, new_name, reference_name, meaning in COMPARISONS:
                    for label_type in LABEL_TYPES}
     verdicts = {label_type: comparison.verdict for label_type, comparison in comparisons.items()}
     verdicts_of_comparison[letter] = verdicts
+    COMPARISON_LOG[letter] = comparisons
     print(f"({letter}) {new_name} vs {reference_name} ({meaning}): " + "; ".join(
         f"{label_type} {100 * comparison.difference:+.1f} points (threshold {100 * comparison.threshold:.1f}): {comparison.verdict}"
         for label_type, comparison in comparisons.items()))
@@ -686,6 +711,7 @@ print("In every case the chapter continues to Part B.")
 # Two figures follow, with one curve per network (the mean of the 3 seeds), coarse labels on the left and fine on the right. The first is the training accuracy, measured on the augmented images the network trains on. The second is the validation accuracy, on images without augmentation.
 
 # %%
+#| label: ch2-part-a-curves
 figure = plot_experiment_comparison([demos[name]["result"] for name in PART_A], metric="accuracy")  # training, augmented images
 figure = plot_experiment_comparison([demos[name]["result"] for name in PART_A], metric="val_accuracy")
 
@@ -702,6 +728,7 @@ figure = plot_experiment_comparison([demos[name]["result"] for name in PART_A], 
 # The cleanest view of "worse even on training" is the training accuracy without augmentation: the saved models scored on the training images exactly as they are. It is a diagnosis, not a decision, so the rule does not judge it. The table gives the mean and standard deviation over the 3 seeds, next to the validation accuracy. The guard runs first for each network.
 
 # %%
+#| label: ch2-part-a-train-accuracy
 clean_training_datasets = {
     label_type: build_datasets(cifar, label_type, train_indices, validation_indices, build_evaluation_transform())["train"]
     for label_type in LABEL_TYPES
@@ -724,6 +751,7 @@ def clean_training_accuracies(experiment):
 clean_rows = {}
 for name in PART_A:
     accuracies = clean_training_accuracies(demos[name])
+    CLEAN_TRAIN[name] = accuracies
     clean_rows[name] = {
         **{f"{label_type} train acc % (clean)": mean_and_std_percent(accuracies[label_type]) for label_type in LABEL_TYPES},
         **{f"{label_type} val acc %": mean_and_std_percent([run.validation_accuracy for run in demos[name]["result"].runs_for(label_type)])
@@ -741,6 +769,7 @@ del clean_training_datasets
 # A chain, as in chapters 1 and 1.5: one change per step, each tuned by a pilot where it has a knob, the main experiment with 3 seeds on both label sets, and the rule. Comparison (d) was better on both label sets, so the chain starts from ResNet-56 (printed below). Its two steps both change the network.
 
 # %%
+#| label: ch2-part-b-start
 d_is_worse = "worse" in verdicts_of_comparison["d"].values()
 start_name = "resnet20" if d_is_worse else "resnet56"
 print(f"comparison (d) is worse on at least one label set: {d_is_worse} -> Part B starts from {start_name}")
@@ -760,6 +789,7 @@ print("start configuration:", current_config)
 # He et al. (2016b) report that it helps, but mostly at great depth: on CIFAR-10 their test error goes from 6.61 to 6.37 for ResNet-110 and from 7.61 to 4.92 for ResNet-1001, and on CIFAR-100 from 27.82 to 22.71 for ResNet-1001 (their Table 3). They also say the ReLU's harm is not severe at fewer layers (section 4.2). At 56 layers we expected little, and we wrote that expectation in our plan before the run. They note a slightly higher training loss and a lower test error with pre-activation, which they read as a regularization effect, so the curves are worth a look. The starting loss is checked again, because the network changed.
 
 # %%
+#| label: ch2-step-preactivation
 run_step("preactivation", {"preactivation": True}, check_starting_loss=True)
 
 # %% [markdown]
@@ -773,7 +803,9 @@ run_step("preactivation", {"preactivation": True}, check_starting_loss=True)
 # A diagnosis, not a step: no rule judges it. The weights are random at the start, so the check does not depend on training. We repeat it for the three networks of 56 layers, plain-56 and the post-activation and pre-activation ResNet-56, with seeds 0 to 3, in both modes and on both label sets. Each cell is the mean over the seeds, with the lowest and the highest in brackets. What we look for: whether the plain twin and the residual networks start at ln K, whether it depends on the mode, and how far the seed printed in B1 is from the others.
 
 # %%
+#| label: ch2-starting-loss-table
 STARTING_LOSS_SEEDS = (0, 1, 2, 3)
+STARTING_LOSS_LOG = []  # the numbers of the table, for the book's CSV
 starting_loss_configs = {"plain56": PLAIN56, "resnet56 (post-activation)": RESNET56,
                          "resnet56 (pre-activation)": {**RESNET56, "preactivation": True}}
 starting_rows = {}
@@ -785,6 +817,8 @@ for name, config in starting_loss_configs.items():
         for column, mode in enumerate(("inference", "training")):
             values = losses[:, column]
             starting_rows[name][f"{label_type} {mode}"] = f"{values.mean():.2f} ({values.min():.2f} to {values.max():.2f})"
+            STARTING_LOSS_LOG.append({"network": name, "label_set": label_type, "mode": mode, "mean": round(float(values.mean()), 2),
+                                      "min": round(float(values.min()), 2), "max": round(float(values.max()), 2)})
 print(f"loss of the untrained model, mean (min to max) over seeds {STARTING_LOSS_SEEDS}; "
       f"ln 20 = {math.log(20):.2f}, ln 100 = {math.log(100):.2f}")
 print(pd.DataFrame(starting_rows).T.to_string())
@@ -799,6 +833,7 @@ print(pd.DataFrame(starting_rows).T.to_string())
 # This step changes the network again: its size. The depth and width of the stages are one entry, `size`, and the cap is the same as in chapter 1.5, about 5 million parameters, with no limit on the number of convolutions. ResNet-56 has 862,932 parameters, so there is room to grow in both directions. The candidates, fixed in advance, are (blocks, base width) = (9, 32) with 3.42 million parameters, (5, 48) with 4.18 million, (3, 64) with 4.31 million and (2, 64) with 2.76 million. The middle two are the clean question: (5, 48) is deeper and thinner, (3, 64) shallower and wider, at almost the same size. (9, 32) is the deepest, (2, 64) the smallest. The pilot trains each for 100 epochs in the form we kept, post-activation, with one seed and the fine labels. ResNet-110 at the thin width is not a candidate: it is slow and has only 1.74 million parameters (see the catalog).
 
 # %%
+#| label: ch2-size-pilot
 for size in SIZE_CANDIDATES:
     parameters = count_parameters(model_builder({**current_config, "size": size}))
     assert parameters <= SIZE_CAP, f"{size} is over the size cap"
@@ -810,6 +845,7 @@ picked_size = pilot("size", "size", SIZE_CANDIDATES)
 # This points the way Zagoruyko and Komodakis (2016) found: a wide 16-layer residual network matches or beats much deeper thin ones and trains several times faster (their abstract), and at a fixed widening factor (8 or 10) accuracy rose from 16 to 28 layers and fell at 40. In their notation, WRN-n-k (n convolutional layers, widening factor k over the original width of 16), our pick is roughly a WRN-20-4. We read the pilot with care: it is one seed. The gap between (3, 64) and (5, 48) is about 0.9 points, within what seeds do to each other here (Part A's standard deviations on the fine labels were 0.2 to 0.9), so those two are not really separated. The deepest candidate is a clearer loser: (9, 32) is 2.5 to 3.3 points below them. Its 1.3 points below (2, 64) is within one-seed noise.
 
 # %%
+#| label: ch2-step-size
 run_step("size", {"size": picked_size})
 
 # %% [markdown]
@@ -825,6 +861,7 @@ run_step("size", {"size": picked_size})
 # The cell also prints the accuracy without the trick, for information, and the size and speed of both networks.
 
 # %%
+#| label: ch2-final-vs-chapter15
 final = next(experiment for experiment in experiments if experiment["result"] is reference_result)  # the chain's end
 final_config, final_result, final_build_model = final["config"], final["result"], final["build_model"]
 assert final_config == current_config
@@ -878,6 +915,7 @@ print(speed_table.to_string())
 # A whole run takes 786 s (52 s of it beyond the epochs: compiling and the other per-run work) against 398 s (2 s beyond). The final network also has fewer parameters (4.31 million against 4.77 million) and more than twice the convolutions (19 against 8). Whether the better network is worth the longer training is a decision for the reader's budget.
 
 # %%
+#| label: ch2-final-curves
 figure = plot_training_curves(final_result, reference=chapter15["result"])
 
 # %% [markdown]
@@ -889,6 +927,7 @@ figure = plot_training_curves(final_result, reference=chapter15["result"])
 # The speed above mixes two settings, and we assumed that compiling does not change what a network learns. One run checks both: chapter 1.5's network, trained again with the same recipe but compiled (seed 0, fine labels only: one run, a rough check, not a proof). We read two things. Its seconds per epoch, against the final network's, give the cost at equal settings. Its validation accuracy, set beside the three eager seeds, tells us whether compiling moved the result outside what seeds do to each other.
 
 # %%
+#| label: ch2-compiled-check
 chapter15_compiled = train_experiment(f"{PREFIX}_chapter15_compiled", build_reference_model, seeds=(0,), label_types=("fine",),
                                       jit_compile=True)
 compiled_run = chapter15_compiled.runs[0]
@@ -911,6 +950,7 @@ print(f"per epoch, at equal settings (both compiled), the final network costs "
 # The readings are fixed in the code below, written before the twin was trained. Better: the shortcuts help at the final size too, and part of the gain over chapter 1.5 is theirs. The same: at 20 layers and width 64 they make no measurable difference, and the gain comes from the rest of the network. Worse: the twin is better, and the shortcuts are not what makes the final network good. Mixed: told per label set. For information, the cell also prints the twin against chapter 1.5's network, and draws its curves against the final network's.
 
 # %%
+#| label: ch2-plain-twin
 TWIN_READING = {  # fixed before the twin was trained
     "better": "the shortcuts help at the final size too: part of the gain over chapter 1.5 is theirs",
     "same": "at 20 layers and width 64 the shortcuts make no measurable difference: the gain over chapter 1.5 comes from "
@@ -947,6 +987,7 @@ figure = plot_training_curves(twin_result, reference=final_result)
 # At the end of chapter 1.5 we read its curves as a network limited by generalization, but we never measured how well it fits its training images as they are: the training accuracy in the curves is on augmented images, which are harder. Here we measure it for the three final networks, chapter 1.5's, chapter 2's and the plain twin, as we did for Part A: the mean and standard deviation over the 3 seeds on the training images without augmentation, next to the validation accuracy (without the mirror trick). A training accuracy near 100% would be memorizing; the gap between the two columns is the generalization gap. A diagnosis, no rule. The guard runs first for each network.
 
 # %%
+#| label: ch2-final-train-accuracy
 clean_training_datasets = {
     label_type: build_datasets(cifar, label_type, train_indices, validation_indices, build_evaluation_transform())["train"]
     for label_type in LABEL_TYPES
@@ -954,6 +995,7 @@ clean_training_datasets = {
 final_clean_rows = {}
 for experiment in (chapter15, final, twin):
     accuracies = clean_training_accuracies(experiment)  # runs the guard first
+    CLEAN_TRAIN[experiment["name"]] = accuracies
     final_clean_rows[experiment["result"].experiment_name] = {
         **{f"{label_type} train acc % (clean)": mean_and_std_percent(accuracies[label_type]) for label_type in LABEL_TYPES},
         **{f"{label_type} val acc % (no TTA)": mean_and_std_percent(
@@ -970,6 +1012,7 @@ del clean_training_datasets
 # As in chapter 1.5, the ensemble averages the softmax outputs of the 3 seeds of the final model, with the mirror trick on top. It is an extra: one number per label set, with no spread, so the rule cannot judge it. It costs three trained networks and three times the prediction time. The test set is touched once, below.
 
 # %%
+#| label: ch2-final-ensemble
 ensemble_validation = {
     label_type: ensemble_accuracy(final_result, label_type, final_build_model, datasets[label_type]["validation"], RUNS_DIR,
                                   flip_test_time=True)
@@ -987,6 +1030,7 @@ print("ensemble of the 3 seeds, validation, with TTA:",
 # The test set is touched once, here, for chapter 2's final network with the mirror trick, for the ensemble of its 3 seeds, and for its fine models scored on the 20 coarse classes by mapping each fine prediction to its superclass. Chapter 1.5's test numbers are quoted from its notebook, not recomputed: 84.9% and 75.4%, and 86.2% and 77.1% for its ensemble. As in chapter 1.5, the decisions of the chapter shared the validation set, so the test score is the honest one.
 
 # %%
+#| label: ch2-final-test
 test_scores = evaluate_final_model(  # the one touch of the test set
     final_result, final_build_model, datasets, cifar.coarse_label_of_fine_label, RUNS_DIR,
     flip_test_time=True, with_ensemble=True)
@@ -1021,6 +1065,7 @@ print(final_table.to_string())
 # It has 47 runs in two jobs: the first 40 in 6 hours 43 minutes, then the plain twin's 6 runs and the compiled check in 1 hour 22 minutes (a job that also re-evaluated saved runs), about 8 hours in all. The square of Part A showed degradation, and showed that shortcuts remove it. Part B kept one of two steps. The table has one row per experiment: the Part A rows are the demonstration, the Part B rows have their verdicts, and the last line is the final comparison. The figure shows each experiment's final validation accuracy, coarse and fine in two colours, with one standard deviation as the bar. Filled means a kept step of Part B. Hollow means everything else: the dropped step, but also the Part A demonstrations, the reference and the plain twin, which are not steps of the chain. Read left to right, the square drops at plain-56 and recovers with shortcuts, and the size step is the big climb after it.
 
 # %%
+#| label: ch2-steps-table
 CATEGORIES = {"chapter 1.5 final": "-"}
 
 
@@ -1046,6 +1091,7 @@ print(steps_table().to_string())
 print("final comparison (TTA, chapter 2 final against chapter 1.5 final):", final_decision.reason, "|", final_reading)
 
 # %%
+#| label: ch2-summary-plot
 figure = plot_steps([e["result"] for e in experiments], [e["part"] == "B" and e["kept"] for e in experiments])  # demos and the reference are not kept steps
 
 # %% [markdown]
@@ -1054,6 +1100,7 @@ figure = plot_steps([e["result"] for e in experiments], [e["part"] == "B" and e[
 # The networks of the tutorial side by side. Chapters 1 and 1.5 are quoted from their notebooks, whose test numbers were measured once there; chapter 1.5's validation numbers are measured here with the mirror trick. Chapter 2's network is the best of the three on every accuracy column: 87.4% and 79.9% on the test set against 84.9% and 75.4% for chapter 1.5, with fewer parameters and more convolutions than chapter 1.5's. By the final comparison it is the tutorial's best network, and it is the one chapter 3 has to beat.
 
 # %%
+#| label: ch2-tutorial-table
 CHAPTER1_FINAL = {"parameters": 316_420, "convolutions": 6, "validation": {"coarse": 67.4, "fine": 53.9},
                   "test": {"coarse": 66.9, "fine": 54.5}}  # quoted from chapter 1, no TTA
 CHAPTER15_TEST = {"coarse": 84.9, "fine": 75.4, "coarse_ensemble": 86.2, "fine_ensemble": 77.1}  # quoted from chapter 1.5, TTA
@@ -1091,6 +1138,7 @@ print("the tutorial's best network so far (chapter 3 hook):", tutorial_best)
 # Wide residual networks: Zagoruyko and Komodakis (2016) give 11.0 million parameters for WRN-16-8 and 36.5 million for WRN-28-10, over twice and over seven times our cap. They also put dropout between the two convolutions of a block, which lowered the error of WRN-28-10 by 0.11 points on CIFAR-10 and 0.4 on CIFAR-100; dropout was dropped in chapter 1.5.
 
 # %%
+#| label: ch2-catalog
 def verdict_of(step_name):
     """The verdict of an experiment of Part B, with the pilot's pick when it had one."""
     experiment = next(e for e in experiments if e["name"] == step_name)
@@ -1137,3 +1185,134 @@ print(catalog_table.to_string(index=False))
 # 6. The better networks did not close the generalization gap. Measured on the training images without augmentation, chapter 1.5's network, ours and the plain twin all sit 10.6 points above their validation accuracy on the coarse labels and about 15 on the fine labels: ours fits its training images better and gains about as much on validation. None memorizes them (at most 97.3%).
 # One limit to remember: each pilot is one seed, and the final recipe was tuned for a plain network in chapter 1.5, not for this one. The plain twin (e) is our only evidence about the shortcuts at the final size. It says they help there, with 3 seeds and margins twice their thresholds or more. It does not say what makes the rest of the gain: the twin differs from chapter 1.5's network in layout, width and depth at once, and we did not separate them.
 # Chapter 3 changes where the weights come from: pretrained ResNets, trained on ImageNet, 1.28 million images (He et al. 2016). They are relatives of our network, not copies. ResNet-18 and 34 use two-convolution blocks like ours, but start with a 7x7 convolution of stride 2 and a max pooling instead of our 3x3 stem (Table 1 there). ResNet-50 and larger use bottleneck blocks (1x1, 3x3, 1x1) and, in the paper, projection shortcuts where the size changes (option B), and all of them see images far larger than 32x32. The question is how much that adds to our best network, 87.4% and 79.9% on the test set, which learned from CIFAR-100 alone.
+
+
+# %% [markdown]
+# The numbers of this chapter are saved to small CSV files in `book/data/`, which the book pages read.
+
+# %%
+#| label: ch2-save-results
+BOOK_DATA = Path("book/data") if Path("book").exists() else Path("../book/data")
+BOOK_DATA.mkdir(parents=True, exist_ok=True)
+
+
+def percent(value):
+    return None if value is None else round(100 * float(value), 2)
+
+
+def comparison_row(comparison_id, question, change, new_result, reference_result_, comparisons, kept=None):
+    """One row of ch2_comparisons.csv from the two experiments and the `Comparison` objects of the two label sets."""
+    row = {"id": comparison_id, "question": question, "change": change, "new": new_result.experiment_name,
+           "reference": reference_result_.experiment_name}
+    for label_type in LABEL_TYPES:
+        comparison = comparisons[label_type]
+        row[f"{label_type}_mean"] = percent(new_result.mean_validation_accuracy(label_type))
+        row[f"{label_type}_reference_mean"] = percent(reference_result_.mean_validation_accuracy(label_type))
+        row[f"{label_type}_difference"] = percent(comparison.difference)
+        row[f"{label_type}_threshold"] = percent(comparison.threshold)
+        row[f"{label_type}_verdict"] = comparison.verdict
+    row["kept_or_better"] = kept
+    return row
+
+
+comparison_questions = {  # id: (plain-language question, what changed)
+    "a": ("A1", "Does depth hurt a plain network?", "plain20 -> plain56: blocks per stage 3 -> 9"),
+    "b": ("A2", "Do shortcuts help a 20-layer network?", "plain20 -> resnet20: shortcuts added"),
+    "c": ("A3", "Do shortcuts help a 56-layer network?", "plain56 -> resnet56: shortcuts added"),
+    "d": ("A4", "Does depth help a network with shortcuts?", "resnet20 -> resnet56: blocks per stage 3 -> 9"),
+}
+comparison_rows = []
+for letter, new_name, reference_name, meaning in COMPARISONS:
+    comparison_id, question, change = comparison_questions[letter]
+    comparisons = COMPARISON_LOG[letter]
+    comparison_rows.append(comparison_row(comparison_id, question, change, demos[new_name]["result"], demos[reference_name]["result"], comparisons,
+                                          kept=all(c.verdict != "worse" for c in comparisons.values())
+                                          and any(c.verdict == "better" for c in comparisons.values())))
+part_b_questions = {"preactivation": ("B1", "Does putting batch norm and ReLU before each convolution help?"),
+                    "size": ("B2", "Is a deeper or wider residual network better, inside the size cap?")}
+for experiment in experiments:
+    if experiment["name"] in part_b_questions:
+        comparison_id, question = part_b_questions[experiment["name"]]
+        decision = experiment["decision"]
+        comparison_rows.append(comparison_row(
+            comparison_id, question, f"{experiment['change']} (pilot pick {PILOT_PICKS.get(experiment['name'], '-')})",
+            experiment["result"], next(e["result"] for e in experiments if e["result"].experiment_name == experiment["reference_name"]),
+            decision.comparisons, kept=decision.keep))
+comparison_rows.append(comparison_row(
+    "E", "Do the shortcuts matter in the final network?", "final network -> its plain twin (residual False), judged as residual vs twin",
+    final_result, twin_result, twin_decision.comparisons, kept=twin_decision.keep))
+comparison_rows.append(comparison_row(
+    "F", "Does the final residual network beat chapter 1.5's best plain network (both with TTA)?",
+    "chapter 1.5 final -> chapter 2 final", final_tta, chapter15_tta,
+    final_decision.comparisons, kept=final_decision.keep))
+pd.DataFrame(comparison_rows).to_csv(BOOK_DATA / "ch2_comparisons.csv", index=False)
+
+# The networks: validation (no TTA) from the experiments, clean training accuracy where the chapter measured it.
+network_rows = []
+for experiment in experiments:
+    result, name = experiment["result"], experiment["name"]
+    config = experiment.get("config")
+    row = {"name": name, "experiment": result.experiment_name, "part": experiment["part"],
+           "layers": count_convolutions(experiment["build_model"]) + 2 if config is None
+           else 6 * config["size"][0] + 2,
+           "residual": None if config is None else config["residual"],
+           "preactivation": None if config is None else config["preactivation"],
+           "size": "-" if config is None else str(config["size"]),
+           "parameters_coarse": parameter_count(result, "coarse"), "parameters_fine": parameter_count(result),
+           "seconds_per_epoch": round(float(np.mean([run.median_seconds_per_epoch for run in result.runs])), 2)}
+    for label_type in LABEL_TYPES:
+        row[f"{label_type}_validation_mean"] = percent(result.mean_validation_accuracy(label_type))
+        row[f"{label_type}_validation_std"] = percent(result.std_validation_accuracy(label_type))
+        clean = CLEAN_TRAIN.get(name)
+        row[f"{label_type}_train_mean"] = None if clean is None else percent(np.mean(clean[label_type]))
+        row[f"{label_type}_train_std"] = None if clean is None else percent(np.std(clean[label_type], ddof=1))
+    network_rows.append(row)
+pd.DataFrame(network_rows).to_csv(BOOK_DATA / "ch2_networks.csv", index=False)
+
+# Final test table: chapter 2 with TTA (as printed), the ensemble, fine as coarse; chapter 1.5 with TTA for validation.
+final_rows = []
+for name in validation_scores:
+    final_rows.append({"model": "chapter 2 final", "label_set": name, "tta": True,
+                       "validation_mean": percent(np.mean(validation_scores[name])),
+                       "validation_std": percent(np.std(validation_scores[name], ddof=1)),
+                       "test_mean": percent(np.mean(test_scores[name])), "test_std": percent(np.std(test_scores[name], ddof=1))})
+for label_type in LABEL_TYPES:
+    final_rows.append({"model": "chapter 2 final", "label_set": f"{label_type}_ensemble", "tta": True,
+                       "validation_mean": percent(ensemble_validation[label_type]), "validation_std": None,
+                       "test_mean": percent(test_scores[f"{label_type}_ensemble"]), "test_std": None})
+for label_type in LABEL_TYPES:
+    accuracies = [run.validation_accuracy for run in chapter15_tta.runs_for(label_type)]
+    final_rows.append({"model": "chapter 1.5 final", "label_set": label_type, "tta": True,
+                       "validation_mean": percent(np.mean(accuracies)), "validation_std": percent(np.std(accuracies, ddof=1)),
+                       "test_mean": CHAPTER15_TEST[label_type], "test_std": None})
+    final_rows.append({"model": "chapter 1.5 final", "label_set": f"{label_type}_ensemble", "tta": True,
+                       "validation_mean": None, "validation_std": None,
+                       "test_mean": CHAPTER15_TEST[f"{label_type}_ensemble"], "test_std": None})
+    final_rows.append({"model": "chapter 1 final", "label_set": label_type, "tta": False,
+                       "validation_mean": CHAPTER1_FINAL["validation"][label_type], "validation_std": None,
+                       "test_mean": CHAPTER1_FINAL["test"][label_type], "test_std": None})
+for label_type in LABEL_TYPES:
+    final_rows.append({"model": "chapter 2 final", "label_set": f"{label_type}_without_tta", "tta": False,
+                       "validation_mean": percent(final_result.mean_validation_accuracy(label_type)),
+                       "validation_std": percent(final_result.std_validation_accuracy(label_type)),
+                       "test_mean": None, "test_std": None})
+pd.DataFrame(final_rows).to_csv(BOOK_DATA / "ch2_final.csv", index=False)
+
+# The pilot of the size step, the starting-loss table, the speed check and the catalog.
+pilot_rows = [{"tool": record["tool"], "candidate": record["candidate"], "coarse_validation": None,
+               "fine_validation": percent(record["fine_validation"]), "picked": record["picked"],
+               "parameters": record["parameters"], "seconds_per_epoch": round(record["seconds_per_epoch"], 2)}
+              for record in PILOT_LOG]
+pd.DataFrame(pilot_rows).to_csv(BOOK_DATA / "ch2_pilots.csv", index=False)
+pd.DataFrame(STARTING_LOSS_LOG).to_csv(BOOK_DATA / "ch2_starting_losses.csv", index=False)
+eager_seconds = float(np.mean([run.median_seconds_per_epoch for run in chapter15["result"].runs]))
+final_seconds = float(np.mean([run.median_seconds_per_epoch for run in final_result.runs]))
+pd.DataFrame([
+    {"item": "chapter15_compiled_fine_validation_seed0", "value": percent(compiled_run.validation_accuracy)},
+    {"item": "chapter15_compiled_seconds_per_epoch", "value": round(compiled_run.median_seconds_per_epoch, 2)},
+    {"item": "chapter15_eager_seconds_per_epoch", "value": round(eager_seconds, 2)},
+    {"item": "final_seconds_per_epoch", "value": round(final_seconds, 2)},
+    {"item": "final_over_chapter15_cost_both_compiled", "value": round(final_seconds / compiled_run.median_seconds_per_epoch, 2)},
+]).to_csv(BOOK_DATA / "ch2_speed.csv", index=False)
+catalog_table.to_csv(BOOK_DATA / "ch2_catalog.csv", index=False)
+print("saved", sorted(path.name for path in BOOK_DATA.glob("ch2_*.csv")))

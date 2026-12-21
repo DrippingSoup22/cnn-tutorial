@@ -1,0 +1,5 @@
+tool,candidate,coarse_validation,fine_validation,picked,parameters,seconds_per_epoch
+size,9x32,,75.8,False,3421508,9.26
+size,5x48,,78.26,False,4181428,9.18
+size,3x64,,79.14,True,4314660,7.34
+size,2x64,,77.12,False,2762788,5.09

@@ -27,6 +27,7 @@
 # Environment variables let us run the notebook without editing it: they set the runs folder, the experiment prefix and the two epoch budgets (40 for steps 0 to 3, 100 from step 4).
 
 # %%
+#| label: ch15-setup
 import os
 
 os.environ["KERAS_BACKEND"] = "torch"  # must be set before keras is imported
@@ -95,6 +96,7 @@ print(f"experiment prefix: {PREFIX} | epochs: {SHORT_EPOCHS} (steps 0-3) and {LO
 # The data is the one of chapters 0 and 1: the same stratified split (45,000 training, 5,000 validation and 10,000 test images), channel statistics from the training images only, and both label sets, coarse (20 classes) and fine (100). The training pipeline now depends on the configuration, so each dataset is built when a step needs it.
 
 # %%
+#| label: ch15-data
 cifar = load_cifar100()
 train_indices, validation_indices = split_train_validation(cifar.train_fine_labels, seed=0)
 mean, std = compute_channel_mean_and_std(cifar.train_images[train_indices])
@@ -162,6 +164,7 @@ print("updates per epoch:", STEPS_PER_EPOCH, "| total updates per run:", SHORT_E
 #
 
 # %%
+#| label: ch15-build-cnn
 def build_cnn(num_classes, size, initialization, batch_norm, dropout_rate, mean, std):
     """A small CNN: normalization, per width [convolutions, max pooling], global average pooling, two dense layers.
 
@@ -320,6 +323,7 @@ current_config = dict(START_CONFIG)
 reference_result = None
 steps = []  # one dict per step: name, category, change, pilot pick, result, verdict, kept
 PILOT_PICKS = {}
+PILOT_LOG = []  # one record per pilot run, for the book's CSV
 
 
 def pilot(name, key, values):
@@ -334,11 +338,16 @@ def pilot(name, key, values):
         result = train_config(f"{PREFIX}_{name}_pilot_{slug(value)}", config, seeds=(PILOT_SEED,), label_types=("fine",))
         scores[value] = result.mean_validation_accuracy("fine")
         run = result.runs[0]
+        PILOT_LOG.append({"tool": name, "candidate": slug(value), "fine_validation": scores[value],
+                          "parameters": run.parameter_count, "seconds_per_epoch": run.median_seconds_per_epoch})
         print(f"pilot {name} = {slug(value)}: fine validation {100 * scores[value]:.1f}% | {run.parameter_count:,} parameters, "
               f"{run.median_seconds_per_epoch:.2f} s/epoch{weight_decay_note(config)}")
     best = max(scores, key=scores.get)
     print(f"picked {name}: {slug(best)} (one seed, fine labels: a rough choice, not a decision)")
     PILOT_PICKS[name] = slug(best)
+    for record in PILOT_LOG:
+        if record["tool"] == name:
+            record["picked"] = record["candidate"] == slug(best)
     return best
 
 
@@ -400,7 +409,8 @@ def run_step(name, change, check_starting_loss=False, judged=True):
         print("for information (not judged, a protocol change):", decision.reason)
         keep, verdict = True, "kept (protocol change)"
         print("KEPT (protocol change: the new experiment is the reference from here on)")
-    steps.append({"name": name, "change": change, "result": result, "kept": keep, "verdict": verdict})
+    steps.append({"name": name, "change": change, "result": result, "kept": keep, "verdict": verdict,
+                  "decision": decision, "judged": judged, "reference_name": reference_result.experiment_name})
     if keep:
         current_config, reference_result = new_config, result
 
@@ -412,13 +422,15 @@ def run_step(name, change, check_starting_loss=False, judged=True):
 # It is the reference of step 1, and we expect it to reproduce chapter 1 within the noise. The starting-loss check is the one of chapter 1: an untrained network spreads its probability evenly, so its loss should be about ln K, 3.00 for 20 classes and 4.61 for 100.
 
 # %%
+#| label: ch15-starting-loss
 print_starting_loss(current_config)
 
 # %%
+#| label: ch15-step-start
 start_result = train_config(f"{PREFIX}_start", current_config)
 figure = plot_training_curves(start_result)
 reference_result = start_result
-steps.append({"name": "start", "change": "-", "result": start_result, "kept": True, "verdict": "start"})
+steps.append({"name": "start", "change": "-", "result": start_result, "kept": True, "verdict": "start", "judged": False})
 print(f"parameters (coarse / fine): {parameter_count(start_result, 'coarse'):,} / {parameter_count(start_result):,}")
 print(f"validation accuracy: coarse {100 * start_result.mean_validation_accuracy('coarse'):.1f}%, "
       f"fine {100 * start_result.mean_validation_accuracy('fine'):.1f}% (mean of 3 seeds)")
@@ -437,6 +449,7 @@ print("chapter 1 reported 67.4% and 53.9% for the same configuration")
 # The change: `initialization` goes from "glorot" to "he". The weights changed, so we check the starting loss again.
 
 # %%
+#| label: ch15-step-he-init
 run_step("he_init", {"initialization": "he"}, check_starting_loss=True)
 
 # %% [markdown]
@@ -453,6 +466,7 @@ run_step("he_init", {"initialization": "he"}, check_starting_loss=True)
 # The change: `batch_norm` goes from False to True.
 
 # %%
+#| label: ch15-batch-norm-check
 # The check of chapter 1: Keras batch normalization defaults to axis=-1, the image width under channels_first.
 candidate_model = model_builder({**current_config, "batch_norm": True})(100)
 batch_norm_layers = [layer for layer in candidate_model.layers if isinstance(layer, keras.layers.BatchNormalization)]
@@ -461,6 +475,7 @@ print(f"{len(batch_norm_layers)} BatchNormalization layers, all with axis = 1; g
       sorted({tuple(layer.gamma.shape) for layer in batch_norm_layers}))
 
 # %%
+#| label: ch15-step-batch-norm
 run_step("batch_norm", {"batch_norm": True})
 print("batch normalization in the configuration:", current_config["batch_norm"])
 
@@ -479,9 +494,11 @@ print("batch normalization in the configuration:", current_config["batch_norm"])
 # The change: `optimizer` goes from ("adam", 0.001) to ("adam", the pick).
 
 # %%
+#| label: ch15-pilot-learning-rate
 picked_learning_rate = pilot("learning_rate", "optimizer", [("adam", rate) for rate in (0.002, 0.004, 0.008)])
 
 # %%
+#| label: ch15-step-learning-rate
 run_step("learning_rate", {"optimizer": picked_learning_rate})
 
 # %% [markdown]
@@ -497,6 +514,7 @@ run_step("learning_rate", {"optimizer": picked_learning_rate})
 # We run it on the small network, where it is cheap. The change: `epochs` goes from 40 to 100.
 
 # %%
+#| label: ch15-step-epochs
 run_step("epochs", {"epochs": LONG_EPOCHS}, judged=False)
 
 # %% [markdown]
@@ -512,6 +530,7 @@ run_step("epochs", {"epochs": LONG_EPOCHS}, judged=False)
 # The change: `schedule` goes from "constant" to ("cosine", the pick).
 
 # %%
+#| label: ch15-schedule-check
 # The check of the schedule: warmup 100 updates to the peak 0.1, then a cosine to 0 at update 1000.
 check_schedule = keras.optimizers.schedules.CosineDecay(
     initial_learning_rate=0.0, decay_steps=900, alpha=0.0, warmup_target=0.1, warmup_steps=100)
@@ -520,9 +539,11 @@ print("learning rate at updates 0, 50, 100, 550, 1000:", [round(value, 3) for va
 assert np.allclose(check_values, [0, 0.05, 0.1, 0.05, 0], atol=1e-6)
 
 # %%
+#| label: ch15-pilot-schedule
 picked_schedule = pilot("schedule", "schedule", [("cosine", 0), ("cosine", WARMUP_EPOCHS)])
 
 # %%
+#| label: ch15-step-schedule
 run_step("schedule", {"schedule": picked_schedule})
 
 # %% [markdown]
@@ -539,11 +560,13 @@ run_step("schedule", {"schedule": picked_schedule})
 # The pilot trains each candidate for 100 epochs with the schedule we kept, and the best accuracy wins: we want the highest accuracy the cap allows. The change: `size` goes from ((32, 64, 128), 2) to the pick.
 
 # %%
+#| label: ch15-pilot-size
 SIZE_CANDIDATES = [((64, 128, 256), 2), ((48, 96, 192), 3), ((64, 128, 256), 3), ((64, 128, 256, 512), 2)]
 assert all(len(widths) * convs <= 9 for widths, convs in SIZE_CANDIDATES), "over the cap of 9 convolutions"
 picked_size = pilot("size", "size", SIZE_CANDIDATES)
 
 # %%
+#| label: ch15-step-size
 run_step("size", {"size": picked_size})
 
 # %% [markdown]
@@ -561,9 +584,11 @@ run_step("size", {"size": picked_size})
 # The change: `weight_decay_shrink` goes from None to the pick.
 
 # %%
+#| label: ch15-pilot-weight-decay
 picked_shrink = pilot("weight_decay", "weight_decay_shrink", [1, 3, 10])
 
 # %%
+#| label: ch15-step-weight-decay
 run_step("weight_decay", {"weight_decay_shrink": picked_shrink})
 
 # %% [markdown]
@@ -580,9 +605,11 @@ run_step("weight_decay", {"weight_decay_shrink": picked_shrink})
 # The pilot tries rates 0.05, 0.1 and 0.2. The change: `optimizer` goes from ("adam", 0.002) to ("sgd", the pick).
 
 # %%
+#| label: ch15-pilot-optimizer
 picked_sgd = pilot("optimizer", "optimizer", [("sgd", rate) for rate in (0.05, 0.1, 0.2)])
 
 # %%
+#| label: ch15-step-optimizer
 run_step("optimizer", {"optimizer": picked_sgd})
 
 # %% [markdown]
@@ -599,9 +626,11 @@ run_step("optimizer", {"optimizer": picked_sgd})
 # The change: `dropout_rate` goes from 0.0 to the pick.
 
 # %%
+#| label: ch15-pilot-dropout
 picked_dropout = pilot("dropout", "dropout_rate", [0.1, 0.3])
 
 # %%
+#| label: ch15-step-dropout
 run_step("dropout", {"dropout_rate": picked_dropout}, check_starting_loss=True)
 
 # %% [markdown]
@@ -620,9 +649,11 @@ run_step("dropout", {"dropout_rate": picked_dropout}, check_starting_loss=True)
 # The change: `cutout` goes from None to the pick.
 
 # %%
+#| label: ch15-pilot-cutout
 picked_cutout = pilot("cutout", "cutout", [8, 12, 16])
 
 # %%
+#| label: ch15-step-cutout
 run_step("cutout", {"cutout": picked_cutout})
 
 # %% [markdown]
@@ -639,6 +670,7 @@ run_step("cutout", {"cutout": picked_cutout})
 # The change: `trivial_augment` goes from False to True.
 
 # %%
+#| label: ch15-step-trivial-augment
 run_step("trivial_augment", {"trivial_augment": True})
 
 # %% [markdown]
@@ -655,9 +687,11 @@ run_step("trivial_augment", {"trivial_augment": True})
 # The change: `mixing` goes from None to the pick.
 
 # %%
+#| label: ch15-pilot-mixing
 picked_mixing = pilot("mixing", "mixing", ["mixup", "cutmix"])
 
 # %%
+#| label: ch15-step-mixing
 run_step("mixing", {"mixing": picked_mixing})
 
 # %% [markdown]
@@ -674,6 +708,7 @@ run_step("mixing", {"mixing": picked_mixing})
 # The change: `ema_momentum` goes from None to 0.999.
 
 # %%
+#| label: ch15-step-ema
 run_step("ema", {"ema_momentum": EMA_MOMENTUM})
 
 # %% [markdown]
@@ -690,6 +725,7 @@ run_step("ema", {"ema_momentum": EMA_MOMENTUM})
 # It has no knob and no pilot. It doubles the cost of a prediction.
 
 # %%
+#| label: ch15-final-tta
 final_config = current_config
 final_build_model = model_builder(final_config)
 final_datasets = datasets_for(final_config)
@@ -722,6 +758,7 @@ print("KEPT" if use_tta else "DROPPED (the final model is scored without it)")
 # Here the models are the 3 seeds of the final model, with the mirror trick on top. The result is one number per label set with no spread, so the rule cannot judge it and we report it as an extra. It costs three trained networks and three times the prediction time.
 
 # %%
+#| label: ch15-final-ensemble
 ensemble_validation = {
     label_type: ensemble_accuracy(final_result, label_type, final_build_model,
                                   final_datasets[label_type]["validation"], RUNS_DIR, flip_test_time=use_tta)
@@ -741,6 +778,7 @@ print("ensemble of the 3 seeds, validation:",
 # The test set is touched once, here, for the 3 seeds of this model and for their ensemble. The decisions and pilots of the chapter shared the validation set, so its score is a little optimistic, and the test score is the honest one. With 5,000 and 10,000 images, the standard error of the difference between two scores is about 0.9 points at 50%, so a difference of a point or less between the validation and the test score is noise; comparisons inside the chapter use the same images and the rule.
 
 # %%
+#| label: ch15-final-test
 test_scores = evaluate_final_model(  # the one touch of the test set
     final_result, final_build_model, final_datasets, cifar.coarse_label_of_fine_label, RUNS_DIR,
     flip_test_time=use_tta, with_ensemble=True)
@@ -784,9 +822,11 @@ print("chapter 1 final model:", CHAPTER1_FINAL)
 # We started at 67.2% (coarse) and 53.1% (fine) on the validation set and ended at 84.3% and 74.4%, or 85.1% and 75.4% with the mirror trick. The chapter took about 106 runs and 8 hours 36 minutes of GPU time. 9 of the 14 steps were kept and 5 dropped. The table has one row per step, and the figure shows each step's validation accuracy, filled for kept changes and hollow for dropped ones.
 
 # %%
+#| label: ch15-steps-table
 print(steps_table().to_string())
 
 # %%
+#| label: ch15-summary-plot
 figure = plot_steps([step["result"] for step in steps], [step["kept"] for step in steps])
 
 # %% [markdown]
@@ -795,6 +835,7 @@ figure = plot_steps([step["result"] for step in steps], [step["kept"] for step i
 # The table below lists every tool we can think of for training this network: its category, what it does in general, where it was tested and the verdict. The tools tested here carry the value their pilot picked.
 
 # %%
+#| label: ch15-catalog
 def verdict_of(step_name):
     """The verdict of a step of this chapter, with the pilot's pick when it had one."""
     step = next(step for step in steps if step["name"] == step_name)
@@ -857,3 +898,96 @@ print(catalog_table.to_string(index=False))
 # 5. The test set is the honest number, and ours is within 0.2 points of the validation score.
 #
 # The cap now binds: 4.77 million parameters and 8 convolutions. The network memorizes the training set, and after weight decay the regularizers we tried gave little or nothing more. The natural next move is a bigger and deeper network: in the size pilot, the bigger networks did better. But the cap is there for a reason. Plain stacks of convolutions get harder to train as they get deeper: on CIFAR-10, He et al. (2016) found a 56-layer plain network worse than a 20-layer one, even on the training set. In chapter 2 we add residual connections, the change that removes that obstacle, and we test them with the same rule.
+
+
+# %% [markdown]
+# The numbers of this chapter are saved to small CSV files in `book/data/`, which the book pages read.
+
+# %%
+#| label: ch15-save-results
+import csv
+
+BOOK_DATA = Path("book/data") if Path("book").exists() else Path("../book/data")
+BOOK_DATA.mkdir(parents=True, exist_ok=True)
+
+
+def percent(value):
+    return None if value is None else round(100 * float(value), 2)
+
+
+step_rows = []
+for step in steps:
+    row = {"step": step["name"], "category": CATEGORIES[step["name"]],
+           "change": step["change"] if step["change"] == "-" else str(step["change"]),
+           "judged": step["judged"], "kept": step["kept"], "verdict": step["verdict"],
+           "pilot_pick": PILOT_PICKS.get(step["name"], ""), "reference": step.get("reference_name", "")}
+    for label_type in ("coarse", "fine"):
+        row[f"{label_type}_mean"] = percent(step["result"].mean_validation_accuracy(label_type))
+        row[f"{label_type}_std"] = percent(step["result"].std_validation_accuracy(label_type))
+        comparison = step["decision"].comparisons[label_type] if "decision" in step else None
+        row[f"{label_type}_difference"] = None if comparison is None else percent(comparison.difference)
+        row[f"{label_type}_threshold"] = None if comparison is None else percent(comparison.threshold)
+        row[f"{label_type}_verdict"] = "" if comparison is None else comparison.verdict
+    row["parameters_coarse"] = parameter_count(step["result"], "coarse")
+    row["parameters_fine"] = parameter_count(step["result"])
+    row["seconds_per_epoch"] = round(float(np.mean([run.median_seconds_per_epoch for run in step["result"].runs])), 2)
+    row["experiment"] = step["result"].experiment_name
+    step_rows.append(row)
+pd.DataFrame(step_rows).to_csv(BOOK_DATA / "ch15_steps.csv", index=False)
+
+# The pilots train the fine labels only, so there is no coarse accuracy.
+pilot_rows = [{"tool": record["tool"], "candidate": record["candidate"], "coarse_validation": None,
+               "fine_validation": percent(record["fine_validation"]), "picked": record["picked"],
+               "parameters": record["parameters"], "seconds_per_epoch": round(record["seconds_per_epoch"], 2)}
+              for record in PILOT_LOG]
+pd.DataFrame(pilot_rows).to_csv(BOOK_DATA / "ch15_pilots.csv", index=False)
+
+# Final model: validation and test per label set (with TTA if kept), the ensemble, and the model without TTA.
+final_rows = [{"label_set": name, "tta": use_tta, "validation_mean": percent(np.mean(validation_scores[name])),
+               "validation_std": percent(np.std(validation_scores[name], ddof=1)),
+               "test_mean": percent(np.mean(test_scores[name])), "test_std": percent(np.std(test_scores[name], ddof=1))}
+              for name in validation_scores]
+for label_type in LABEL_TYPES:
+    final_rows.append({"label_set": f"{label_type}_ensemble", "tta": use_tta,
+                       "validation_mean": percent(ensemble_validation[label_type]), "validation_std": None,
+                       "test_mean": percent(test_scores[f"{label_type}_ensemble"]), "test_std": None})
+for label_type in LABEL_TYPES:
+    final_rows.append({"label_set": f"{label_type}_without_tta", "tta": False,
+                       "validation_mean": percent(final_result.mean_validation_accuracy(label_type)),
+                       "validation_std": percent(final_result.std_validation_accuracy(label_type)),
+                       "test_mean": None, "test_std": None})
+pd.DataFrame(final_rows).to_csv(BOOK_DATA / "ch15_final.csv", index=False)
+
+# Summary: gains by part of the pipeline (sums of the differences of the kept steps, plus the TTA), the start and the end.
+summary_rows = []
+for category in ("network", "optimization", "data"):
+    kept = [step for step in steps if step["kept"] and CATEGORIES[step["name"]] == category]
+    summary_rows.append({"item": f"gain_{category}", "unit": "points",
+                         **{label_type: percent(sum(step["decision"].comparisons[label_type].difference for step in kept))
+                            for label_type in LABEL_TYPES}})
+summary_rows.append({"item": "gain_prediction", "unit": "points",
+                     **{label_type: percent(tta_decision.comparisons[label_type].difference) if use_tta else 0.0
+                        for label_type in LABEL_TYPES}})
+summary_rows += [
+    {"item": "start_validation", "unit": "percent", **{t: percent(start_result.mean_validation_accuracy(t)) for t in LABEL_TYPES}},
+    {"item": "end_validation_without_tta", "unit": "percent", **{t: percent(final_result.mean_validation_accuracy(t)) for t in LABEL_TYPES}},
+    {"item": "end_validation_with_tta", "unit": "percent", **{t: percent(tta_result.mean_validation_accuracy(t)) for t in LABEL_TYPES}},
+    {"item": "chapter1_final_validation", "unit": "percent", **CHAPTER1_FINAL["validation"]},
+    {"item": "chapter1_final_test", "unit": "percent", **CHAPTER1_FINAL["test"]},
+    {"item": "test_gain_over_chapter1", "unit": "points",
+     **{t: round(100 * np.mean(test_scores[t]) - CHAPTER1_FINAL["test"][t], 2) for t in LABEL_TYPES}},
+    {"item": "ensemble_gain_over_single_validation", "unit": "points",
+     **{t: percent(ensemble_validation[t] - np.mean(validation_scores[t])) for t in LABEL_TYPES}},
+    {"item": "test_minus_validation_single", "unit": "points",
+     **{t: percent(np.mean(test_scores[t]) - np.mean(validation_scores[t])) for t in LABEL_TYPES}},
+    {"item": "test_minus_validation_ensemble", "unit": "points",
+     **{t: percent(test_scores[f"{t}_ensemble"] - ensemble_validation[t]) for t in LABEL_TYPES}},
+    {"item": "fine_as_coarse_validation", "unit": "percent", "coarse": percent(np.mean(validation_scores["fine_as_coarse"])), "fine": None},
+    {"item": "fine_as_coarse_test", "unit": "percent", "coarse": percent(np.mean(test_scores["fine_as_coarse"])), "fine": None},
+    {"item": "steps_judged_kept", "unit": "count", "coarse": sum(1 for s in steps if s["judged"] and s["kept"]), "fine": None},
+    {"item": "steps_judged_dropped", "unit": "count", "coarse": sum(1 for s in steps if s["judged"] and not s["kept"]), "fine": None},
+    {"item": "final_parameters", "unit": "count", "coarse": parameter_count(final_result, "coarse"), "fine": parameter_count(final_result)},
+]
+pd.DataFrame(summary_rows)[["item", "unit", "coarse", "fine"]].to_csv(BOOK_DATA / "ch15_summary.csv", index=False)
+catalog_table.to_csv(BOOK_DATA / "ch15_catalog.csv", index=False)
+print("saved", sorted(path.name for path in BOOK_DATA.glob("ch15_*.csv")))

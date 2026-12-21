@@ -1,0 +1,15 @@
+step,category,change,judged,kept,verdict,pilot_pick,reference,coarse_mean,coarse_std,coarse_difference,coarse_threshold,coarse_verdict,fine_mean,fine_std,fine_difference,fine_threshold,fine_verdict,parameters_coarse,parameters_fine,seconds_per_epoch,experiment
+start,-,-,False,True,start,,,67.17,1.07,,,,53.11,0.81,,,,306100,316420,1.64,15_start
+he_init,network,{'initialization': 'he'},True,False,dropped,,15_start,66.92,0.38,-0.25,1.61,same,52.53,1.04,-0.58,1.87,same,306100,316420,1.65,15_he_init
+batch_norm,network,{'batch_norm': True},True,True,kept,,15_start,67.59,0.19,0.41,1.54,same,55.83,0.87,2.71,1.68,better,307444,317764,2.2,15_batch_norm
+learning_rate,optimization,"{'optimizer': ('adam', 0.002)}",True,True,kept,adam-0.002,15_batch_norm,69.89,0.86,2.3,1.25,better,55.9,1.41,0.07,2.34,same,307444,317764,2.19,15_learning_rate
+epochs,optimization,{'epochs': 100},False,True,kept (protocol change),,15_learning_rate,70.94,0.52,1.05,1.42,same,57.87,1.1,1.97,2.53,same,307444,317764,2.2,15_epochs
+schedule,optimization,"{'schedule': ('cosine', 5)}",True,True,kept,cosine-5,15_epochs,75.17,0.42,4.23,0.95,better,62.35,0.6,4.48,1.77,better,307444,317764,2.33,15_schedule
+size,network,"{'size': ((64, 128, 256, 512), 2)}",True,True,kept,64-128-256-512x2,15_schedule,81.57,0.39,6.39,0.81,better,71.79,0.3,9.44,0.95,better,4759380,4769700,3.78,15_size
+weight_decay,optimization,{'weight_decay_shrink': 10},True,True,kept,10,15_size,83.27,0.34,1.71,0.72,better,73.67,0.23,1.89,0.54,better,4759380,4769700,3.82,15_weight_decay
+optimizer,optimization,"{'optimizer': ('sgd', 0.2)}",True,False,dropped,sgd-0.2,15_weight_decay,83.29,0.35,0.01,0.69,same,74.21,0.31,0.53,0.55,same,4759380,4769700,3.73,15_optimizer
+dropout,network,{'dropout_rate': 0.3},True,False,dropped,0.3,15_weight_decay,83.29,0.45,0.01,0.8,same,73.45,0.22,-0.23,0.45,same,4759380,4769700,3.85,15_dropout
+cutout,data,{'cutout': 16},True,True,kept,16,15_weight_decay,83.87,0.13,0.59,0.51,better,74.43,0.27,0.75,0.5,better,4759380,4769700,3.83,15_cutout
+trivial_augment,data,{'trivial_augment': True},True,True,kept,,15_cutout,84.29,0.24,0.42,0.39,better,74.43,0.42,0.01,0.71,same,4759380,4769700,3.96,15_trivial_augment
+mixing,data,{'mixing': 'mixup'},True,False,dropped,mixup,15_trivial_augment,81.01,0.17,-3.28,0.41,worse,70.09,0.3,-4.34,0.73,worse,4759380,4769700,3.97,15_mixing
+ema,optimization,{'ema_momentum': 0.999},True,False,dropped,,15_trivial_augment,83.89,0.4,-0.4,0.65,same,74.18,0.28,-0.25,0.72,same,4759380,4769700,4.61,15_ema

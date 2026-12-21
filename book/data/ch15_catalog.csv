@@ -1,0 +1,36 @@
+tool,category,what it does,where tested,verdict
+He initialization,network,scales the starting weights for ReLU,step 1,dropped
+Batch normalization,network,renormalizes each channel per batch,chapter 1; step 2 here,kept
+Learning rate,optimization,the step size of the optimizer,chapter 1; step 3 here,kept (pilot pick adam-0.002)
+Number of epochs,optimization,the training budget,step 4,kept (protocol change)
+Cosine schedule with warmup,optimization,"lowers the learning rate along the run, after a linear start",chapter 1; step 5 here,kept (pilot pick cosine-5)
+"Network size (width, depth)",network,capacity of the network,chapter 1; step 6 here,kept (pilot pick 64-128-256-512x2)
+Weight decay,optimization,shrinks the weights at every update,chapter 1; step 7 here,kept (pilot pick 10)
+SGD with Nesterov momentum,optimization,one global step along a smoothed gradient,step 8,dropped (pilot pick sgd-0.2)
+Dropout,network,switches off random units of the dense layer,chapter 1; step 9 here,dropped (pilot pick 0.3)
+Cutout,data,erases a random square of the image,step 10,kept (pilot pick 16)
+TrivialAugment,data,"one random operation per image, random strength",step 11,kept
+MixUp / CutMix,data,mixes pairs of images and labels,step 12,dropped (pilot pick mixup)
+EMA of the weights,optimization,evaluates a running average of the weights,step 13,dropped
+Test-time augmentation (flip),inference,averages the predictions of the image and its mirror,step 14,kept (judged on the 3 seeds of the final model)
+Ensemble of the seeds,inference,averages the predictions of several models,step 15,reported as an extra (no rule)
+Input normalization,data,centres and scales the pixels,chapter 0,kept
+Crop and flip augmentation,data,random shifts and mirrors of the training images,chapter 1,kept in chapter 1
+Label smoothing,optimization,softens the target of the loss,chapter 1,kept in chapter 1
+Global average pooling,network,averages each channel before the dense layers,chapter 1,kept in chapter 1
+Depth and width,network,capacity of the network,chapter 1,kept in chapter 1; re-tuned in step 6
+"Activation functions (SiLU, GELU)",network,the nonlinearity after each convolution,not tested,"an architecture detail with small, inconsistent gains at this size; would cost a 100-epoch step"
+Batch size,optimization,images per update,not tested,"mostly a speed knob; its effect on accuracy is tied to the learning rate (Goyal et al. 2017), already tuned"
+Mixed precision,optimization,16-bit arithmetic for speed,not tested,no speed-up measured on the 1.97M network (4.27 against 4.29 s per epoch)
+AutoAugment / RandAugment,data,learned or searched augmentation policies,not tested,TrivialAugment represents the family with no knobs
+Early stopping / best epoch,optimization,stops or restores the best epoch,not tested,deliberately not used: the protocol scores the last epoch
+"Other schedules (step decay, plateau, one-cycle)",optimization,other ways to lower the learning rate,not tested,cosine represents the family
+GroupNorm / LayerNorm,network,normalization without batch statistics,not tested,made for small batches; ours is 128
+SpatialDropout / DropBlock,network,dropout for convolution maps,not tested,the convolutional cousins of step 9
+SWA (stochastic weight averaging),optimization,averages weights along the run,not tested,the cousin of EMA
+Knowledge distillation,optimization,learns from a trained teacher,not tested,needs a trained teacher
+Input resolution / max pooling against strided convolutions,network,architecture choices,not tested,architecture choices outside the toolkit
+Multi-crop TTA,inference,averages predictions over several crops,not tested,the flip is the cheap representative
+SGD momentum value and Nesterov,optimization,the smoothing of the gradient,not tested,"fixed at the standard 0.9, Nesterov"
+"Gradient clipping, SAM, lookahead",optimization,optimizer add-ons,not tested,beyond a first toolkit
+"Residual connections, stochastic depth, squeeze-and-excitation",network,ways to build deeper or smarter blocks,not tested,residual era: chapter 2

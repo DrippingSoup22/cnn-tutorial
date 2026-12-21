@@ -1,0 +1,16 @@
+tool,category,what it does,where tested,verdict
+Residual connections (option A),network,a block learns a correction added to its input,"Part A, comparisons (b), (c), (d)","demonstration, (b) better/better; (c) better/better; (d) better/better"
+Depth without shortcuts,network,"20 against 56 layers, plain","Part A, comparison (a)","demonstration, worse/worse (coarse/fine)"
+Pre-activation blocks,network,BN and ReLU before each convolution,B1,dropped
+Depth against width,network,"(blocks, base width) up to the cap",B2,kept (pilot pick 3x64)
+Compiled training,optimization,torch.compile of the training step,all experiments of the chapter,"a speed setting, checked once on chapter 1.5's network"
+"Flip test-time augmentation, seed ensemble",inference,"average predictions of the mirror image, of the 3 seeds","final comparison, ensemble","kept in chapter 1.5, applied here"
+"Projection shortcuts, option B (1x1 convolution only where the shape changes)",network,learned shortcut where the shape changes,not tested,"He et al. 2016 (Table 3, on ImageNet): slightly better than A (24.52 against 25.03 top-1 error); option A keeps plain and residual twins at equal parameters"
+"Projection shortcuts, option C (1x1 convolution on every shortcut)",network,learned shortcut on every block,not tested,"marginally better than B on ImageNet (24.19), but 12.22% against 6.61% on ResNet-110 with 1x1 shortcuts on all units (He et al. 2016b, Table 1)"
+"Bottleneck blocks (1x1, 3x3, 1x1; ResNet-164)",network,cheaper blocks for very deep networks,not tested,made for very deep networks
+"Very deep thin networks (ResNet-110, ResNet-1001)",network,more depth at 16 base width,not tested,"slow here: twice the blocks of ResNet-56, so about twice its time per epoch (an estimate)"
+Zero-initialized last BN of each block (Goyal et al. 2017),network,each block starts as the identity,not tested,an initialization tool; Glorot kept
+Dropout inside wide blocks (Zagoruyko and Komodakis 2016),network,dropout between the two convolutions,not tested,dropout was dropped in chapter 1.5
+"Stochastic depth, squeeze-and-excitation, ResNeXt, DenseNet",network,later refinements of the residual idea,not tested,beyond this chapter
+"Bigger wide ResNets (WRN-16-8, WRN-28-10)",network,much wider blocks,not tested,"over the size cap: 11.0M and 36.5M parameters (Zagoruyko and Komodakis 2016, Table 5)"
+"SGD, He initialization, MixUp, EMA, dropout, the budget",optimization,chapter 1.5's tools,not retested,they had their step in chapter 1.5: the recipe stays 1.5's so the architecture is the only change

@@ -1,0 +1,13 @@
+network,label_set,mode,mean,min,max
+plain56,coarse,inference,3.0,3.0,3.0
+plain56,coarse,training,3.17,3.13,3.2
+plain56,fine,inference,4.61,4.61,4.61
+plain56,fine,training,4.68,4.63,4.71
+resnet56 (post-activation),coarse,inference,13.48,10.94,15.16
+resnet56 (post-activation),coarse,training,6.84,5.75,7.32
+resnet56 (post-activation),fine,inference,13.54,12.64,14.24
+resnet56 (post-activation),fine,training,7.09,6.8,7.57
+resnet56 (pre-activation),coarse,inference,8.95,7.62,12.27
+resnet56 (pre-activation),coarse,training,3.15,3.09,3.21
+resnet56 (pre-activation),fine,inference,7.48,6.51,8.5
+resnet56 (pre-activation),fine,training,4.68,4.64,4.74

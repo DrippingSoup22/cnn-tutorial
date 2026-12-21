@@ -1,0 +1,8 @@
+label_set,tta,validation_mean,validation_std,test_mean,test_std
+coarse,True,85.05,0.24,84.86,0.1
+fine,True,75.43,0.38,75.44,0.23
+fine_as_coarse,True,85.21,0.42,85.39,0.25
+coarse_ensemble,True,86.36,,86.23,
+fine_ensemble,True,77.2,,77.14,
+coarse_without_tta,False,84.29,0.24,,
+fine_without_tta,False,74.43,0.42,,

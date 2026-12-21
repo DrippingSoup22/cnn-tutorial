@@ -1,0 +1,9 @@
+id,question,change,new,reference,coarse_mean,coarse_reference_mean,coarse_difference,coarse_threshold,coarse_verdict,fine_mean,fine_reference_mean,fine_difference,fine_threshold,fine_verdict,kept_or_better
+A1,Does depth hurt a plain network?,plain20 -> plain56: blocks per stage 3 -> 9,02_plain56,02_plain20,40.43,72.93,-32.5,4.5,worse,34.87,58.51,-23.63,0.44,worse,False
+A2,Do shortcuts help a 20-layer network?,plain20 -> resnet20: shortcuts added,02_resnet20,02_plain20,75.37,72.93,2.44,0.88,better,60.46,58.51,1.95,1.33,better,True
+A3,Do shortcuts help a 56-layer network?,plain56 -> resnet56: shortcuts added,02_resnet56,02_plain56,80.22,40.43,39.79,4.46,better,68.52,34.87,33.65,0.98,better,True
+A4,Does depth help a network with shortcuts?,resnet20 -> resnet56: blocks per stage 3 -> 9,02_resnet56,02_resnet20,80.22,75.37,4.85,0.66,better,68.52,60.46,8.06,1.6,better,True
+B1,Does putting batch norm and ReLU before each convolution help?,{'preactivation': True} (pilot pick -),02_preactivation,02_resnet56,80.45,80.22,0.23,0.8,same,68.25,68.52,-0.27,1.14,same,False
+B2,"Is a deeper or wider residual network better, inside the size cap?","{'size': (3, 64)} (pilot pick 3x64)",02_size,02_resnet56,86.65,80.22,6.43,0.73,better,78.95,68.52,10.43,0.98,better,True
+E,Do the shortcuts matter in the final network?,"final network -> its plain twin (residual False), judged as residual vs twin",02_size,02_final_plain_twin,86.65,84.95,1.7,0.81,better,78.95,77.43,1.53,0.64,better,True
+F,Does the final residual network beat chapter 1.5's best plain network (both with TTA)?,chapter 1.5 final -> chapter 2 final,02_size + TTA,15_trivial_augment + TTA,87.53,85.05,2.48,0.7,better,79.74,75.43,4.31,0.63,better,True
