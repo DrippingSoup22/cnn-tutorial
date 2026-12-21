@@ -26,6 +26,7 @@ cnn_tutorial/      the package the chapters use
   plotting.py      image grids, training curves, comparison of experiments
   evaluation.py    the keep/drop rule, starting loss, accuracy of saved models on any split
 chapters/          one jupytext script (.py) per chapter, and the executed notebook (.ipynb)
+book/, index.qmd    the Quarto book: pages, figure helpers, results files (book/data), checks
 tests/             pytest tests of the package
 legacy/            the original notebook
 ```
@@ -78,6 +79,20 @@ does not work here, because it cannot match the venv's Python to a kernel. Chapt
 under a minute when the data is already downloaded. Chapter 1 trains 78 runs, about 70
 minutes on an RTX 5080, chapter 1.5 about 106 runs, about 8 h 40 min, and chapter 2 47 runs, about 8 h with compiled training; because finished runs are cached, executing a chapter again does not
 train again (chapter 1 then takes under a minute).
+
+## The book
+
+The chapters are also written up as a Quarto book (foundations, chapters 1 to 2, a tools page, a glossary) that
+embeds the notebook results: `index.qmd`, `book/*.qmd`, configured in `_quarto.yml`. Numbers come from the
+results files in `book/data/`, which the chapters write. The book never trains: it reads the saved runs, so
+build it after the chapters have been run. It needs Quarto in the project environment
+(`pip install quarto-cli` inside `.venv`).
+
+```bash
+book/build.sh        # copies the notebooks to lab/ and renders the book into _book/
+```
+
+Details are in the appendix "Running the code".
 
 ## Tests
 
