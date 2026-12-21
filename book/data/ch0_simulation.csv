@@ -1,0 +1,9 @@
+quantity,setting,value
+keep_rate,0.0,6.8
+keep_rate,1.0,36.7
+keep_rate,2.0,80.1
+standard_error_points,0.2,0.57
+standard_error_points,0.5,0.71
+standard_error_points,0.8,0.57
+validation_images,0.0,5000.0
+trials,0.0,200000.0

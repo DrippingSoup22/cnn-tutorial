@@ -206,6 +206,7 @@ pd.DataFrame(rows).T
 # This noise is not removed by a larger validation set. We measure it by repeating every experiment with **3 seeds** (a seed fixes the random numbers of one run) and looking at the spread of the results.
 
 # %%
+#| label: ch0-sampling-error
 validation_size = len(validation_indices)
 for accuracy in (0.2, 0.5, 0.8):
     standard_error = math.sqrt(accuracy * (1 - accuracy) / validation_size)
@@ -233,6 +234,7 @@ print(f"one validation image is worth {100 / validation_size:.2f} points here")
 # The cell below shows what that means in practice. It simulates many comparisons in which every run is the true accuracy plus normal noise with the same spread $s$ on both label sets, and counts how often the rule keeps the change.
 
 # %%
+#| label: ch0-rule-simulation
 simulation_generator = np.random.default_rng(0)
 trials = 200_000
 
@@ -269,6 +271,7 @@ for gain in (0, 1, 2):
 # `compute_channel_mean_and_std` works on the `[0, 1]` scale (pixels divided by 255) and accumulates in 64-bit floats for precision.
 
 # %%
+#| label: ch0-channel-statistics
 mean, std = compute_channel_mean_and_std(cifar.train_images[train_indices])
 print("channel mean (R, G, B):", np.round(mean, 4))
 print("channel std  (R, G, B):", np.round(std, 4))
@@ -573,3 +576,24 @@ for label_type in ("coarse", "fine"):
 # - **A harness** that trains on both label sets, reports the kept model and not the best epoch, saves every run and refuses to return results that no longer match their definition.
 #
 # In chapter 1 we use all of this to build a CNN from scratch, one change at a time.
+
+# %% [markdown]
+# ## SAVED NUMBERS
+#
+# The numbers of the rule simulation and of the sampling error are saved to a small CSV file in `book/data/`, which the book pages read.
+# The simulation is run again from the same seed, so it gives the numbers printed above.
+
+# %%
+#| label: ch0-save-results
+from pathlib import Path
+
+BOOK_DATA = Path("book/data") if Path("book").exists() else Path("../book/data")
+BOOK_DATA.mkdir(parents=True, exist_ok=True)
+simulation_generator = np.random.default_rng(0)  # the same seed as above: the same numbers
+rows = [{"quantity": "keep_rate", "setting": gain, "value": round(100 * keep_rate(gain), 1)} for gain in (0, 1, 2)]
+rows += [{"quantity": "standard_error_points", "setting": accuracy,
+          "value": round(100 * math.sqrt(accuracy * (1 - accuracy) / validation_size), 2)} for accuracy in (0.2, 0.5, 0.8)]
+rows += [{"quantity": "validation_images", "setting": 0, "value": validation_size},
+         {"quantity": "trials", "setting": 0, "value": trials}]
+pd.DataFrame(rows).to_csv(BOOK_DATA / "ch0_simulation.csv", index=False)
+print(pd.DataFrame(rows))

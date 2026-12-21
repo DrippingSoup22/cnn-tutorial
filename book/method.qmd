@@ -1,0 +1,145 @@
+---
+title: "The data, and how a change is judged"
+---
+
+```{python}
+#| include: false
+import sys
+sys.path.insert(0, "book")
+import numpy as np
+import pandas as pd
+import bookkit as bk
+import method_figures as mf
+from cnn_tutorial.data import compute_channel_mean_and_std, load_cifar100, split_train_validation
+
+S = bk.read_steps("ch1")
+SIM = pd.read_csv(bk.BOOK_DATA / "ch0_simulation.csv")
+cifar = load_cifar100()
+train_indices, validation_indices = split_train_validation(cifar.train_fine_labels, validation_per_class=50, seed=0)
+counts = mf.split_counts(cifar, train_indices, validation_indices)
+mean, std = compute_channel_mean_and_std(cifar.train_images[train_indices])
+```
+
+## What this page does {.unnumbered}
+
+Every experiment in this book uses the same images and the same way of judging a result. This page describes both:
+the dataset, the one preparation step applied to its pixels, and the rule that decides whether a change to a network
+helped or only looked as if it did. The later pages link here for each of these terms.
+
+## CIFAR-100 {#cifar100}
+
+**CIFAR-100** is a collection of 60,000 small colour photographs, 32 × 32 pixels each [@krizhevsky2009cifar]. Every image
+carries two labels. The **fine label** names one of 100 classes (apple, bicycle, maple tree, ...). The **coarse label**
+names one of 20 groups of five fine classes, such as "fruit and vegetables" or "vehicles 1".
+
+```{python}
+#| fig-alt: "Thirty small photographs in five rows, one row per fine class of the coarse class fruit and vegetables: apple, mushroom, orange, pear and sweet pepper."
+#| classes: no-invert
+coarse = list(cifar.coarse_class_names).index("fruit_and_vegetables")
+mf.coarse_class_photos(cifar, coarse)
+```
+
+```{python}
+names = list(cifar.coarse_class_names)
+mf.hierarchy_table(cifar, [names.index(n) for n in ("fruit_and_vegetables", "vehicles_1", "flowers", "large_natural_outdoor_scenes")])
+```
+
+The two label sets make two tasks, and the coarse one is not the fine one with bigger classes: the groups follow meaning,
+not looks. "Large man-made outdoor things" holds a bridge, a road and a skyscraper. Guessing at random gives 5% on the
+coarse labels and 1% on the fine labels (**chance level**), so every accuracy in the book is read against these two numbers.
+Every model is therefore trained twice, once per label set.
+
+The images are divided into [training, validation and test sets](learning.qmd#splits). The validation set takes the same
+number of images from every class, 50 per fine class, so it is **stratified**: it holds
+`{python} counts['validation'][0]` images of each fine class and `{python} counts['validation'][1]` of each coarse class,
+and the training set `{python} f"{counts['training'][0]:,}"` and `{python} f"{counts['training'][1]:,}"`. The split is made once, with a
+fixed seed, and is identical in every experiment.
+
+## Normalization of the input {#normalization}
+
+A network learns more easily when its inputs are on a similar scale. A pixel value starts between 0 and 1, with an
+average near 0.5 and a spread that differs from channel to channel. **Normalization** subtracts from each colour channel
+its mean and divides by its standard deviation, so that each channel ends with a mean of 0 and a standard deviation of 1.
+The **standard deviation** is the typical distance of a value from the average.
+
+```{python}
+#| fig-alt: "Two histograms of the red channel of the training images. Left, values between 0 and 1 with a mean of about 0.5. Right, the same values after normalization, centred on 0 with a standard deviation of 1."
+mf.normalization_histogram(cifar.train_images[train_indices][:10000], mean, std)
+```
+
+The shape of the histogram does not change; only its position and width do. The mean and the standard deviation are
+computed on the training images only: validation and test images must not influence anything the model uses.
+The subtraction and the division are done by the **first layer of the model**, not by the data loader, so every image
+that enters the network, from any set, goes through the same layer.
+
+::: {.callout-note collapse="true" title="Go deeper: why the layer is inside the model"}
+The layer holds the two statistics as fixed numbers and has nothing to learn. A model that owns its normalization cannot
+be given inputs prepared in two different ways. An earlier project showed the risk: a ResNet was trained on images
+scaled to 0-1 and tested on images normalized for ImageNet, and the lower test score looked like overfitting while part of
+it came from the mismatch. With the layer inside the model, a second place where the preprocessing could differ does not exist.
+:::
+
+## Why a single number is not enough: noise {#noise}
+
+Two models whose scores differ by a fraction of a point are not necessarily different. Two kinds of **noise** blur every comparison.
+
+**Sampling noise.** The validation set is a sample of 5,000 images. A model with a true accuracy of 50% scores slightly
+more or less on another sample of that size. The size of this effect, the standard error, is
+$\sqrt{p(1-p)/n}$ for accuracy $p$ and $n$ images: about `{python} f"{mf.simulation(SIM, 'standard_error_points', 0.5):.1f}"`
+points at 50% accuracy.
+
+**Run-to-run noise.** Training starts from random weights and shows the images in a random order. A **seed** fixes
+these random numbers: the same seed repeats a run, a different seed gives a different run of the same setup.
+
+```{python}
+#| fig-alt: "Left: validation accuracy per epoch of the baseline network on the coarse labels for three seeds; the three curves are close but not identical. Right: the three final scores as dots, spread over a small range."
+finals = mf.seed_curves("01_baseline", "coarse")
+```
+
+The three curves belong to one experiment, the baseline of chapter 1. The final scores differ by
+`{python} f"{max(finals) - min(finals):.1f}"` points although nothing was changed except the seed. A difference smaller than
+that spread cannot be credited to a change. Every experiment is therefore run with three seeds, and the spread is measured.
+
+## The keep/drop rule {#rule}
+
+A change is judged on the mean of its three seeds against the mean of the three seeds before it, on both label sets.
+The **threshold** is twice the pooled standard deviation: the typical seed-to-seed spread of the two experiments, doubled.
+A change is **better** on a label set when the mean difference is above the threshold, **worse** when it is below minus
+the threshold, and the **same** otherwise. It is **Kept** when it is better on at least one label set and worse on none;
+otherwise it is **Dropped**. "Dropped" means "not shown to help here", not "never works".
+
+```{python}
+#| fig-alt: "Two panels with two bell-shaped bands each, grey for the network before a change and blue for the network after it. For the kept change the bands barely overlap and the difference is larger than the red threshold bar. For the dropped change the bands overlap and the difference is smaller than the threshold."
+mf.rule_picture(S, "depth", "cosine", "baseline", "gap")
+```
+
+Each band shows where the validation accuracy of an experiment is likely to fall, given its mean and its standard deviation
+over three seeds. A change that moves the band by more than the red bar is kept. The rule is lenient, not strict: with no
+real effect a change still passes about `{python} f"{mf.simulation(SIM, 'keep_rate', 0):.0f}"`% of the time, and three seeds that
+happen to agree make the threshold small. A real gain of one seed spread is kept only
+`{python} f"{mf.simulation(SIM, 'keep_rate', 1):.0f}"`% of the time. The tables of every step stay visible so that a borderline
+case can be judged directly.
+
+::: {.callout-note collapse="true" title="Go deeper: the formula, the simulation, the t-test"}
+::: {.panel-tabset}
+## How it works
+
+For each label set, with $s$ the sample standard deviation of the three seeds,
+
+$$\text{threshold} = 2\sqrt{\frac{s_\text{new}^2 + s_\text{ref}^2}{2}}.$$
+
+The standard error of a difference of two means of three seeds is about 0.82 $s$, so the threshold is about 2.45 standard
+errors. A $t$ test at the 5% level with 4 degrees of freedom asks for 2.78, so the rule is somewhat more lenient than that test.
+It is a rule of thumb, not a test. Dietterich [-@dietterich1998approximate] compares tests for such comparisons and notes that tests built on one
+validation set miss the variation caused by training itself, which is why the seeds are repeated.
+
+## Experiment
+
+A simulation draws many pairs of experiments whose runs are the true accuracy plus normal noise, applies the rule on two label sets
+and counts how often the change is kept. A true gain of zero, one and two seed spreads is kept
+`{python} f"{mf.simulation(SIM, 'keep_rate', 0):.0f}"`%, `{python} f"{mf.simulation(SIM, 'keep_rate', 1):.0f}"`% and
+`{python} f"{mf.simulation(SIM, 'keep_rate', 2):.0f}"`% of the time.
+
+{{< embed /chapters/00_data.ipynb#ch0-rule-simulation echo=true >}}
+:::
+:::
