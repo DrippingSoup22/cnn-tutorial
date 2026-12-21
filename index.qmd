@@ -73,20 +73,18 @@ numbers also average each test image with its mirror image, a trick explained in
 
 ## Map of the book
 
-Pages marked * are coming; the links will work once they are written.
-
 | Part | Page | In one line |
 |---|---|---|
-| Part 1: Foundations | [How a network learns](book/learning.qmd)* | Pictures as numbers, loss, gradient descent, curves |
-| | [How a CNN sees](book/cnn.qmd)* | Convolution, pooling and what a network is made of |
-| | [The data and how a change is judged](book/method.qmd)* | CIFAR-100, seeds, and the rule for Kept and Dropped |
+| Part 1: Foundations | [How a network learns](book/learning.qmd) | Pictures as numbers, loss, gradient descent, curves |
+| | [How a CNN sees](book/cnn.qmd) | Convolution, pooling and what a network is made of |
+| | [The data and how a change is judged](book/method.qmd) | CIFAR-100, seeds, and the rule for Kept and Dropped |
 | Part 2: A CNN from scratch | [Chapter 1](book/ch1.qmd) | One simple network, changed step by step |
-| Part 3: The training toolkit | [Optimization](book/ch1b-optimization.qmd)* | Optimizer, learning rate, schedule, training length |
-| | [Regularization and data](book/ch1b-regularization.qmd)* | Augmentation, dropout, weight decay and more |
-| | [Inference](book/ch1b-inference.qmd)* | What to do at test time |
-| Part 4: Residual networks | [Chapter 2](book/ch2.qmd)* | Why very deep networks fail, and the shortcut that fixes it |
-| | [Tools at a glance](book/tools.qmd)* | Every tool tested, with its verdict |
-| Appendix | [Running the code](book/running.qmd)*, lab notebooks | Reproduce everything; the full experiment records |
+| Part 3: The training toolkit | [Optimization](book/ch1b-optimization.qmd) | Initialization, batch normalization, learning rate, schedule, size, weight decay |
+| | [Regularization and data](book/ch1b-regularization.qmd) | Dropout, Cutout, TrivialAugment, MixUp and CutMix, averaging the weights |
+| | [Inference](book/ch1b-inference.qmd) | Mirror averaging, the seed ensemble and the final test |
+| Part 4: Residual networks | [Chapter 2](book/ch2.qmd) | Why very deep networks fail, and the shortcut that fixes it |
+| | [Tools at a glance](book/tools.qmd) | Every tool tested, with its verdict |
+| Appendix | [Running the code](book/running.qmd), [glossary](book/glossary.qmd), [references](book/references.qmd), lab notebooks | Reproduce everything, look up a term, read the full experiment records |
 
 ## An honest note
 
