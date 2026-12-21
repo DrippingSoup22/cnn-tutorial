@@ -1,7 +1,7 @@
 # C · Running the code {.unnumbered}
 
 ::: {.page-meta}
-Appendix C · setup, commands and costs · about 6 minutes
+C · setup, commands and costs · about 6 minutes
 :::
 
 Everything in the book can be rerun. This page says what the code is, which commands run it, where the data and the

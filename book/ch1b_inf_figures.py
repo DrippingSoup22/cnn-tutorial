@@ -1,6 +1,6 @@
-"""Figures and small helpers for the chapter 1.5 inference page (book/ch1b-inference.qmd).
+"""Figures and small helpers for section 1.9 of chapter 1 (book/c1-9-after.qmd).
 
-The flip illustration runs the saved final network of chapter 1.5 on the CPU for ONE image. Nothing is trained.
+The flip illustration runs the saved final network of the second pass on the CPU for ONE image. Nothing is trained.
 """
 import os
 
@@ -15,14 +15,14 @@ import bookkit as bk
 from bookkit import BLUE, GREY, ORANGE
 
 TTA_IMAGE_INDEX = 571  # a CHOSEN validation image: the network is wrong on the original and right on the mirror image and the average
-FINAL_RUN = "15_trivial_augment"  # the last kept configuration: the final network of chapter 1.5
+FINAL_RUN = "15_trivial_augment"  # the last kept configuration: the final network of the second pass of chapter 1
 
 
 # ----------------------------------------------------------------------------------- the final network, on one image
 
 
 def _final_model(mean, std):
-    """The chapter 1.5 final network: 4 blocks of 2 convolutions (64, 128, 256, 512) with batch normalization."""
+    """The final network of the second pass: 4 blocks of 2 convolutions (64, 128, 256, 512) with batch normalization."""
     import keras
     from cnn_tutorial.data import build_normalization_layer
     keras.config.set_image_data_format("channels_first")

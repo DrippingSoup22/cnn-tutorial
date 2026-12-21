@@ -1,4 +1,4 @@
-"""Illustrations for the regularization and data page of chapter 1.5 (book/ch1b-regularization.qmd).
+"""Illustrations for sections 1.7 and 1.8 of chapter 1: dropout, the data tools and the memorizing gap (book/c1-7-weights.qmd, c1-8-data.qmd).
 
 Photos come from CIFAR-100 (never trained on here); toy figures use made-up numbers. Nothing here trains a network.
 """

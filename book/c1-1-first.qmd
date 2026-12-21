@@ -27,7 +27,7 @@ the baseline reaches `{python} acc(S, 'baseline', 'fine')`% on the fine labels, 
 
 ::: {.callout-tip title="Before starting"}
 If words like *loss*, *epoch* or *overfitting* are new, [how a network learns](c0-1-learning.qmd) and
-[how a CNN sees](c0-2-cnn.qmd) explain them first, in about ten minutes. The conventions of the chapter (the step template,
+[how a CNN sees](c0-2-cnn.qmd) explain them first, in about ten minutes. The conventions of chapter 1 (the step template,
 Kept and Dropped) are on the [chapter 1 page](c1.qmd).
 :::
 
@@ -41,7 +41,7 @@ of numbers, passes a [dense layer](c0-2-cnn.qmd#dense-head) of 128 units, and en
 probabilities by a [softmax](c0-1-learning.qmd#softmax-loss). It trains with Adam, an optimizer based on
 [gradient descent](c0-1-learning.qmd#gradient-descent), at its default
 [learning rate](c0-1-learning.qmd#learning-rate) for 40 [epochs](c0-1-learning.qmd#batch-epoch), with no tricks.
-Parameter counts on this page are for the network with 100 fine classes, unless stated otherwise.
+Parameter counts in this section are for the network with 100 fine classes, unless stated otherwise.
 
 **Why start here.** Every later step is a change *to this network*. A strong start
 would hide which part did the work. A weak, simple baseline gives every improvement
@@ -60,7 +60,7 @@ bk.network_diagram(config, None, title="Step 0 · the baseline network")
 bk.annotated_curve("01_baseline")
 ```
 
-This is the most important picture of the chapter. The orange line is the accuracy on the
+This is the most important picture of chapter 1. The orange line is the accuracy on the
 images the network trains on, the blue line on 5,000 images it never trains on. Both rise at the start: the
 network is learning real patterns. After about eight epochs the blue line stops rising and then falls, while
 the orange keeps climbing towards 96%. The network has started to **memorize** the training images instead of
@@ -76,7 +76,7 @@ bk.result_strip(S, "baseline")
 ## How it works
 
 The whole network is a list of layers. A *configuration* is a small dictionary (widths, head, dropout,
-...) and every step of this chapter changes exactly one entry of it. The function below builds the
+...) and every step of chapter 1 changes exactly one entry of it. The function below builds the
 network from a configuration (the code is the one of the lab notebook, without its docstring and comments):
 
 ```python
@@ -120,8 +120,8 @@ final-epoch one, not the best epoch, because the best epoch is only known after 
 
 The notebook prints, for the baseline, `{python} parameters(S, 'baseline', 'coarse')` parameters (coarse labels) and
 `{python} parameters(S, 'baseline')` (fine labels), and a validation accuracy of `{python} acc(S, 'baseline', 'coarse')`% (coarse) and
-`{python} acc(S, 'baseline', 'fine')`% (fine). The training harness (data loaders, the saving of runs, the plots) is not shown here. It is in the
-[chapter 1 notebook](../lab/01_cnn_from_scratch.html#step-0-baseline), with all code and prose.
+`{python} acc(S, 'baseline', 'fine')`% (fine). The training harness (data loaders, the saving of runs, the plots) is not shown here. It is in
+[Notebook 01, section "Baseline"](../lab/01_cnn_from_scratch.html#step-0-baseline) (the notebook's own step 0), with all code and prose.
 :::
 :::
 
@@ -175,7 +175,7 @@ the validation accuracy rises by `{python} pp(S, 'depth', 'coarse')` points (coa
 
 {{< embed /chapters/01_cnn_from_scratch.ipynb#ch1-step-depth echo=true >}}
 
-Notebook section: [chapter 1 notebook, step 1](../lab/01_cnn_from_scratch.html#step-1-depth).
+See [Notebook 01, section "Depth"](../lab/01_cnn_from_scratch.html#step-1-depth) (the notebook's own step 1).
 :::
 :::
 
@@ -231,7 +231,7 @@ starting-loss check of step 0 was repeated (printed in the cell below).
 
 {{< embed /chapters/01_cnn_from_scratch.ipynb#ch1-step-gap echo=true >}}
 
-Notebook section: [chapter 1 notebook, step 2](../lab/01_cnn_from_scratch.html#step-2-global-average-pooling).
+See [Notebook 01, section "Global average pooling"](../lab/01_cnn_from_scratch.html#step-2-global-average-pooling) (the notebook's own step 2).
 :::
 :::
 
@@ -241,4 +241,6 @@ Notebook section: [chapter 1 notebook, step 2](../lab/01_cnn_from_scratch.html#s
 - A third block (step 1) and global average pooling (step 2) were kept; most of the weights of the baseline sat in one dense layer after the flatten.
 - A smaller head memorizes less, which leaves room for the next steps to make the network learn faster.
 
-Next: [1.2 Learning faster?](c1-2-learning.qmd)
+::: {.next-section}
+Next: [1.2 Learning faster?](c1-2-learning.qmd). The next section asks whether standard tools make the small network learn faster.
+:::

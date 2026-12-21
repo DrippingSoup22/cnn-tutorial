@@ -30,10 +30,7 @@ Chapter 1 · section 6 of 10 · steps 16 to 18 · about 10 minutes
 
 Section 1.5 restarted the network and kept batch normalization and a learning rate of 0.002. This section changes how long the network trains, how the learning rate moves during training, and how big the network is. The questions are whether more epochs help on their own, whether a schedule makes them pay off, and how much room the network gets inside the size cap. The size step gives the largest single gain of the second pass, and it brings back a problem that the next section has to deal with: memorizing the training images.
 
-::: {.callout-tip title="Before starting"}
-The pilot plots (a teal dot is the picked value, blue the others) are explained in [how a change is judged](c0-4-rule.qmd#pilots).
-Words like *epoch* and *overfitting* are in [how a network learns](c0-1-learning.qmd).
-:::
+Pilots and the rule: [section 0.4](c0-4-rule.qmd#pilots).
 
 ## Step 16 · training longer <span class="verdict verdict-kept">Kept</span> {#step-epochs}
 
@@ -76,7 +73,7 @@ step is kept anyway.
 
 {{< embed /chapters/01b_training_toolkit.ipynb#ch15-step-epochs echo=true >}}
 
-Notebook section: [Step 4: epochs (a protocol change)](../lab/01b_training_toolkit.html#step-4-epochs-a-protocol-change).
+See [Notebook 01b, section "Epochs (a protocol change)"](../lab/01b_training_toolkit.html#step-4-epochs-a-protocol-change) (the notebook's own step 4).
 :::
 :::
 
@@ -123,7 +120,7 @@ Both gains are clearly beyond the noise (`{python} pp(S, 'schedule', 'coarse')` 
 
 ::: {.forward-note}
 **Back from the first pass.** The cosine schedule was [dropped in section 1.2](c1-2-learning.qmd#step-cosine) at 40 epochs, with the guess that a schedule
-pays off when the network has stopped improving or the training is long. Here the budget is long (Step 16) and a plateau has just been
+pays off when the network has stopped improving or the training is long. Here the budget is long (step 16) and a plateau has just been
 seen, and the verdict has changed. That is consistent with the guess made there; this was not tested separately.
 :::
 
@@ -151,8 +148,8 @@ The change: `schedule` goes from `"constant"` to `("cosine", pick)`. First, the 
 
 {{< embed /chapters/01b_training_toolkit.ipynb#ch15-step-schedule echo=true >}}
 
-Caveat: the 5 warmup epochs are kept for the optimizer step (Step 20) without being tested again. Notebook section:
-[Step 5: cosine schedule with warmup (second look)](../lab/01b_training_toolkit.html#step-5-cosine-schedule-with-warmup-second-look).
+Caveat: the 5 warmup epochs are kept for the optimizer step (step 20) without being tested again. See
+[Notebook 01b, section "Cosine schedule with warmup (second look)"](../lab/01b_training_toolkit.html#step-5-cosine-schedule-with-warmup-second-look) (the notebook's own step 5).
 :::
 :::
 
@@ -214,16 +211,18 @@ schedule that was kept.
 
 {{< embed /chapters/01b_training_toolkit.ipynb#ch15-step-size echo=true >}}
 
-Caveat: a one-seed pick at the edge of the grid. Notebook section:
-[Step 6: network size](../lab/01b_training_toolkit.html#step-6-network-size).
+Caveat: a one-seed pick at the edge of the grid. See
+[Notebook 01b, section "Network size"](../lab/01b_training_toolkit.html#step-6-network-size) (the notebook's own step 6).
 :::
 :::
 
-## Key points
+## Key points {.unnumbered}
 
 - Training for 100 instead of 40 epochs at a constant rate gave no gain beyond the noise; it became the new protocol anyway.
 - A cosine schedule with a 5-epoch warmup is the largest gain among the optimization steps, because it makes the long budget pay off.
 - Network size gives the largest single gain of the second pass, at the edge of the size cap.
 - The bigger network memorizes the training images, which sets up the tools of the next section.
 
-Next: [1.7 Weights, optimizer and dropout](c1-7-weights.qmd)
+::: {.next-section}
+Next: [1.7 Weights, optimizer and dropout](c1-7-weights.qmd). The next section asks how much of the memorizing gap weight decay, SGD and dropout close.
+:::

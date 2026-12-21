@@ -110,7 +110,7 @@ fast. The other is simpler: the average starts from the random initial weights w
 $0.999^{351}$ = `{python} f"{0.999 ** 351:.2f}"` of it is still the initial weights after the first epoch, and about
 `{python} f"{0.999 ** 1000:.2f}"` after 1,000 updates.
 
-Notebook section: [STEP 13: EXPONENTIAL MOVING AVERAGE OF THE WEIGHTS](../lab/01b_training_toolkit.html#step-13-exponential-moving-average-of-the-weights) (the notebook keeps its own step numbers).
+See [Notebook 01b, section "Exponential moving average of the weights"](../lab/01b_training_toolkit.html#step-13-exponential-moving-average-of-the-weights) (the notebook's own step 13).
 :::
 :::
 
@@ -191,7 +191,7 @@ the "inference" category; the multi-crop version was not tested.
 
 {{< embed /chapters/01b_training_toolkit.ipynb#ch15-final-tta echo=true >}}
 
-Notebook section: [STEP 14: TEST-TIME AUGMENTATION](../lab/01b_training_toolkit.html#step-14-test-time-augmentation) (the notebook keeps its own step numbers).
+See [Notebook 01b, section "Test-time augmentation"](../lab/01b_training_toolkit.html#step-14-test-time-augmentation) (the notebook's own step 14).
 :::
 :::
 
@@ -237,12 +237,12 @@ used together. The more different the mistakes, the bigger the gain; networks th
 
 {{< embed /chapters/01b_training_toolkit.ipynb#ch15-final-ensemble echo=true >}}
 
-Notebook section: [STEP 15: ENSEMBLE OF THE SEEDS (AN EXTRA)](../lab/01b_training_toolkit.html#step-15-ensemble-of-the-seeds-an-extra) (the notebook keeps its own step numbers).
+See [Notebook 01b, section "Ensemble of the seeds (an extra)"](../lab/01b_training_toolkit.html#step-15-ensemble-of-the-seeds-an-extra) (the notebook's own step 15).
 :::
 :::
 
 
-## Key points
+## Key points {.unnumbered}
 
 - The moving average of the weights (step 25) was dropped: with a cosine schedule that ends at zero, the weights are quiet at the end and the average adds nothing, as expected before the run, and it costs time.
 - The mirror average (step 26) was kept: `{python} signed('gain_prediction', 'coarse')` points (coarse) and `{python} signed('gain_prediction', 'fine')` points (fine) with no training, at the price of a second pass through the network for every prediction.
@@ -250,5 +250,5 @@ Notebook section: [STEP 15: ENSEMBLE OF THE SEEDS (AN EXTRA)](../lab/01b_trainin
 - The cheapest gain of the second pass is therefore the one that comes after training.
 
 ::: {.next-section}
-Next: [1.10 Chapter 1 in review](c1-10-review.qmd)
+Next: [1.10 Chapter 1 in review](c1-10-review.qmd). The next section asks what the whole chapter showed, and what the test set says.
 :::

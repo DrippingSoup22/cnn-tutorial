@@ -2,7 +2,9 @@
 
 Quarto ignores an `.ipynb` that has a jupytext `.py` of the same name next to it, so the notebooks in `chapters/`
 cannot be listed in the book directly. The copies in `lab/` are generated (not committed); pages still embed
-cells from `chapters/*.ipynb`. Each copy gets a title and, as its first cell, a banner that says it is a raw record.
+cells from `chapters/*.ipynb`. Each copy gets a title (an unnumbered first heading, so Quarto adds no "Appendix A —" prefix that would clash with the
+book's appendix letters), `search: false` (the raw notebooks stay out of the search results) and a banner that says it is a raw
+record. The notebook's own duplicate top heading is dropped from the copy.
 """
 import json
 from pathlib import Path
@@ -27,8 +29,15 @@ root = Path(__file__).resolve().parent.parent
 (root / "lab").mkdir(exist_ok=True)
 for path in sorted((root / "chapters").glob("*.ipynb")):
     notebook = json.loads(path.read_text())
-    front_matter = {"cell_type": "raw", "metadata": {}, "source": [f'---\ntitle: "{TITLES.get(path.stem, path.stem)}"\n---\n']}
+    front_matter = {"cell_type": "raw", "metadata": {}, "source": ["---\nsearch: false\n---\n"]}
+    title = {"cell_type": "markdown", "metadata": {}, "source": [f"# {TITLES.get(path.stem, path.stem)} {{.unnumbered}}"]}
     banner = {"cell_type": "markdown", "metadata": {},
               "source": [BANNER.format(links=BOOK_LINKS.get(path.stem, "see the chapters"))]}
-    notebook["cells"] = [front_matter, banner, *notebook["cells"]]
+    cells = notebook["cells"]
+    if cells and cells[0]["cell_type"] == "markdown":
+        # drop the notebook's own first line (its H1, "CNN TUTORIAL: ..."): the page title above already names the notebook
+        source = "".join(cells[0]["source"])
+        if source.startswith("# "):
+            cells[0]["source"] = source.split("\n", 1)[1].lstrip("\n") if "\n" in source else ""
+    notebook["cells"] = [front_matter, title, banner, *cells]
     (root / "lab" / path.name).write_text(json.dumps(notebook, indent=1))

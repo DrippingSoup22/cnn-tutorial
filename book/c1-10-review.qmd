@@ -132,12 +132,31 @@ The catalog lists each tool considered, where it was tested and the verdict; the
 #| echo: false
 from IPython.display import Markdown, display
 lines = ["| tool | category | where tested | verdict |", "|---|---|---|---|"]
-# the catalog is a lab record; two strings are rephrased for the page
-FIXES = {"chapter 0": "the data and method page",
-         "made for small batches; ours is 128": "made for small batches, and the batches here have 128 images",
-         "on the 1.97M network": "on a larger size-pilot network"}
+# the catalog is a lab record; its notebook step numbers and old unit names become book steps
+import re
+FIXES = {"made for small batches; ours is 128": "made for small batches, and the batches here have 128 images",
+         "on the 1.97M network": "on a larger size-pilot network",
+         "re-tuned in step 6": "re-tuned in step 18",
+         "cousins of step 9": "cousins of step 21",
+         "in chapter 1": "in the first pass"}
+FIRST_PASS = {"Batch normalization": 3, "Learning rate": 4, "Cosine schedule": 5, "Network size": "6 and 7",
+              "Weight decay": 11, "Dropout": 10, "Input normalization": None}
+def book_step(match):
+    return f"step {int(match.group(1)) + 12}"
+def where(tool, text):
+    first = next((n for key, n in FIRST_PASS.items() if tool.startswith(key)), None)
+    both = re.fullmatch(r"chapter 1; step (\d+) here", text)
+    if both:
+        return f"step {int(both.group(1)) + 12} (first pass: step {first})"
+    if text == "chapter 0":
+        return "section 0.3"
+    if text == "chapter 1":
+        steps = {"Crop and flip augmentation": 8, "Label smoothing": 9, "Global average pooling": 2, "Depth and width": "1 and 7"}
+        return f"first pass (step {steps[tool]})"
+    return re.sub(r"^step (\d+)$", book_step, text)
 for _, row in T.iterrows():
     cells = [str(row[c]) for c in ("tool", "category", "where tested", "verdict")]
+    cells[2] = where(row["tool"], cells[2])
     for old, new in FIXES.items():
         cells = [cell.replace(old, new) for cell in cells]
     lines.append("| " + " | ".join(cells) + " |")
@@ -145,7 +164,7 @@ display(Markdown("\n".join(lines)))
 ```
 :::
 
-## Key points
+## Key points {.unnumbered}
 
 - The final network of the second pass reaches `{python} f('coarse', 'test_mean')`% (coarse) and `{python} f('fine', 'test_mean')`% (fine) on the test set, `{python} signed('test_gain_over_chapter1', 'coarse')` and `{python} signed('test_gain_over_chapter1', 'fine')` points over the network of section 1.4; the test score agrees with the validation score.
 - Most of the gain came from the network size and the optimization; the data tools and the prediction added about one point each.
@@ -153,5 +172,5 @@ display(Markdown("\n".join(lines)))
 - The size cap now binds and plain stacks of convolutions get harder to train as they deepen, so chapter 2 changes the network with residual connections.
 
 ::: {.next-section}
-Next: [Chapter 2 · Residual networks](c2.qmd)
+Next: [Chapter 2 · Residual networks](c2.qmd). Chapter 2 asks whether residual connections let a deeper network beat the plain one.
 :::

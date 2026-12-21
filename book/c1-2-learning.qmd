@@ -29,13 +29,13 @@ Chapter 1 · section 2 of 10 · steps 3 to 5 · about 9 minutes
 After step 2 the network no longer memorizes, but it learns slowly. This section tries three standard ways to speed up or
 steady the training: batch normalization (step 3), a higher learning rate (step 4) and a cosine schedule (step 5). Each is
 judged by the same rule as before. The answer is useful because it is negative: all three are dropped here, and the
-section says why that does not make them bad ideas. Each returns in the second pass of the chapter, on a larger network,
+section says why that does not make them bad ideas. Each returns in the second pass of chapter 1, on a larger network,
 with a different verdict.
 
 
 ## Step 3 · batch normalization <span class="verdict verdict-dropped">Dropped</span> {#step-batch-norm}
 
-**What it is.** After step 2 the network no longer overfits but learns slowly. Numbers passing through a deep
+**What it is.** Numbers passing through a deep
 network can drift to very large or very small values, which makes the learning steps awkward.
 **Batch normalization** fixes this after each convolution: for every channel it recentres the values of the
 current batch of images to mean 0 and spread 1, then lets the network learn its own scale and shift. It works
@@ -70,8 +70,8 @@ The network does learn faster at first, but it ends at `{python} acc(S, 'batch_n
 
 ::: {.forward-note}
 **Forward note.** Batch normalization is not a bad idea, only one that did not help on this small network and
-this short budget. It comes back in the second pass, [section 1.5](c1-5-start.qmd#step-batch-norm) (step 14), on this chapter's final
-network, about `{python} f"{S15.loc['start', 'parameters_fine'] / S.loc['gap', 'parameters_fine']:.0f}"` times larger,
+this short budget. It comes back in the second pass, [section 1.5](c1-5-start.qmd#step-batch-norm) (step 14), on the final
+network of the first pass, about `{python} f"{S15.loc['start', 'parameters_fine'] / S.loc['gap', 'parameters_fine']:.0f}"` times larger,
 at the same 40 epochs, and is kept there: `{python} kept_words('batch_norm')`.
 :::
 
@@ -93,8 +93,8 @@ image width, so the notebook passes `axis=1` and asserts it.
 {{< embed /chapters/01_cnn_from_scratch.ipynb#ch1-step-batch-norm echo=true >}}
 
 The notebook's guess, not a tested fact: a network that learns faster also starts to memorize sooner. The curve
-zigzags from epoch to epoch and the previous step catches up. Notebook section:
-[chapter 1 notebook, step 3](../lab/01_cnn_from_scratch.html#step-3-batch-normalization).
+zigzags from epoch to epoch and the previous step catches up. See
+[Notebook 01, section "Batch normalization"](../lab/01_cnn_from_scratch.html#step-3-batch-normalization) (the notebook's own step 3).
 :::
 :::
 
@@ -156,8 +156,8 @@ The step itself, with three seeds:
 
 {{< embed /chapters/01_cnn_from_scratch.ipynb#ch1-step-learning-rate echo=true >}}
 
-Caveat: the value came from a one-seed pilot and another seed might have picked differently. Notebook section:
-[chapter 1 notebook, step 4](../lab/01_cnn_from_scratch.html#step-4-learning-rate).
+Caveat: the value came from a one-seed pilot and another seed might have picked differently. See
+[Notebook 01, section "Learning rate"](../lab/01_cnn_from_scratch.html#step-4-learning-rate) (the notebook's own step 4).
 :::
 :::
 
@@ -219,7 +219,7 @@ rises slowly from zero).
 
 {{< embed /chapters/01_cnn_from_scratch.ipynb#ch1-step-cosine echo=true >}}
 
-Notebook section: [chapter 1 notebook, step 5](../lab/01_cnn_from_scratch.html#step-5-cosine-schedule).
+See [Notebook 01, section "Cosine schedule"](../lab/01_cnn_from_scratch.html#step-5-cosine-schedule) (the notebook's own step 5).
 :::
 :::
 
@@ -229,4 +229,6 @@ Notebook section: [chapter 1 notebook, step 5](../lab/01_cnn_from_scratch.html#s
 - "Dropped" means not shown to help here. The same tools are kept in the second pass (sections 1.5 and 1.6), where the network and the budget are different.
 - A pilot (a quick one-seed trial) chose the learning rate before the three-seed test; see [section 0.4](c0-4-rule.qmd#pilots).
 
-Next: [1.3 A bigger network and augmentation](c1-3-bigger.qmd)
+::: {.next-section}
+Next: [1.3 A bigger network and augmentation](c1-3-bigger.qmd). The next section asks whether more convolutions, wider layers and more varied images help.
+:::

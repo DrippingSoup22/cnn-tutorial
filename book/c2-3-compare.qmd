@@ -24,11 +24,11 @@ SPD = fig.read_speed()
 FIN = fig.read_final_table()
 ```
 
-## Is the final network better than chapter 1's final network, and why? <span class="verdict verdict-start">Comparison</span> {#step-final}
+## Question 5 · Is the final network better than chapter 1's final network, and why? <span class="verdict verdict-start">Comparison</span> {#step-final}
 
 **What it is.** The final network is the residual network of the last step: three stages of 3 blocks, base width 64,
 option A shortcuts, 19 convolutions and one dense layer. The parameter cap of chapter 1 holds, but its limit of 9 convolutions does not (see
-[question 4](c2-2-build.qmd#step-deeper-wider)). It is compared with the final network of chapter 1, the best plain network that fits the cap. Both are predicted with the mirror average, which is a tool of [chapter 1](c1-9-after.qmd#step-tta) (step 26)
+[question 4](c2-2-build.qmd#step-deeper-wider)). It is compared with the final network of chapter 1, the best plain network that fits the cap. Both are predicted with the mirror average, which is a tool of [section 1.9](c1-9-after.qmd#step-tta) (step 26)
 used unchanged.
 
 **Why compare.** A comparison with the previous best is the test of the whole chapter: depth and shortcuts were
@@ -176,10 +176,12 @@ that the decisions of the chapter inflated the validation numbers.
 - Pre-activation was tested at 56 layers only, and projection shortcuts, bottleneck blocks, very deep thin networks and
   dropout inside blocks were not tested; they are listed in the [catalog of tools](appendix-tools.qmd).
 
-## Key points
+## Key points {.unnumbered}
 
 - The residual network beats the final network of chapter 1 on both label sets, with fewer parameters and a longer epoch.
 - Against its plain twin the shortcuts still help at 20 layers, but far less than at 56; the rest of the gain comes from layout, depth and width together.
 - The test set was touched once, and it agrees with validation, so the decisions of the chapter did not inflate the numbers.
 
-Next: [Appendix A, tools at a glance](appendix-tools.qmd)
+::: {.next-section}
+Next: [A · Tools at a glance](appendix-tools.qmd). The appendix lists every tool of chapter 1 with its verdict in one table.
+:::

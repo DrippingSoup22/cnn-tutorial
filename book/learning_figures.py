@@ -1,4 +1,4 @@
-"""Teaching figures for the page "How a network learns" (book/learning.qmd). Nothing here trains a network.
+"""Teaching figures for the page "How a network learns" (book/c0-1-learning.qmd). Nothing here trains a network.
 
 Toy figures are drawn with made-up numbers on purpose (they show an idea); the two real curves come from
 the saved histories through `bookkit._history`.

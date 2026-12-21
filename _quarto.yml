@@ -2,6 +2,7 @@ project:
   type: book
   output-dir: _book
   execute-dir: project
+  post-render: book/post_render.py
 
 book:
   title: "Training CNNs, one change at a time"
@@ -64,6 +65,7 @@ format:
     code-copy: true
     smooth-scroll: true
     fig-align: center
+    lightbox: true
     number-sections: false
     css: book/styles.css
     callout-appearance: simple

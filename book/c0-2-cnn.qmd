@@ -209,11 +209,13 @@ The numbered badges show which section above explains which part of the baseline
 cf.annotated_baseline()
 ```
 
-## Key points
+## Key points {.unnumbered}
 
 - A convolution slides a small filter over the image and scores how well each patch matches it; the result is a feature map.
 - ReLU keeps positive scores and sets the others to zero; max pooling halves the map and keeps the strongest value of each patch.
 - Each later value sees a larger part of the image (its receptive field), so deeper layers can recognize larger shapes.
 - Flatten and the dense layers turn the final maps into one probability per class; most of the weights sit in the head.
 
-Next: [0.3 The data and its preparation](c0-3-data.qmd).
+::: {.next-section}
+Next: [0.3 The data and its preparation](c0-3-data.qmd). The next section asks what the images are and how they are prepared and loaded.
+:::

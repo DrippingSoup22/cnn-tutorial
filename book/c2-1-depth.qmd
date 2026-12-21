@@ -12,10 +12,13 @@ removes the problem (it does). Both questions repeat results of the residual-net
 of this book; neither ends in a keep or drop decision, so both are labelled **Demonstration**. The next section builds on the
 56-layer residual network found here.
 
+Differences are computed from unrounded means, so one can differ by 0.1 from the subtraction of two printed accuracies. Each question
+below has the same parts as before: what it is, why it is used, why this and not something else, what it did here, and a closed
+**Go deeper** box that can be skipped.
+
 ::: {.callout-tip title="Before starting"}
 [Batch normalization](c1-2-learning.qmd#step-batch-norm) (BN), [global average pooling](c1-1-first.qmd#step-gap) and the
-[depth step](c1-1-first.qmd#step-depth) are introduced in chapter 1. Words such as *convolution*, *feature map* or *overfitting* are
-explained in [0.1](c0-1-learning.qmd) and [0.2](c0-2-cnn.qmd).
+[depth step](c1-1-first.qmd#step-depth) are introduced in chapter 1.
 :::
 
 ```{python}
@@ -30,7 +33,7 @@ N = fig.read_networks()
 CMP = fig.read_comparisons()
 ```
 
-## Does depth hurt a plain network? <span class="verdict verdict-start">Demonstration</span> {#step-plain-depth}
+## Question 1 · Does depth hurt a plain network? <span class="verdict verdict-start">Demonstration</span> {#step-plain-depth}
 
 **What it is.** A **plain network** has nothing between its input and its output except layers: the signal
 crosses every layer in turn. The layout is the CIFAR layout of the residual-network paper:
@@ -109,7 +112,7 @@ Notebook sections: [the four comparisons](../lab/02_resnet.html#the-four-compari
 :::
 :::
 
-## Do shortcuts fix it? <span class="verdict verdict-start">Demonstration</span> {#step-shortcuts}
+## Question 2 · Do shortcuts fix it? <span class="verdict verdict-start">Demonstration</span> {#step-shortcuts}
 
 **What it is.** A **residual connection**, or **shortcut**, adds the input of a block to the output of its two
 convolutions. A plain block computes `F(x)`, the result of its layers. A residual block computes `x + F(x)`: the layers
@@ -252,10 +255,12 @@ Notebook sections: [the shortcut where the shape changes](../lab/02_resnet.html#
 :::
 :::
 
-## Key points
+## Key points {.unnumbered}
 
 - A plain network of 56 layers is much worse than one of 20, even on the training images: this is the degradation problem, not overfitting.
 - A residual connection adds the input of a block to its output, so that the block only learns a correction; option A adds no parameter.
 - With shortcuts the 56-layer network is the best of the four, so depth pays; the two plain networks lose, the deeper one by far.
 
-Next: [2.2 Building the final network](c2-2-build.qmd)
+::: {.next-section}
+Next: [2.2 Building the final network](c2-2-build.qmd). The next section asks whether a rearranged block helps and whether the network should be deeper or wider.
+:::

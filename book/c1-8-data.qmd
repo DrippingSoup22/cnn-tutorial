@@ -28,12 +28,7 @@ def seconds(step):
 Chapter 1 · section 8 of 10 · steps 22 to 24 · about 13 minutes
 :::
 
-The network of section 1.7 still memorizes, even with weight decay and dropout. This section changes what the network is shown instead: a part of each
-training image is erased (Cutout), each image gets one random alteration (TrivialAugment), or two images are blended
-(MixUp and CutMix). Together these are **data augmentation**, introduced in [section 1.3](c1-3-bigger.qmd#step-augmentation) with two mild
-alterations, a small shift and a mirror image; the alterations here are stronger. The question is whether they close more of
-the gap between the images the network trains on and new ones, and each is judged by the [keep/drop rule](c0-4-rule.qmd#rule)
-like every step before. The network at the start is the one of [weight decay](c1-7-weights.qmd#step-weight-decay) with
+The network of section 1.7 still memorizes. This section changes what the network is shown: a part of each training image is erased (Cutout), each image gets one random alteration (TrivialAugment), or two images are blended (MixUp and CutMix). These are stronger kinds of the **data augmentation** of [section 1.3](c1-3-bigger.qmd#step-augmentation). The question is whether they close more of the gap between the images the network trains on and new ones. The network at the start is the one of [weight decay](c1-7-weights.qmd#step-weight-decay) with
 `{python} parameters(S, 'weight_decay')` parameters, at `{python} acc(S, 'weight_decay', 'coarse')`% (coarse) and
 `{python} acc(S, 'weight_decay', 'fine')`% (fine) on the validation images; dropout (step 21) was dropped, so it is not part of it.
 
@@ -43,10 +38,7 @@ like every step before. The network at the start is the one of [weight decay](c1
 | 23 | TrivialAugment | the input: each training image gets one random alteration |
 | 24 | MixUp and CutMix | the input and the labels: two images and their labels are blended |
 
-::: {.callout-tip title="Before starting"}
-Every step has the same parts as in the other sections: what it is, why it is used, why it and not something else, what it did here, and a closed box
-for the details. The word **pilot** (a quick one-seed trial that picks a setting) is explained in [section 0.4](c0-4-rule.qmd#pilots).
-:::
+Pilots and the rule: [section 0.4](c0-4-rule.qmd#pilots).
 
 ## Step 22 · Cutout <span class="verdict verdict-kept">Kept</span> {#step-cutout}
 
@@ -63,7 +55,7 @@ fig.cutout_examples()
 
 **Why people use it.** It simulates an object that is partly hidden, which happens in real photos, and it costs
 nothing: no new layer and almost no time [@devries2017cutout]. Compared with the shift and mirror of
-[chapter 1](c1-3-bigger.qmd#step-augmentation), it removes information instead of only moving it.
+[section 1.3](c1-3-bigger.qmd#step-augmentation), it removes information instead of only moving it.
 
 **Why this and not something else.** Dropout switches off units inside the network; Cutout switches off pieces of the
 input, and a missing piece of the picture stays missing in every later layer. MixUp and CutMix (step 24) fill the
@@ -116,7 +108,7 @@ fig.pilot_bars(["cutout"], {"cutout": "pilot: side of the square (pixels)"})
 
 {{< embed /chapters/01b_training_toolkit.ipynb#ch15-step-cutout echo=true >}}
 
-Notebook section: [STEP 10: CUTOUT](../lab/01b_training_toolkit.html#step-10-cutout) (the notebook keeps its own step numbers).
+See [Notebook 01b, section "Cutout"](../lab/01b_training_toolkit.html#step-10-cutout) (the notebook's own step 10).
 :::
 :::
 
@@ -188,7 +180,7 @@ The change: `trivial_augment` goes from `False` to `True`. There is no pilot and
 
 In the curves the validation accuracy is behind the grey line for most of the run and catches up in the last 15 epochs
 or so. A guess, not tested: a network trained on harder images learns more slowly, so the budget of 100 epochs may hold
-it back. Notebook section: [STEP 11: TRIVIALAUGMENT](../lab/01b_training_toolkit.html#step-11-trivialaugment) (the notebook keeps its own step numbers).
+it back. See [Notebook 01b, section "TrivialAugment"](../lab/01b_training_toolkit.html#step-11-trivialaugment) (the notebook's own step 11).
 :::
 :::
 
@@ -260,7 +252,7 @@ v2.MixUp(alpha=1.0, num_classes=K)     # or v2.CutMix(alpha=1.0, num_classes=K)
 
 ## Experiment
 
-The change: `mixing` goes from `None` to the pick. Label smoothing from chapter 1 stays on, so the labels are soft twice: [label smoothing](c1-4-finish.qmd#step-label-smoothing) already replaces the hard "100% this class" by a slightly softer target, and the mixing softens it again.
+The change: `mixing` goes from `None` to the pick. Label smoothing from the first pass (step 9) stays on, so the labels are soft twice: [label smoothing](c1-4-finish.qmd#step-label-smoothing) already replaces the hard "100% this class" by a slightly softer target, and the mixing softens it again.
 The pilot compared the two methods:
 
 ```{python}
@@ -279,10 +271,19 @@ Why it may struggle here: three guesses, none tested.
    longer budget.
 3. MixUp is stacked on Cutout and TrivialAugment, so three data tools act at once.
 
-Notebook section: [STEP 12: MIXING IMAGES AND LABELS](../lab/01b_training_toolkit.html#step-12-mixing-images-and-labels) (the notebook keeps its own step numbers).
+See [Notebook 01b, section "Mixing images and labels"](../lab/01b_training_toolkit.html#step-12-mixing-images-and-labels) (the notebook's own step 12).
 :::
 :::
 
+
+## What the data tools gave
+
+The figure shows the change of the five steps of sections 1.7 to 1.9 against their references (dropout, step 21, belongs to section 1.7; the moving average, step 25, to section 1.9), with the [noise band](c0-4-rule.qmd#rule) around zero: a step counts only when its marker leaves the band. Of the five steps, two were kept (Cutout and TrivialAugment) and three dropped (dropout, MixUp and the moving average).
+
+```{python}
+#| fig-alt: "For each of the five steps, the change in validation accuracy against its reference for coarse and fine labels, as a marker with a grey noise band around zero. Cutout is kept and above the band on both label sets, TrivialAugment is kept on the coarse labels, and the other three are dropped, MixUp far below the band."
+fig.summary_changes(S, ["dropout", "cutout", "trivial_augment", "mixing", "ema"])
+```
 
 ## The training gap after the data tools
 
@@ -294,7 +295,10 @@ fig.train_vs_validation({"after weight decay": "15_weight_decay", "after Cutout"
                          "after TrivialAugment": "15_trivial_augment"})
 ```
 
-## Key points
+The network leaving this section is the one of weight decay, with Cutout and TrivialAugment in the training pipeline. It
+reaches `{python} acc(S, 'trivial_augment', 'coarse')`% and `{python} acc(S, 'trivial_augment', 'fine')`% on the validation images.
+
+## Key points {.unnumbered}
 
 - Cutout (step 22) and TrivialAugment (step 23) were kept, the latter by the narrowest margin; MixUp (step 24) was dropped because it was clearly worse.
 - Together the kept data tools add `{python} f"{SUMMARY.loc['gain_data', 'coarse']:.1f}"` points (coarse) and `{python} f"{SUMMARY.loc['gain_data', 'fine']:.1f}"` points (fine), much less than the network and the optimization gave in sections 1.5 to 1.7.
@@ -302,5 +306,5 @@ fig.train_vs_validation({"after weight decay": "15_weight_decay", "after Cutout"
 - A tool can pay little even where it is meant to help: MixUp, reported to help in its paper, lost points here, and the setup (strong weight decay, label smoothing, 100 epochs) may be the reason; this was not tested.
 
 ::: {.next-section}
-Next: [1.9 After training](c1-9-after.qmd)
+Next: [1.9 After training](c1-9-after.qmd). The next section asks what can still be gained from the trained network at prediction time.
 :::

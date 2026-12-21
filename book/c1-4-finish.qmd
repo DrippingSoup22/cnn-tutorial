@@ -75,7 +75,7 @@ visibly narrow, so why it helps is unclear.
 
 {{< embed /chapters/01_cnn_from_scratch.ipynb#ch1-step-label-smoothing echo=true >}}
 
-Notebook section: [chapter 1 notebook, step 9](../lab/01_cnn_from_scratch.html#step-9-label-smoothing).
+See [Notebook 01, section "Label smoothing"](../lab/01_cnn_from_scratch.html#step-9-label-smoothing) (the notebook's own step 9).
 :::
 :::
 
@@ -131,8 +131,8 @@ starting loss, because dropout is off when the model predicts; this was checked.
 {{< embed /chapters/01_cnn_from_scratch.ipynb#ch1-step-dropout echo=true >}}
 
 The start is slower, as the network is handicapped while it learns; at epoch 40 it has caught up with the
-previous step but not passed it. A longer budget might tell a different story; it was not tested. Notebook
-section: [chapter 1 notebook, step 10](../lab/01_cnn_from_scratch.html#step-10-dropout).
+previous step but not passed it. A longer budget might tell a different story; it was not tested. See
+[Notebook 01, section "Dropout"](../lab/01_cnn_from_scratch.html#step-10-dropout) (the notebook's own step 10).
 :::
 :::
 
@@ -188,7 +188,7 @@ Over the whole run the weights shrink by about `exp(−Σ learning_rate × weigh
 
 {{< embed /chapters/01_cnn_from_scratch.ipynb#ch1-step-weight-decay echo=true >}}
 
-Notebook section: [chapter 1 notebook, step 11](../lab/01_cnn_from_scratch.html#step-11-weight-decay).
+See [Notebook 01, section "Weight decay"](../lab/01_cnn_from_scratch.html#step-11-weight-decay) (the notebook's own step 11).
 :::
 :::
 
@@ -210,9 +210,9 @@ bk.summary_plot(S)
    network learn faster or finish more calmly, and it ended no better. A likely reason is that this small network was limited by its size rather than by how it
    learned (not tested here).
 3. **Capacity and regularization come as a pair.** Width brought the overfitting back and augmentation took it away:
-   `{python} pp(S, 'augmentation', 'coarse')` and `{python} pp(S, 'augmentation', 'fine')` points, the largest gain of the chapter.
+   `{python} pp(S, 'augmentation', 'coarse')` and `{python} pp(S, 'augmentation', 'fine')` points, the largest gain of the first pass.
 4. **"Dropped" means not shown to help here**: with three seeds, one value and 40 epochs. Dropout and weight decay came out the same once
-   augmentation was in place. The other tools came back in the second pass ([sections 1.5 and 1.6](c1-5-start.qmd)) under different
+   augmentation was in place. The other tools came back in the second pass ([sections 1.5, 1.6 and 1.7](c1-5-start.qmd)) under different
    conditions: batch normalization on the final network (about
    `{python} f"{S15.loc['start', 'parameters_fine'] / S.loc['gap', 'parameters_fine']:.0f}"` times larger, same 40 epochs, with only the size changed)
    and the schedule with a longer budget.
@@ -240,5 +240,6 @@ labels, so learning the 100 classes does not cost anything on the 20 that can be
 - The final network of the first pass reaches `{python} f"{F.loc['coarse', 'test_mean']:.1f}"`% (coarse labels) and `{python} f"{F.loc['fine', 'test_mean']:.1f}"`% (fine labels) on the test set.
 - The test scores match the validation scores within the noise, so the many decisions did not inflate the validation numbers much.
 
-Next: [1.5 Starting again, better](c1-5-start.qmd). The second pass takes this network as its start, grows it inside the size cap of the chapter
-and tests the dropped tools again under better conditions.
+::: {.next-section}
+Next: [1.5 Starting again, better](c1-5-start.qmd). The second pass asks whether the tools dropped here pay off once the network, the budget and the tuning change.
+:::

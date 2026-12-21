@@ -1,4 +1,4 @@
-"""Figures and the saved model for the page `book/cnn.qmd` (how a CNN sees). Nothing here trains a network."""
+"""Figures and the saved model for the page `book/c0-2-cnn.qmd` (how a CNN sees). Nothing here trains a network."""
 import json
 from functools import lru_cache
 

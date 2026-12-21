@@ -1,4 +1,4 @@
-"""Figures and small tables for the page book/method.qmd (data, normalization, noise, the keep/drop rule)."""
+"""Figures and small tables for the page book/c0-3-data.qmd and c0-4-rule.qmd (data, normalization, noise, the keep/drop rule)."""
 import json
 
 import matplotlib.pyplot as plt

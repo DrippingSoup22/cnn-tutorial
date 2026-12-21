@@ -13,8 +13,8 @@ It grew out of a university project on a grocery-store dataset (`legacy/`, kept 
 |---|---------|--------|
 | 0 | `chapters/00_data.py`: data and tools: dataset, splits, normalization, augmentation, data loaders, the training harness | written |
 | 1 | `chapters/01_cnn_from_scratch.py`: a CNN from scratch, one change per step, each kept or dropped by the rule | written |
-| 1.5 | `chapters/01b_training_toolkit.py`: the training toolkit on the same plain CNN, each tool tuned by a pilot and judged by the rule | written |
-| 2 | `chapters/02_resnet.py`: ResNet from scratch: the degradation problem shown on 20 and 56 layers, then residual networks built up to the size cap and compared with chapter 1.5's network | written |
+| 1.5 | `chapters/01b_training_toolkit.py`: the training toolkit on the same plain CNN, each tool tuned by a pilot and judged by the rule (book sections 1.5 to 1.10) | written |
+| 2 | `chapters/02_resnet.py`: ResNet from scratch: the degradation problem shown on 20 and 56 layers, then residual networks built up to the size cap and compared with chapter 1.5's network (book sections 1.5 to 1.10) | written |
 | 3 | Transfer learning from a pretrained ResNet | planned |
 
 ## Layout
@@ -77,7 +77,7 @@ and open the result (`chapters/00_data.ipynb`) in Jupyter (`.venv/bin/jupyter la
 names the kernel `python3`, which is the one installed in `.venv`; `jupytext --set-kernel -`
 does not work here, because it cannot match the venv's Python to a kernel. Chapter 0 runs in
 under a minute when the data is already downloaded. Chapter 1 trains 78 runs, about 70
-minutes on an RTX 5080, chapter 1.5 about 106 runs, about 8 h 40 min, and chapter 2 47 runs, about 8 h with compiled training; because finished runs are cached, executing a chapter again does not
+minutes on an RTX 5080, chapter 1.5 (book sections 1.5 to 1.10) about 106 runs, about 8 h 40 min, and chapter 2 47 runs, about 8 h with compiled training; because finished runs are cached, executing a chapter again does not
 train again (chapter 1 then takes under a minute).
 
 ## The book

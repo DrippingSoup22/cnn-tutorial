@@ -88,7 +88,7 @@ The transform of a training image may include
 augmentation (random changes that make each epoch show slightly different pictures); a validation or test image only
 goes through the normalization. The training set holds `{python} f"{len(train_indices):,}"` images, which makes
 `{python} len(train_indices) // 128` full batches, and the last `{python} len(train_indices) % 128` images of the shuffled order
-are left out of that epoch, a different few each time. A very small batch would make batch normalization unreliable. The validation and test loaders keep every image and
+are left out of that epoch, a different few each time. A very small batch would make batch normalization (a layer, introduced in [section 1.2](c1-2-learning.qmd#step-batch-norm), that computes statistics over each batch) unreliable. The validation and test loaders keep every image and
 do not shuffle, since the order does not change their scores.
 
 Each label set gets its own datasets, with the same images and different labels: the coarse labels
@@ -107,11 +107,13 @@ When an experiment is requested again, a saved run with the same fingerprint is 
 with the same name but a different fingerprint raises an error, so a result of an older definition can never be read as the result of a new one.
 The tables and curves in this book are read from these saved runs.
 
-## Key points
+## Key points {.unnumbered}
 
 - CIFAR-100 holds 60,000 small colour photographs with two label sets: 100 fine classes and 20 coarse classes.
 - The validation set takes 50 images from every fine class, is made once with a fixed seed and stays the same in every experiment.
 - The normalization layer is the first layer of the model, with statistics computed from the training images only.
 - Images reach the network in shuffled batches of 128; each run is saved with a fingerprint, so a changed definition cannot reuse an old result.
 
-Next: [0.4 How a change is judged](c0-4-rule.qmd).
+::: {.next-section}
+Next: [0.4 How a change is judged](c0-4-rule.qmd). The next section asks how a real improvement is told from noise.
+:::

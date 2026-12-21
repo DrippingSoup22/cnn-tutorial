@@ -100,6 +100,11 @@ LEGEND_ITEMS = (
      "tall slab = big image; wide slab = many filters"),
     ('<span class="verdict verdict-kept">Kept</span>', "green: the change helped beyond the noise"),
     ('<span class="verdict verdict-dropped">Dropped</span>', "red: not shown to help"),
+    ('<span class="verdict verdict-start">Start</span>', "blue: a reference point, not a tested change"),
+    ('<span class="verdict verdict-start">Extra</span>', "blue: a result reported without a verdict"),
+    ('<span class="verdict verdict-start">Demonstration</span>', "blue: a published result repeated here"),
+    ('<span class="verdict verdict-start">Comparison</span>', "blue: a measurement with no keep or drop"),
+    ('<span class="verdict verdict-start">Protocol</span>', "blue: a setting kept whatever the test said (epochs)"),
 )
 
 
@@ -380,7 +385,7 @@ def final_table(final: pd.DataFrame) -> None:
     display(Markdown("\n".join(lines)))
 
 
-# --------------------------------------------------------------------------------------------- chapter 1.5 chain
+# --------------------------------------------------------------------------------------------- chain of the second pass (1.5-1.10)
 
 START_CONFIG_15 = {
     "initialization": "glorot", "batch_norm": False, "optimizer": ("adam", 1e-3), "epochs": 40, "schedule": "constant",
@@ -390,16 +395,16 @@ START_CONFIG_15 = {
 
 
 def _diagram_config_15(config: dict) -> dict:
-    """The chapter 1.5 configuration in the form `network_diagram` draws (only the network part matters)."""
+    """The configuration of the second pass of chapter 1 (sections 1.5-1.10) in the form `network_diagram` draws (only the network part matters)."""
     widths, convs = config["size"]
     return {**BASELINE_CONFIG, "widths": tuple(widths), "convs_per_stage": convs, "head": "gap",
             "batch_norm": config["batch_norm"], "dropout_rate": config["dropout_rate"]}
 
 
 def chain15(steps: pd.DataFrame) -> dict:
-    """Like `chain`, for the chapter 1.5 step table: {step: (diagram config, reference diagram config)}.
+    """Like `chain`, for the step table of the second pass: {step: (diagram config, reference diagram config)}.
 
-    Chapter 1.5 starts from chapter 1's final network. Only network changes (size, batch normalization,
+    The second pass of chapter 1 starts from the final network of the first pass. Only network changes (size, batch normalization,
     dropout) alter the diagram; the other steps change how the network is trained, and the diagram says so.
     """
     import ast

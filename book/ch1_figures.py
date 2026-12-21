@@ -1,4 +1,4 @@
-"""Small teaching illustrations for chapter 1 (book/ch1.qmd). Nothing here trains a network."""
+"""Small teaching illustrations for sections 1.1 to 1.4 of chapter 1 (book/c1-1-first.qmd to c1-4-finish.qmd). Nothing here trains a network."""
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.patches import Circle, Rectangle

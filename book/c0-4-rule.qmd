@@ -18,7 +18,7 @@ SIM = pd.read_csv(bk.BOOK_DATA / "ch0_simulation.csv")
 Chapter 0 · section 4 of 4 · about 5 minutes
 :::
 
-Two networks whose scores differ by a fraction of a point are not necessarily different. This section describes the noise that
+This section describes the noise that
 blurs every comparison, the rule that decides whether a change to a network helped or only looked as if it did (the rule behind the
 labels Kept and Dropped), and the small pilot used to choose the value of a tool before that rule is applied. Every later chapter relies on it.
 
@@ -104,11 +104,13 @@ experiment uses, on the fine labels only. The candidate with the best final vali
 noisy, so the pick is a rough guess, not a result. Then the picked value, and only that one, is trained with three seeds on both
 label sets and judged by the rule above. Pilot results are shown as dots, with the picked value highlighted; the axis of these plots does not start at 0.
 
-## Key points
+## Key points {.unnumbered}
 
 - Two kinds of noise blur a comparison: the sampling of the validation images and the randomness of a training run.
 - Every experiment uses three seeds, and a change is kept only if its mean beats the old mean by twice the pooled spread on at least one label set and loses on none.
 - The rule is lenient: a change with no real effect still passes some of the time, so a difference of about a point or less is weak evidence.
 - A pilot (one seed, fine labels, values fixed in advance) picks the value of a tool before the rule judges it.
 
-Next: [Chapter 1 · A CNN from scratch](c1.qmd), which applies the rule one change at a time.
+::: {.next-section}
+Next: [Chapter 1 · A CNN from scratch](c1.qmd). Chapter 1 asks which changes make a network better, tested one at a time.
+:::

@@ -10,8 +10,9 @@ Chapter 0 gathers everything that is needed before the first network is built: h
 sees an image, what the data looks like and how it is fed to the network, and how a change to a network is judged. It trains
 nothing. Its sections are short and are written for a reader who has never trained a network.
 
-A reader who already knows these ideas can go straight to [chapter 1](c1.qmd). The later chapters link back to the exact place of
-chapter 0 that defines a term, so skipping it costs nothing.
+The order is theory first (sections 0.1 and 0.2), then the data and the rule (sections 0.3 and 0.4): the data is easier to follow once
+a network, a loss and a CNN are known, and the rule needs the data and the noise it brings. A reader who already knows these ideas can
+go straight to [chapter 1](c1.qmd); later chapters link back to the exact place of chapter 0 that defines a term, so skipping it costs nothing.
 
 | Section | What it answers | Minutes |
 |---|---|---|
@@ -30,3 +31,7 @@ formulas, code and papers, and can be skipped.
 - Sections 0.1 and 0.2 describe the baseline network of chapter 1, so they use its numbers as examples.
 - Every network in the book is trained twice, once on the 20 coarse labels and once on the 100 fine labels (section 0.3).
 - Every change is run with three seeds and judged by one rule (section 0.4); the words Kept and Dropped come from it.
+
+::: {.next-section}
+Next: [0.1 How a network learns](c0-1-learning.qmd). What goes into a network, what it learns, and how a mistake is measured.
+:::

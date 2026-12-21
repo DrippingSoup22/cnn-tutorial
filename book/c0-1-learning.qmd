@@ -191,8 +191,8 @@ experiment shows. Later chapters also let the learning rate change during traini
 
 ## Experiment
 
-[Chapter 1](c1-2-learning.qmd#step-learning-rate) tries three learning rates, all larger than the book's own 0.001, on the
-3-block network with average pooling (one seed each; this is a pilot, not a full search). Validation accuracy (the
+[Section 1.2](c1-2-learning.qmd#step-learning-rate) (step 4) tries three learning rates, all larger than the book's own 0.001, on the
+3-block network with average pooling (one seed each; this is a trial, not a full search). Validation accuracy (the
 accuracy on images kept out of training, [explained below](#splits)) ends at
 `{python} f"{SWEEP['0.003']['val_accuracy'][-1] * 100:.1f}"`% with 0.003 and at
 `{python} f"{SWEEP['0.01']['val_accuracy'][-1] * 100:.1f}"`% with 0.01. With 0.03 it stays at
@@ -200,7 +200,7 @@ accuracy on images kept out of training, [explained below](#splits)) ends at
 `{python} f"{SWEEP['0.03']['val_loss'][-1]:.2f}"`, close to ln 20: probably the weights jump around and nothing is
 learned. Among the three, the smallest is best, but that does not make smaller always better: the blue curve is the
 book's own 0.001 (mean of three seeds, ending at `{python} f"{GAP['val_accuracy'][-1] * 100:.1f}"`%), and the
-three-seed test of 0.003 in chapter 1 found no gain over it.
+three-seed test of 0.003 in section 1.2 found no gain over it.
 
 ```{python}
 #| fig-alt: "Validation accuracy per epoch for four learning rates. 0.001 (mean of three seeds) and 0.003 reach about 50 percent, 0.01 is lower, and 0.03 stays flat at chance level."
@@ -307,7 +307,7 @@ A short checklist:
 - **The loss stays near ln K for several epochs:** nothing is being learned; look at the learning rate first. (The
   average of epoch 1 alone is already a little lower, see above.)
 
-## Key points
+## Key points {.unnumbered}
 
 - A picture is a stack of numbers; a network turns them into one score per class.
 - Learning is the search for good weights: the loss measures a mistake, and gradient descent changes the weights to lower it.
@@ -315,4 +315,6 @@ A short checklist:
 - Training, validation and test images are kept apart; a gap between training and validation accuracy signals memorizing.
 - A change counts only if it beats the run-to-run noise (section 0.4).
 
-Next: [0.2 How a CNN sees](c0-2-cnn.qmd).
+::: {.next-section}
+Next: [0.2 How a CNN sees](c0-2-cnn.qmd). The next section asks what a convolutional network does with the pixels of an image.
+:::

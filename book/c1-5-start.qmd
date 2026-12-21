@@ -49,13 +49,13 @@ are explained in [how a change is judged](c0-4-rule.qmd#pilots).
 ## Where the second pass starts
 
 The first pass ended with a plain CNN that reaches `{python} summary('chapter1_final_validation', 'coarse')`% (coarse) and
-`{python} summary('chapter1_final_validation', 'fine')`% (fine) on the validation images. It is a stack of convolutions built by hand and trained from scratch, with none of the tools of chapter 2. One limit holds for the whole second pass: a **size cap** of about 5 million parameters and 9 convolution layers. The network of section 1.4 has 6 convolution layers, so there is room to grow. Inside the cap the network is made bigger and trained better, and each step says which part of the pipeline it changes: the network, the optimization (how the weights are updated), the input data, or the prediction (what is done with the trained network when it answers). The [rule](c0-4-rule.qmd#rule) of the first pass is unchanged: a tool is kept when it beats the run-to-run [noise](c0-4-rule.qmd#noise) on at least one label set and is worse on none.
+`{python} summary('chapter1_final_validation', 'fine')`% (fine) on the validation images. It is a stack of convolutions built by hand and trained from scratch, with none of the changes of chapter 2. One limit holds for the whole second pass: a **size cap** of about 5 million parameters and 9 convolution layers. The network of section 1.4 has 6 convolution layers, so there is room to grow. Inside the cap the network is made bigger and trained better, and each step says which part of the pipeline it changes: the network, the optimization (how the weights are updated), the input data, or the prediction (what is done with the trained network when it answers). The [rule](c0-4-rule.qmd#rule) of the first pass is unchanged: a tool is kept when it beats the run-to-run [noise](c0-4-rule.qmd#noise) on at least one label set and is worse on none.
 
 ## Step 12 · the restart <span class="verdict verdict-start">Start</span> {#step-start}
 
 **What it is.** The final network of [section 1.4](c1-4-finish.qmd), trained again under a new name so that the second pass can be run on its own. It has three blocks of two convolutions with widths 32, 64 and 128 ([depth](c1-1-first.qmd#step-depth),
 [double convolutions](c1-3-bigger.qmd#step-double-conv), [width](c1-3-bigger.qmd#step-width)), a global average pooling
-([Step 2](c1-1-first.qmd#step-gap)), a [dense layer](c0-2-cnn.qmd#dense-head) of 128 units, random crops and flips
+([step 2](c1-1-first.qmd#step-gap)), a [dense layer](c0-2-cnn.qmd#dense-head) of 128 units, random crops and flips
 ([augmentation](c1-3-bigger.qmd#step-augmentation)), [label smoothing](c1-4-finish.qmd#step-label-smoothing) of 0.1, Adam at a constant
 learning rate of 0.001, 40 epochs, and no batch normalization, dropout or weight decay.
 
@@ -139,7 +139,7 @@ coarse: ln(20) = 3.00 | loss of the untrained model = 3.00
 and, after the training of the three seeds, the result of the restart network shown above. The harness (data loaders, the
 saving of runs, the plots) is not shown here.
 
-Notebook section: [Step 0: start](../lab/01b_training_toolkit.html#step-0-start).
+See [Notebook 01b, section "Start"](../lab/01b_training_toolkit.html#step-0-start) (the notebook's own step 0).
 :::
 :::
 
@@ -200,7 +200,7 @@ starts at zero. The starting loss was checked again after the change (3.00 and 4
 
 {{< embed /chapters/01b_training_toolkit.ipynb#ch15-step-he-init echo=true >}}
 
-Notebook section: [Step 1: He initialization](../lab/01b_training_toolkit.html#step-1-he-initialization).
+See [Notebook 01b, section "He initialization"](../lab/01b_training_toolkit.html#step-1-he-initialization) (the notebook's own step 1).
 :::
 :::
 
@@ -219,7 +219,7 @@ fig.batch_norm_channels()
 **Why people use it.** It usually makes training faster and steadier, and it is said to tolerate much higher learning rates
 [@ioffe2015batch]. Most modern image networks have it.
 
-**Why this and not something else.** Careful initialization (Step 13) and a small learning rate are the older answers, and they
+**Why this and not something else.** Careful initialization (step 13) and a small learning rate are the older answers, and they
 are fragile or slow. Layer and group normalization work per image, so they win when batches are tiny; with batches of 128 the
 batch version is the standard choice.
 
@@ -264,7 +264,7 @@ the channels-first layout used here is the image width, so the network passes `a
 
 {{< embed /chapters/01b_training_toolkit.ipynb#ch15-step-batch-norm echo=true >}}
 
-Notebook section: [Step 2: batch normalization (second look)](../lab/01b_training_toolkit.html#step-2-batch-normalization-second-look).
+See [Notebook 01b, section "Batch normalization (second look)"](../lab/01b_training_toolkit.html#step-2-batch-normalization-second-look) (the notebook's own step 2).
 :::
 :::
 
@@ -277,7 +277,7 @@ tried.
 
 **Why people use it.** Costs nothing: no new layer, no extra parameters. A better rate can give a better network for the same work.
 
-**Why this and not something else.** A longer training (Step 16) and a schedule (Step 17) also change how much the network learns,
+**Why this and not something else.** A longer training (step 16) and a schedule (step 17) also change how much the network learns,
 and are tested next. The plain question comes first: is 0.001 too timid?
 
 **What it did here.** A [pilot](c0-4-rule.qmd#pilots) tries 0.002, 0.004 and 0.008 (the current value 0.001 is not in it: the rule decides about that one). In the pilot plot the picked value is teal and the others are blue.
@@ -314,7 +314,7 @@ different network and a modest gain: this is not the same experiment repeated.
 
 Adam [@kingma2015adam] moves every weight by a step that is roughly the learning rate times a direction computed from the
 recent gradients. The rate multiplies every step, so it controls how fast, and how safely, the network moves. The best value depends on
-the network, which is why a few are tried first (Step 20 shows more about how Adam sets its steps).
+the network, which is why a few are tried first (step 20 shows more about how Adam sets its steps).
 
 ## Experiment
 
@@ -327,16 +327,18 @@ The step itself, with three seeds:
 
 {{< embed /chapters/01b_training_toolkit.ipynb#ch15-step-learning-rate echo=true >}}
 
-Caveat: the pick came from a one-seed pilot, and another seed might have picked differently. Notebook section:
-[Step 3: learning rate (second look)](../lab/01b_training_toolkit.html#step-3-learning-rate-second-look).
+Caveat: the pick came from a one-seed pilot, and another seed might have picked differently. See
+[Notebook 01b, section "Learning rate (second look)"](../lab/01b_training_toolkit.html#step-3-learning-rate-second-look) (the notebook's own step 3).
 :::
 :::
 
-## Key points
+## Key points {.unnumbered}
 
 - The second pass restarts from the final network of section 1.4 and reproduces it within the noise.
 - He initialization changed nothing measurable on this shallow network and is dropped.
 - Batch normalization, dropped on the small network, is kept on this one: the verdict belongs to the situation.
 - A learning rate of 0.002 helps the coarse labels; the pilot did not support a higher rate.
 
-Next: [1.6 Longer, scheduled, bigger](c1-6-budget.qmd)
+::: {.next-section}
+Next: [1.6 Longer, scheduled, bigger](c1-6-budget.qmd). The next section asks how long the network should train, how the learning rate should move and how big the network may be.
+:::

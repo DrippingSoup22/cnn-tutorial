@@ -2,6 +2,11 @@
 /* A labelled light / dark control. It replaces Quarto's unlabelled switch (hidden by styles.css) but uses its function
    and its stored preference: window.quartoToggleColorScheme(). The state is read from the class of <body>. */
 (function () {
+  // the tools table sits in the page column with a little outset, not in a full-width `column-page` box: Quarto would fold
+  // the right margin (and the theme control in it) into a dropdown whenever such a box is in view
+  var table = document.getElementById("tools-table");
+  var wideBox = table && table.closest(".column-page");
+  if (wideBox) { wideBox.classList.remove("column-page"); wideBox.classList.add("table-outset"); }
   function isDark() { return document.body.classList.contains("quarto-dark"); }
   function option(mode, icon, word) {
     return '<button type="button" class="theme-opt" data-mode="' + mode + '" title="Switch to ' + mode + ' theme">' +
@@ -18,17 +23,37 @@
   var wide = group("theme-margin", '<span class="theme-name">Theme</span><span class="theme-options">' +
     option("light", "\u2600", "Light") + option("dark", "\u263E", "Dark") + "</span>");
   var bar = group("theme-bar", '<button type="button" class="theme-opt" data-mode="switch">' +
-    '<span aria-hidden="true">\u25D0</span> Theme<span class="theme-state"></span></button>');
+    '<span class="theme-icon" aria-hidden="true"></span> Theme<span class="theme-state"></span></button>');
   var margin = document.getElementById("quarto-margin-sidebar");
   var secondary = document.querySelector(".quarto-secondary-nav .container-fluid");
+  wide.id = "theme-control";
   if (margin) { margin.insertBefore(wide, margin.firstChild); }
   else { wide.classList.remove("theme-margin"); wide.classList.add("theme-float"); document.body.appendChild(wide); }
   if (secondary) {
     var search = secondary.querySelector(".quarto-search-button");
     secondary.insertBefore(bar, search);
   }
+  // keyboard users: a link as the first stop of the page jumps to the control, which sits late in the page order
+  var skip = document.createElement("a");
+  skip.className = "skip-theme"; skip.href = "#theme-control"; skip.textContent = "Skip to the theme control";
+  skip.addEventListener("click", function () { var first = wide.querySelector("button"); if (first) { setTimeout(function () { first.focus(); }, 0); } });
+  document.body.insertBefore(skip, document.body.firstChild);
+  // phone: the top bar names where the page sits in a few words ("Chapter 1 \u00B7 1.3") in place of the whole breadcrumb
+  var crumbs = secondary ? secondary.querySelectorAll(".quarto-page-breadcrumbs .breadcrumb-item") : [];
+  var heading = document.querySelector("h1.title");
+  if (crumbs.length && heading) {
+    var parent = crumbs[0].textContent.trim().split(" \u00B7 ")[0];
+    var number = heading.textContent.trim().split(/\s+/)[0].replace(/[^0-9A-E.]/g, "");
+    var where = document.createElement("div");
+    where.className = "where";
+    where.textContent = crumbs.length > 1 && /^([0-9]+\.[0-9]+|[A-E])$/.test(number) ? parent + " \u00B7 " + number : parent;
+    var holder = secondary.querySelector(".quarto-page-breadcrumbs");
+    secondary.insertBefore(where, holder);
+    secondary.classList.add("has-where");
+  }
   function refresh() {
     var dark = isDark();
+    document.querySelectorAll(".theme-icon").forEach(function (icon) { icon.textContent = dark ? "\u263E" : "\u2600"; });
     document.querySelectorAll(".theme-switch .theme-opt").forEach(function (button) {
       var mode = button.dataset.mode;
       if (mode === "switch") {

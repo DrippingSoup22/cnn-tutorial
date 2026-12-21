@@ -26,6 +26,14 @@ There is a catch. A plain stack of convolutions becomes *harder to train* as it 
 training error than a 20-layer one [@he2016deep]. The remedy proposed in the same paper is the **residual connection**, a shortcut that lets a block pass its
 input on unchanged when it has nothing useful to add. This chapter measures it.
 
+## The sections
+
+| Section | Questions | Min. |
+|---|---|---|
+| [2.1 Why depth fails, and the shortcut](c2-1-depth.qmd) | 1 and 2 | 9 |
+| [2.2 Building the final network](c2-2-build.qmd) | 3 and 4 | 7 |
+| [2.3 The comparison](c2-3-compare.qmd) | 5, and what was learned | 10 |
+
 ## The questions of this chapter
 
 1. **Does depth hurt a plain network?** Plain networks of 20 and 56 layers are compared. <span class="verdict verdict-start">Demonstration</span>
@@ -34,30 +42,22 @@ input on unchanged when it has nothing useful to add. This chapter measures it.
 4. **Deeper or wider?** The size of the residual network is chosen inside the parameter cap. <span class="verdict verdict-kept">Kept</span>
 5. **Is the final network better than chapter 1's, and why?** A comparison with chapter 1's final network and with the final network's own plain twin. <span class="verdict verdict-start">Comparison</span>
 
-::: {.callout-tip title="Before starting"}
+## Needed before
+
 Words such as *convolution*, *feature map* or *overfitting* are explained in [0.1](c0-1-learning.qmd) and [0.2](c0-2-cnn.qmd).
 [Batch normalization](c1-2-learning.qmd#step-batch-norm) (BN) and [global average pooling](c1-1-first.qmd#step-gap) come from chapter 1. The rule that
 judges a change is in [0.4](c0-4-rule.qmd#rule).
-:::
 
-## What is needed from chapter 1
-
-The final recipe of its second pass ([optimizer and schedule](c1-5-start.qmd), [regularization](c1-8-data.qmd), [mirror average](c1-9-after.qmd)), its final network
-(the plain network every residual network is compared with) and its size cap of about 5 million parameters. The recipe is copied and never tuned again, so that any
+From chapter 1 it takes the final recipe of the second pass ([optimizer and schedule](c1-5-start.qmd), [regularization](c1-8-data.qmd), [mirror average](c1-9-after.qmd)), the final network
+(the plain network every residual network is compared with) and the size cap of about 5 million parameters. The recipe is copied and never tuned again, so that any
 difference comes from the network; the limit of 9 convolutions is lifted, since depth is what is tested. Every network is trained for 100 epochs with three seeds on both label sets.
 
-## Why the headings are questions
+## Conventions of this chapter
 
 Chapter 1 builds one network step by step, so its steps are numbered and each ends with Kept or Dropped. Here the changes are not a sequence on one network, and two questions only
 demonstrate or compare. The headings are therefore questions, and the pill says what kind of answer follows: **Kept** or **Dropped** (a change judged by the rule of
 [0.4](c0-4-rule.qmd#rule)), **Demonstration** (a result of the paper repeated here) or **Comparison** (a measurement without a keep or drop decision).
 
-## The sections
-
-| Section | Questions | Minutes |
-|---|---|---|
-| [2.1 Why depth fails, and the shortcut](c2-1-depth.qmd) | 1 and 2 | 9 |
-| [2.2 Building the final network](c2-2-build.qmd) | 3 and 4 | 7 |
-| [2.3 The comparison](c2-3-compare.qmd) | 5, and what was learned | 10 |
-
-Next: [2.1 Why depth fails, and the shortcut](c2-1-depth.qmd)
+::: {.next-section}
+Next: [2.1 Why depth fails, and the shortcut](c2-1-depth.qmd). Whether a much deeper plain network trains worse, and whether shortcuts fix it.
+:::

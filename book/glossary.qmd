@@ -50,6 +50,8 @@ Each term is explained in one sentence, with a link to the section where it is i
 
 **Data augmentation.** Random changes to the training images, such as shifts and mirror images, that make a network see more variety. Explained in [section 1.3, step 8](c1-3-bigger.qmd#step-augmentation).
 
+**Data loader.** The small program that cuts the images into batches, shuffles the training images and applies the training transform. Explained in [section 0.3, loading](c0-3-data.qmd#loading).
+
 **Degradation problem.** The finding that a plain network with more layers can train worse than a shallower one, even on the training images. Explained in [section 2.1](c2-1-depth.qmd#step-plain-depth).
 
 **Dense layer.** A layer in which every output is computed from every input. Explained in [section 0.2, how a CNN sees](c0-2-cnn.qmd#dense-head).
@@ -63,6 +65,8 @@ Each term is explained in one sentence, with a link to the section where it is i
 
 **Epoch.** One pass through all the training images. Explained in [section 0.1, how a network learns](c0-1-learning.qmd#batch-epoch).
 
+**Experiment.** One setup trained with three seeds on both label sets, so six runs; the unit that the keep/drop rule compares. Explained in [section 0.3, how a run is stored](c0-3-data.qmd#run-cache).
+
 **Exponential moving average (EMA) of the weights.** A running average of the weights along the training, with more weight on recent values. Explained in [section 1.9, step 25](c1-9-after.qmd#step-ema).
 
 
@@ -73,6 +77,8 @@ Each term is explained in one sentence, with a link to the section where it is i
 **Filter.** A small grid of weights, such as 3 x 3, that a convolution slides over the image; also called a kernel. Explained in [section 0.2, how a CNN sees](c0-2-cnn.qmd#convolution).
 
 **Fine label.** One of the 100 classes of CIFAR-100, such as apple or bicycle. Explained in [section 0.3, the data](c0-3-data.qmd#cifar100).
+
+**Fingerprint.** A hash of everything that defines a run except its seed; a saved run is reused only when the fingerprint matches. Explained in [section 0.3, how a run is stored](c0-3-data.qmd#run-cache).
 
 **Flatten.** The step that turns the last feature maps into one long list of numbers for the dense layers. Explained in [section 0.2, how a CNN sees](c0-2-cnn.qmd#flatten).
 
@@ -166,6 +172,8 @@ Each term is explained in one sentence, with a link to the section where it is i
 **Regularization.** Anything that makes memorizing harder, or gives the network more varied images to learn from, such as dropout, weight decay or augmentation. Explained in [section 0.1, how a network learns](c0-1-learning.qmd#overfitting).
 
 **Residual connection.** A shortcut that adds the input of a block to its output, so that the block only has to learn a correction. Explained in [section 2.1](c2-1-depth.qmd#step-shortcuts).
+
+**Run.** One network trained on one label set with one seed. Explained in [section 0.3, how a run is stored](c0-3-data.qmd#run-cache).
 
 
 

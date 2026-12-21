@@ -15,16 +15,6 @@ O = hf.read_overview()
 a = lambda chapter, label_set: hf.overview_accuracy(O, chapter, label_set)
 ```
 
-```{=html}
-<style>
-/* the map of the book: wrap long cells instead of overflowing a narrow screen */
-.home-map table { width: 100%; table-layout: auto; }
-.home-map td, .home-map th { overflow-wrap: anywhere; vertical-align: top; }
-.home-map td:first-child, .home-map th:first-child { white-space: nowrap; }
-.home-map td:last-child, .home-map th:last-child { text-align: right; white-space: nowrap; }
-</style>
-```
-
 This book is a beginner's guide to training a convolutional neural network (CNN), a network that recognizes the objects in small
 colour pictures. The network is built one change at a time, each tool is explained in plain words, and each change is measured, so that
 the book says which tools help and which do not. It is written for a reader who has never trained a network: no mathematics beyond
@@ -37,38 +27,22 @@ at [chapter 1](book/c1.qmd), which builds the first network, and return to chapt
 
 ::: {.home-map}
 
-| No. | Section | In one line | Min. |
-|---|---|---|---|
-| **0** | **[Chapter 0 · Before the first network](book/c0.qmd)** | Learning, CNNs, data, the rule | 35 |
-| 0.1 | [How a network learns](book/c0-1-learning.qmd) | Pictures as numbers, loss, gradient descent, curves | 13 |
-| 0.2 | [How a CNN sees](book/c0-2-cnn.qmd) | Convolution, pooling and what a network is made of | 11 |
-| 0.3 | [The data and its preparation](book/c0-3-data.qmd) | CIFAR-100, the splits, normalization, batches, stored runs | 6 |
-| 0.4 | [How a change is judged](book/c0-4-rule.qmd) | Noise, seeds, the rule for Kept and Dropped, pilots | 5 |
-| **1** | **[Chapter 1 · A CNN from scratch](book/c1.qmd)** | Two passes: a small network, then a better one | 100 |
-| 1.1 | [The first network](book/c1-1-first.qmd) | The baseline, depth and global average pooling | 8 |
-| 1.2 | [Learning faster?](book/c1-2-learning.qmd) | Batch normalization, learning rate, cosine schedule | 9 |
-| 1.3 | [A bigger network and augmentation](book/c1-3-bigger.qmd) | Two convolutions per block, wider layers, augmentation | 9 |
-| 1.4 | [Finishing the first network](book/c1-4-finish.qmd) | Label smoothing, dropout, weight decay, the first test result | 11 |
-| 1.5 | [Starting again, better](book/c1-5-start.qmd) | The restart: initialization, batch normalization, learning rate | 12 |
-| 1.6 | [Longer, scheduled, bigger](book/c1-6-budget.qmd) | Training length, schedule with warmup, network size | 10 |
-| 1.7 | [Weights, optimizer and dropout](book/c1-7-weights.qmd) | Weight decay, SGD, dropout, the train-validation gap | 13 |
-| 1.8 | [Changing the data](book/c1-8-data.qmd) | Cutout, TrivialAugment, MixUp and CutMix | 13 |
-| 1.9 | [After training](book/c1-9-after.qmd) | Averaging the weights, mirror average, seed ensemble | 10 |
-| 1.10 | [Chapter 1 in review](book/c1-10-review.qmd) | The final test, what was learned, why the design changes | 7 |
-| **2** | **[Chapter 2 · Residual networks](book/c2.qmd)** | Shortcuts and the final network | 26 |
-| 2.1 | [Why depth fails, and the shortcut](book/c2-1-depth.qmd) | Deeper plain networks get worse; shortcuts fix it | 9 |
-| 2.2 | [Building the final network](book/c2-2-build.qmd) | The block layout, deeper or wider | 7 |
-| 2.3 | [The comparison](book/c2-3-compare.qmd) | The residual network against chapter 1's final network | 10 |
-| **A** | [Appendix A · Tools at a glance](book/appendix-tools.qmd) | Every tool tested, with its verdict | 9 |
-| **B** | [Appendix B · Glossary](book/glossary.qmd) | A term, where it is explained | reference |
-| **C** | [Appendix C · Running the code](book/running.qmd) | Reproduce everything | 6 |
-| **D** | [Appendix D · Lab notebooks](lab/00_data.ipynb) | The full experiment records, one per chapter | reference |
-| **E** | [Appendix E · References](book/references.qmd) | The papers cited | reference |
+| Part | What it holds | Min. |
+|---|---|---|
+| [**Chapter 0** · Before the first network](book/c0.qmd) | 4 sections. The theory first (how a network learns, how a CNN sees), then the data and the rule that judges a change. | 35 |
+| [**Chapter 1** · A CNN from scratch](book/c1.qmd) | 10 sections in two passes: a small network, one tool at a time (1.1-1.4), then a bigger one trained better (1.5-1.10). | 100 |
+| [**Chapter 2** · Residual networks](book/c2.qmd) | 3 sections. Why very deep networks fail, the shortcut that fixes it, and the final network. | 26 |
+| **Appendices A, B** · look-ups | [A · Tools at a glance](book/appendix-tools.qmd): every tool with its verdict. [B · Glossary](book/glossary.qmd): a term and where it is explained. | 9 |
+| **Appendices C, D, E** · reproduce and check | [C · Running the code](book/running.qmd), [D · Lab notebooks](lab/00_data.ipynb) (the raw records), [E · References](book/references.qmd). | 6 |
 
 :::
 
-Chapter 1 has two passes. Sections 1.1 to 1.4 build a small network and test one tool at a time; sections 1.5 to 1.10 start again from
-that network, make it bigger and train it better.
+The sections of each chapter are listed on its first page and in the sidebar.
+
+```{python}
+#| fig-alt: "Legend of the colours and diagrams used in the book."
+bk.legend()
+```
 
 ## How to read this book
 
@@ -80,11 +54,6 @@ Every page has two levels.
 - **Closed "Go deeper" boxes** hold the mechanism, the code, the details of the experiment and links
   to the papers. A box opens with a click. Inside, two tabs, "How it works" and "Experiment",
   show how the idea works, the few lines of code and the curves of the runs.
-
-```{python}
-#| fig-alt: "Legend of the colours and diagrams used in the book."
-bk.legend()
-```
 
 Each change gets a label: <span class="verdict verdict-kept">Kept</span> if it helped
 enough to stay in the network, <span class="verdict verdict-dropped">Dropped</span> if it did not.

@@ -22,7 +22,7 @@ Chapter 1 · section 3 of 10 · steps 6 to 8 · about 9 minutes
 
 The network learns calmly now, so it is given more room: two convolutions per block (step 6) and wider layers (step 7). More
 room brings the memorizing back, and the third change answers it: data augmentation (step 8), which shows the network altered
-copies of the training images. Capacity and regularization come as a pair here, and the largest gain of the whole chapter
+copies of the training images. Capacity and regularization come as a pair here, and the largest gain of the first pass
 (`{python} pp(S, 'augmentation', 'fine')` points on the fine labels) comes from the second member of the pair.
 
 
@@ -73,7 +73,7 @@ An epoch takes a little longer.
 
 {{< embed /chapters/01_cnn_from_scratch.ipynb#ch1-step-double-conv echo=true >}}
 
-Notebook section: [chapter 1 notebook, step 6](../lab/01_cnn_from_scratch.html#step-6-double-convolutions).
+See [Notebook 01, section "Double convolutions"](../lab/01_cnn_from_scratch.html#step-6-double-convolutions) (the notebook's own step 6).
 :::
 :::
 
@@ -124,7 +124,7 @@ that the validation curve reaches before it falls back is not counted.
 
 {{< embed /chapters/01_cnn_from_scratch.ipynb#ch1-step-width echo=true >}}
 
-Notebook section: [chapter 1 notebook, step 7](../lab/01_cnn_from_scratch.html#step-7-width).
+See [Notebook 01, section "Width"](../lab/01_cnn_from_scratch.html#step-7-width) (the notebook's own step 7).
 :::
 :::
 
@@ -149,7 +149,7 @@ or mirrored is still a bus.
 augmentation changes what it sees, which is the cause of memorizing. Real extra images would be better and are
 not available. The alterations must keep the label: mirroring a bus is safe, mirroring a digit 6 is not.
 
-**What it did here.** The biggest jump of the chapter, with no new parameters.
+**What it did here.** The biggest jump of the first pass, with no new parameters.
 
 ```{python}
 #| fig-alt: "Diagram of the unchanged network followed by the validation accuracy with augmentation against the previous step."
@@ -190,8 +190,8 @@ The notebook also shows the cure on the loss: the validation loss stops rising.
 {{< embed /chapters/01_cnn_from_scratch.ipynb#ch1-step-augmentation echo=true >}}
 
 The start is slower: for the first 10 epochs or so the previous step is ahead, probably because a network that
-cannot memorize learns more slowly. Notebook section:
-[chapter 1 notebook, step 8](../lab/01_cnn_from_scratch.html#step-8-augmentation).
+cannot memorize learns more slowly. See
+[Notebook 01, section "Augmentation"](../lab/01_cnn_from_scratch.html#step-8-augmentation) (the notebook's own step 8).
 :::
 :::
 
@@ -201,4 +201,6 @@ cannot memorize learns more slowly. Notebook section:
 - More capacity brought overfitting back; augmentation removed it, with no new parameters.
 - Random crops and flips are the mildest form of augmentation. Stronger forms are tested in the second pass (section 1.8).
 
-Next: [1.4 Finishing the first network](c1-4-finish.qmd)
+::: {.next-section}
+Next: [1.4 Finishing the first network](c1-4-finish.qmd). The next section asks whether label smoothing, dropout and weight decay finish the network, and what the test set says.
+:::
