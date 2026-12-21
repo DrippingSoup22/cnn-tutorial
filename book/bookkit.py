@@ -176,6 +176,9 @@ def _network_nodes(config: dict) -> list[dict]:
     return nodes
 
 
+WIDE_NODES = 13  # the chapter 1 networks have at most 13 tensors and keep their approved layout
+
+
 def _tag_set_changed(config: dict, previous: dict | None) -> set[str]:
     """Tags of the tensors that are new or different compared with the previous network."""
     if previous is None:
@@ -184,27 +187,63 @@ def _tag_set_changed(config: dict, previous: dict | None) -> set[str]:
     return {node["tag"] for node in _network_nodes(config)} - old_tags
 
 
+def _wide_sub(sub: str) -> str:
+    """The size line under a block of a wide diagram: channels, then image size, on two lines."""
+    return sub.replace(" × 32 × 32", "\n32²").replace(" × ", "\n")
+
+
+def _wide_node_size(node: dict) -> tuple[float, float]:
+    """(height, width) of a block in the wide layout."""
+    if node["kind"] == "slab":
+        return 0.55 + 1.55 * node["size"] / 32, 0.12 + 0.04 * np.sqrt(node["channels"])
+    return 0.35 + 0.28 * np.log10(max(node["length"], 10)), 0.15
+
+
+def _text_points(node: dict, label_size: float, sub_size: float) -> float:
+    """Rough width in points of the widest text line under a block (about 0.62 of the font size per character)."""
+    lines = [(line, label_size) for line in node["label"].split("\n")]
+    lines += [(line, sub_size) for line in _wide_sub(node["sub"]).split("\n")]
+    return max(len(line) * size * 0.62 for line, size in lines) + 3
+
+
 def network_diagram(config: dict, previous: dict | None = None, title: str = "", note: str = "") -> None:
-    """Draw the network as a row of slabs (feature maps) and bars (vectors); what changed from `previous` is orange."""
+    """Draw the network as a row of slabs (feature maps) and bars (vectors); what changed from `previous` is orange.
+
+    A network with more than `WIDE_NODES` tensors (four blocks of two convolutions) is drawn in a tighter layout
+    with the sizes written compactly, so the labels do not touch.
+    """
     nodes = _network_nodes(config)
     changed = _tag_set_changed(config, previous)
-    figure, axis = plt.subplots(figsize=(8.6, 3.0))
+    wide = len(nodes) > WIDE_NODES
+    figure, axis = plt.subplots(figsize=(8.6, 3.3 if wide else 3.0))
     axis.axis("off")
     axis.grid(False)
-    x, centre_y, gap, slot_minimum = 0.0, 0.0, 0.2, 0.62
+    x, centre_y = 0.0, 0.0
+    gap, slot_minimum = (0.1, 0.5) if wide else (0.2, 0.62)
+    label_size, sub_size = (8.6, 7.8) if wide else (8.2, 7.4)
+    if wide:
+        sizes = [_wide_node_size(node) for node in nodes]
+        text_points = [_text_points(node, label_size, sub_size) for node in nodes]
+        units_per_point = 0.0175  # the wide figure is about 10 axis units for 560 points of width
+        for _ in range(6):  # slots hold their text; the unit shrinks or grows with the total width, so repeat
+            slots = [max(width, slot_minimum, points * units_per_point) for (_, width), points in zip(sizes, text_points)]
+            units_per_point = (sum(slots) + gap * (len(nodes) - 1)) / 560
     previous_end = None
-    for node in nodes:
+    for index, node in enumerate(nodes):
         is_new = node["tag"] in changed
         fill, edge = (NEW_FILL, NEW_EDGE) if is_new else (SLAB, SLAB_EDGE)
         if node["kind"] == "slab":
             height = 0.55 + 1.55 * node["size"] / 32
-            width = 0.14 + 0.055 * np.sqrt(node["channels"])
+            width = (0.12 + 0.04 * np.sqrt(node["channels"])) if wide else (0.14 + 0.055 * np.sqrt(node["channels"]))
             if node.get("light") and not is_new:
                 fill = "#e4edf5"
         else:
             height = 0.35 + 0.28 * np.log10(max(node["length"], 10))
-            width = 0.17
-        slot = max(width, slot_minimum)
+            width = 0.15 if wide else 0.17
+        label, sub = node["label"], node["sub"]
+        slot = slots[index] if wide else max(width, slot_minimum)
+        if wide:
+            sub = _wide_sub(sub)
         left = x + (slot - width) / 2
         axis.add_patch(Rectangle((left, centre_y - height / 2), width, height, facecolor=fill, edgecolor=edge,
                                  linewidth=1.6, linestyle="--" if "dropout" in node["label"] else "-", zorder=3))
@@ -212,13 +251,13 @@ def network_diagram(config: dict, previous: dict | None = None, title: str = "",
             axis.annotate("", xy=(left - 0.04, centre_y), xytext=(previous_end + 0.04, centre_y),
                           arrowprops=dict(arrowstyle="-|>", color="#9aa4b1", lw=1), zorder=1)
         previous_end = left + width
-        axis.text(left + width / 2, centre_y - 1.28, node["label"], ha="center", va="top", fontsize=8.2,
+        axis.text(left + width / 2, centre_y - 1.28, label, ha="center", va="top", fontsize=label_size,
                   color=NEW_EDGE if is_new else "#333", fontweight="bold" if is_new else "normal", linespacing=1.1)
-        axis.text(left + width / 2, centre_y - 1.28 - 0.46, node["sub"],
-                  ha="center", va="top", fontsize=7.4, color="#666")
+        axis.text(left + width / 2, centre_y - 1.28 - (0.62 if wide else 0.46), sub,
+                  ha="center", va="top", fontsize=sub_size, color="#666")
         x += slot + gap
     axis.set_xlim(-0.1, x - gap + 0.1)
-    axis.set_ylim(-2.3, 1.25)
+    axis.set_ylim(-2.3 - (0.4 if wide else 0), 1.25)
     if title:
         axis.set_title(title, loc="left", fontsize=11.5)
     if previous is None:
@@ -227,7 +266,9 @@ def network_diagram(config: dict, previous: dict | None = None, title: str = "",
         footer = "tall slab = big image, wide slab = many filters.  Orange = new in this step."
     else:
         footer = "The network looks the same as before: this step changes how it is trained, not what it is made of."
-    axis.text(0, -2.25, footer + (f"  {note}" if note else ""), fontsize=7.8, color="#666")
+    if wide:
+        footer += "  Under each block: channels, then image size."
+    axis.text(0, -2.25 - (0.35 if wide else 0), footer + (f"  {note}" if note else ""), fontsize=7.8, color="#666")
     figure.tight_layout()
     plt.show()
 
@@ -313,3 +354,39 @@ def final_table(final: pd.DataFrame) -> None:
         lines.append(f"| {name} | {row['validation_mean']:.1f} ± {row['validation_std']:.1f} % | "
                      f"{row['test_mean']:.1f} ± {row['test_std']:.1f} % |")
     display(Markdown("\n".join(lines)))
+
+
+# --------------------------------------------------------------------------------------------- chapter 1.5 chain
+
+START_CONFIG_15 = {
+    "initialization": "glorot", "batch_norm": False, "optimizer": ("adam", 1e-3), "epochs": 40, "schedule": "constant",
+    "size": ((32, 64, 128), 2), "weight_decay_shrink": None, "dropout_rate": 0.0, "cutout": None,
+    "trivial_augment": False, "mixing": None, "ema_momentum": None,
+}
+
+
+def _diagram_config_15(config: dict) -> dict:
+    """The chapter 1.5 configuration in the form `network_diagram` draws (only the network part matters)."""
+    widths, convs = config["size"]
+    return {**BASELINE_CONFIG, "widths": tuple(widths), "convs_per_stage": convs, "head": "gap",
+            "batch_norm": config["batch_norm"], "dropout_rate": config["dropout_rate"]}
+
+
+def chain15(steps: pd.DataFrame) -> dict:
+    """Like `chain`, for the chapter 1.5 step table: {step: (diagram config, reference diagram config)}.
+
+    Chapter 1.5 starts from chapter 1's final network. Only network changes (size, batch normalization,
+    dropout) alter the diagram; the other steps change how the network is trained, and the diagram says so.
+    """
+    import ast
+    current = dict(START_CONFIG_15)
+    result = {}
+    for name, row in steps.iterrows():
+        if row["change"] == "-":
+            result[name] = (_diagram_config_15(current), None)
+            continue
+        new = {**current, **ast.literal_eval(row["change"])}
+        result[name] = (_diagram_config_15(new), _diagram_config_15(current))
+        if row["kept"]:
+            current = new
+    return result

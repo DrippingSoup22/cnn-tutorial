@@ -1,0 +1,102 @@
+---
+title: "Running the code"
+---
+
+## What this appendix covers {.unnumbered}
+
+Everything in the book can be rerun. This page says what the code is, which commands run it, where the data and the
+results are kept, and what each chapter costs. The README of the repository is the reference for the
+setup; the commands below are the same ones, kept short.
+
+## What the code is {#code}
+
+Each chapter is one Python script in the `chapters/` folder, written in the *jupytext percent* format: plain text with
+`# %%` marks that divide it into cells. A script is easy to edit and to compare between versions. It is turned into a
+Jupyter notebook and executed in one step, and the executed notebook is what the book shows as a "lab notebook".
+
+The scripts share a small package, `cnn_tutorial/`:
+
+| File | What it holds |
+|---|---|
+| `data.py` | download, splits, statistics, transforms, datasets and data loaders |
+| `training.py` | seeds, the training harness with its on-disk cache, result tables |
+| `plotting.py` | image grids, training curves, comparison of experiments |
+| `evaluation.py` | the keep/drop rule, the starting loss, the accuracy of saved models on any split |
+
+Every training run is saved. A run that already exists on disk is **not trained again**: the harness loads it instead.
+This is why executing a finished chapter again takes seconds or minutes and not hours, and why the book can be built
+without training anything.
+
+## The commands {#commands}
+
+All commands are run from the root folder of the repository. The setup needs Python 3.14.
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cu132
+pip install -e . --no-deps
+```
+
+Run one chapter, as a script turned into an executed notebook (the first chapter is `00_data.py`):
+
+```bash
+.venv/bin/jupytext --to ipynb --execute chapters/00_data.py
+```
+
+Open the result with `.venv/bin/jupyter lab`. Run the tests of the package:
+
+```bash
+.venv/bin/python -m pytest -q
+```
+
+Rebuild the book:
+
+```bash
+pip install quarto-cli
+book/build.sh
+```
+
+The build script (`book/build.sh`, not described in the README) copies the executed notebooks to `lab/` and renders the
+book with Quarto, which it calls as `.venv/bin/quarto`. That program comes from the pip package `quarto-cli`, which is
+**not** in `requirements.txt`: on a fresh clone it must be installed into the virtual environment first, as above (`pip show quarto-cli` reports the installed version; without the package, the build fails at once).
+
+The graphics card is hidden during rendering: the book reads the saved runs, the executed notebooks and the files in
+`book/data/`, and **never trains**. The saved runs (`~/data/cnn-tutorial/runs/*/history.json`) are not part of the
+repository. A computer that does not have them must run the chapters first, which is the full training of the table
+below: about 18 hours on an RTX 5080. With the saved runs in place, a page can be rendered on any computer.
+
+A graphics card is needed for the real training runs. The tutorial was written on an RTX 5080, and the driver must support
+CUDA 13.2. The README lists the most common problems (a slow first download, a wrong Keras backend, data loader workers that
+restart a script) with their remedies.
+
+## Where the data and the results are kept {#where}
+
+Everything outside the repository lives in one folder, `~/data/cnn-tutorial` by default. The environment variable
+`CNN_TUTORIAL_DATA_DIR` selects another folder.
+
+- `downloads/` holds the CIFAR-100 archive and its extracted files. They are downloaded once.
+- `runs/<experiment>/<label type>/seed_<n>/` holds the saved runs: the history, the result and the weights.
+
+Inside the repository, `book/data/` holds small tables of results (one row per step, one file per chapter). The pages of the
+book quote their numbers from these tables and never from typed text.
+
+## What each chapter costs {#cost}
+
+The times below are those of the real runs on one RTX 5080. A rerun with the saved runs in place costs a small fraction.
+
+| Chapter | Script | Runs trained | Time |
+|---|---|---|---|
+| 0, data and tools | `00_data.py` | none | under a minute, with the data already downloaded |
+| 1, a CNN from scratch | `01_cnn_from_scratch.py` | 78 | about 70 minutes |
+| 1.5, the training toolkit | `01b_training_toolkit.py` | about 106 | about 8 h 40 min |
+| 2, residual networks | `02_resnet.py` | 47 | about 8 h, with compiled training |
+
+A run is one network trained once, with one seed, on one label set.
+
+## Where to look next {#pointers}
+
+- The **README** in the repository root: setup, layout, troubleshooting.
+- The harness code in `cnn_tutorial/`, listed above.
+- The chapter scripts in `chapters/`, which hold the full code and the longer notes of each experiment.
+- The **lab notebooks**, in the appendix of this book, which are the executed chapters with all code, outputs and notes.

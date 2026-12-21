@@ -16,13 +16,25 @@ book:
     - part: "Part 2: A CNN from scratch"
       chapters:
         - book/ch1.qmd
+    - part: "Part 3: The training toolkit"
+      chapters:
+        - book/ch1b-optimization.qmd
+        - book/ch1b-regularization.qmd
+        - book/ch1b-inference.qmd
+    - part: "Part 4: Residual networks"
+      chapters:
+        - book/ch2.qmd
+    - book/tools.qmd
   appendices:
+    - book/running.qmd
+    - book/glossary.qmd
     - part: "Lab notebooks"
       chapters:
         - lab/00_data.ipynb
         - lab/01_cnn_from_scratch.ipynb
         - lab/01b_training_toolkit.ipynb
         - lab/02_resnet.ipynb
+    - book/references.qmd
 
 bibliography: book/references.bib
 

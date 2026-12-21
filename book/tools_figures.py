@@ -1,0 +1,205 @@
+"""The table of the page book/tools.qmd: one row per tool tested in chapters 1, 1.5 and 2.
+
+Verdicts and numbers come from the CSVs in `book/data`; the descriptions and the literature sentences are typed text.
+Every literature sentence rests on a paper that was read (abstract or full text); the paper is linked from
+`book/references.bib` through its citation key.
+"""
+import html
+import re
+
+import pandas as pd
+from IPython.display import HTML, display
+
+import bookkit as bk
+
+PAGES = {"ch1": "ch1.qmd", "ch15": {"optimization": "ch1b-optimization.qmd", "regularization": "ch1b-regularization.qmd",
+                                     "inference": "ch1b-inference.qmd"}, "ch2": "ch2.qmd"}
+
+# the page of each chapter 1.5 step
+PAGE_15 = {"he_init": "optimization", "batch_norm": "optimization", "learning_rate": "optimization",
+           "epochs": "optimization", "schedule": "optimization", "size": "optimization",
+           "weight_decay": "optimization", "optimizer": "optimization", "dropout": "regularization",
+           "cutout": "regularization", "trivial_augment": "regularization", "mixing": "regularization",
+           "ema": "regularization", "tta": "inference", "ensemble": "inference"}
+
+# tool, what it does, chapter 1 steps, chapter 1.5 step, chapter 2 comparison ids (or the section id), literature keys
+# (the first step or id of a list is the link target)
+ROWS = [
+    ("Depth and width", "more blocks, then more filters per block", ["depth", "width"], "size", None, ["simonyan2015vgg", "zagoruyko2016wide"]),
+    ("Global average pooling", "averages each feature map before the dense layer", ["gap"], None, None, ["lin2014network"]),
+    ("Two convolutions per block", "two small convolutions in a row before each pooling", ["double_conv"], None, None, ["simonyan2015vgg"]),
+    ("Batch normalization", "rescales the values inside the network during training", ["batch_norm"], "batch_norm", None, ["ioffe2015batch"]),
+    ("Learning rate", "the size of each update step", ["learning_rate"], "learning_rate", None, ["kingma2015adam", "goyal2017accurate"]),
+    ("Cosine schedule (with warmup)", "lowers the learning rate along the run, after a gentle start", ["cosine"], "schedule", None, ["loshchilov2017sgdr", "goyal2017accurate"]),
+    ("Crop and flip augmentation", "random shifts and mirror images of the training images", ["augmentation"], None, None, ["devries2017cutout"]),
+    ("Label smoothing", "softens the target the loss asks for", ["label_smoothing"], None, None, ["muller2019label"]),
+    ("Dropout", "switches off random units while training", ["dropout"], "dropout", None, ["srivastava2014dropout", "devries2017cutout", "ioffe2015batch"]),
+    ("Weight decay", "pulls the weights gently towards zero at every update", ["weight_decay"], "weight_decay", None, ["loshchilov2019decoupled"]),
+    ("He initialization", "scales the starting weights for ReLU", None, "he_init", None, ["he2015delving"]),
+    ("Number of epochs", "how long the training runs", None, "epochs", None, ["yun2019cutmix", "zhang2018mixup"]),
+    ("SGD with Nesterov momentum", "another optimizer, in place of Adam", None, "optimizer", None, ["wilson2017marginal"]),
+    ("Cutout", "erases a random square of each training image", None, "cutout", None, ["devries2017cutout"]),
+    ("TrivialAugment", "one random image operation per image, random strength", None, "trivial_augment", None, ["muller2021trivial"]),
+    ("MixUp", "blends pairs of images and their labels", None, "mixing", None, ["zhang2018mixup", "yun2019cutmix"]),
+    ("Average of the weights (EMA)", "evaluates a running average of the weights", None, "ema", None, ["izmailov2018averaging"]),
+    ("Test-time augmentation", "averages the predictions for an image and its mirror image", None, "tta", "applied", ["simonyan2015vgg"]),
+    ("Ensemble of the seeds", "averages the predictions of several trained networks", None, "ensemble", "applied", ["simonyan2015vgg", "hinton2015distilling"]),
+    ("Residual connections", "each block learns a correction that is added to its input", None, None, ("shortcuts", ["A2", "A3", "A4"]), ["he2016deep"]),
+    ("Pre-activation blocks", "batch normalization and ReLU come before each convolution", None, None, ("preactivation", ["B1"]), ["he2016identity"]),
+    ("Depth against width (residual)", "how a fixed size budget is split between blocks and filters", None, None, ("size", ["B2"]), ["zagoruyko2016wide"]),
+]
+
+# the typed sentences: what the literature usually finds
+LITERATURE = {
+    "Depth and width": "Adding 3 x 3 convolution layers improved ImageNet accuracy up to 16 to 19 layers [simonyan2015vgg]; wide, shallower residual networks beat very deep thin ones [zagoruyko2016wide].",
+    "Global average pooling": "Replaces the dense layers of the head and is reported to overfit less [lin2014network].",
+    "Two convolutions per block": "A deep stack of small filters beat a shallower network with larger filters [simonyan2015vgg].",
+    "Batch normalization": "Allows much higher learning rates and in some cases removes the need for dropout [ioffe2015batch].",
+    "Learning rate": "Adam's authors suggest 0.001 as a default [kingma2015adam]; for SGD with large batches, the rate was scaled with the batch size and started with a gradual warmup [goyal2017accurate].",
+    "Cosine schedule (with warmup)": "Cosine annealing with restarts gave strong CIFAR results [loshchilov2017sgdr]; a short warmup is recommended when the steps are large [goyal2017accurate].",
+    "Crop and flip augmentation": "The standard CIFAR recipe: pad by four pixels, crop at random, mirror [devries2017cutout].",
+    "Label smoothing": "Reported to improve generalization and calibration [muller2019label].",
+    "Dropout": "Reduces overfitting in dense layers [srivastava2014dropout], is weaker in convolution layers [devries2017cutout], and batch normalization can make it unnecessary [ioffe2015batch].",
+    "Weight decay": "With Adam, an L2 penalty and weight decay differ; decoupling them improved Adam's generalization [loshchilov2019decoupled].",
+    "He initialization": "Needed to train very deep ReLU networks (30 layers) where Xavier initialization stalls, with no clear accuracy gain for moderately deep ones [he2015delving].",
+    "Number of epochs": "A setting, not a method; strong regularizers are reported to need longer training [yun2019cutmix, zhang2018mixup].",
+    "SGD with Nesterov momentum": "Adaptive optimizers such as Adam often generalize worse than SGD on the networks tested [wilson2017marginal].",
+    "Cutout": "Lowered the CIFAR-100 test error of ResNet-18 and WRN-28-10 [devries2017cutout].",
+    "TrivialAugment": "Matched or beat AutoAugment and RandAugment on CIFAR-100, without any search [muller2021trivial].",
+    "MixUp": "Improved CIFAR-100 results over 200 to 300 epochs, gaining more with larger models and longer training; too strong a mix underfits [zhang2018mixup, yun2019cutmix].",
+    "Average of the weights (EMA)": "A decaying average of the weights performed comparably to ordinary SGD at convergence [izmailov2018averaging].",
+    "Test-time augmentation": "Averaging the predictions for an image and its mirror image was part of the VGG evaluation [simonyan2015vgg].",
+    "Ensemble of the seeds": "Averaging the predictions of several networks improves the result, at a higher cost at test time [simonyan2015vgg, hinton2015distilling].",
+    "Residual connections": "Made networks of up to 152 layers trainable and more accurate with depth [he2016deep].",
+    "Pre-activation blocks": "Reported to ease training and improve generalization, shown with a 1001-layer network on CIFAR [he2016identity].",
+    "Depth against width (residual)": "Wide, shallow residual networks were reported to beat thin, very deep ones [zagoruyko2016wide].",
+}
+
+
+def _bib() -> dict:
+    """Citation key -> (author text, year, url) read from `book/references.bib`."""
+    entries = {}
+    for block in re.split(r"\n(?=@)", (bk.BOOK_DATA.parent / "references.bib").read_text()):
+        key = re.match(r"@\w+\{([^,]+),", block)
+        if not key:
+            continue
+        author = re.search(r"author = \{(.*?)\},?\n", block, flags=re.S).group(1)
+        surnames = [name.split(",")[0].replace("{", "").replace("}", "").replace("\\'a", "á").replace('\\"u', "ü") for name in author.split(" and ")]
+        text = surnames[0] if len(surnames) == 1 else f"{surnames[0]} and {surnames[1]}" if len(surnames) == 2 else f"{surnames[0]} et al."
+        year = re.search(r"year = \{(\d+)\}", block).group(1)
+        url = re.search(r"url = \{(.*?)\}", block).group(1)
+        entries[key.group(1)] = (text, year, url)
+    return entries
+
+
+def _cite(sentence: str, bib: dict) -> str:
+    """Turn `[key, key]` in a sentence into links 'Author year'."""
+    def replace(match):
+        links = []
+        for key in re.split(r",\s*", match.group(1)):
+            text, year, url = bib[key]
+            links.append(f'<a href="{url}">{html.escape(text)} {year}</a>')
+        return "(" + "; ".join(links) + ")"
+    return re.sub(r"\[([a-z0-9, ]+)\]", replace, html.escape(sentence, quote=False))
+
+
+def _ch2_label(section: str) -> tuple[str, str]:
+    """The label (css class, word) that chapter 2 itself gives to a section, read from the heading of `ch2.qmd`."""
+    text = (bk.BOOK_DATA.parent / "ch2.qmd").read_text()
+    match = re.search(r'verdict-(\w+)">(\w+)</span> \{#step-' + section + r"\}", text)
+    return "verdict-" + match.group(1), match.group(2)
+
+
+def _pill(kept: bool | None, link: str = "", word: str = "") -> str:
+    """A verdict label, linked to its section when a link is given; `kept=None` gives a neutral label with `word`."""
+    css, label = ("verdict-start", word) if kept is None else ("verdict-kept", "Kept") if kept else ("verdict-dropped", "Dropped")
+    if word and kept is not None:
+        label = word
+    pill = f'<span class="verdict {css}">{label}</span>'
+    return f'<a href="{link}" style="text-decoration:none">{pill}</a>' if link else pill
+
+
+def _kept_ch1(steps: pd.DataFrame, names: list[str]) -> bool:
+    return bool(steps.loc[names, "kept"].all())
+
+
+def catalog_kept(tool_start: str) -> bool:
+    """The verdict of a tool that is not a step of the table (test-time augmentation), from the chapter 1.5 catalog."""
+    catalog = pd.read_csv(bk.BOOK_DATA / "ch15_catalog.csv")
+    return catalog[catalog.tool.str.startswith(tool_start)].verdict.iloc[0].startswith("kept")
+
+
+def _verdicts() -> list[dict]:
+    """The three chapter verdicts of every row, read from the CSVs."""
+    ch1, ch15 = bk.read_steps("ch1"), bk.read_steps("ch15")
+    comparisons = pd.read_csv(bk.BOOK_DATA / "ch2_comparisons.csv").set_index("id")
+    rows = []
+    for tool, what, steps1, step15, spec2, _ in ROWS:
+        cells, final = {}, None
+        if steps1:
+            kept = _kept_ch1(ch1, steps1)
+            cells["ch1"] = _pill(kept, f"ch1.qmd#step-{steps1[0].replace('_', '-')}")
+            final = kept
+        if step15:
+            page = PAGES["ch15"][PAGE_15[step15]]
+            link = f"{page}#step-{step15.replace('_', '-')}"
+            if step15 == "ensemble":
+                cells["ch15"], final = _pill(None, link, "Extra"), None
+            elif step15 == "epochs":
+                cells["ch15"], final = _pill(None, link, "Protocol"), True
+            else:
+                kept = bool(ch15.loc[step15, "kept"]) if step15 in ch15.index else catalog_kept("Test-time augmentation")
+                cells["ch15"], final = _pill(kept, link), kept
+        if spec2 == "applied":
+            cells["ch2"] = "applied"
+        elif spec2:
+            section, ids = spec2
+            css, word = _ch2_label(section)
+            cells["ch2"] = f'<a href="ch2.qmd#step-{section}" style="text-decoration:none"><span class="verdict {css}">{word}</span></a>'
+            kept = bool(comparisons.loc[ids, "kept_or_better"].all())
+            if css == "verdict-start":
+                final = None
+                cells["final"] = f'<span class="verdict verdict-start">{word}</span>'
+            else:
+                final = kept
+        if "final" in cells:
+            pass
+        elif step15 == "ensemble":
+            cells["final"] = _pill(None, word="Extra")
+        elif step15 == "epochs":
+            cells["final"] = _pill(None, word="Protocol")
+        else:
+            cells["final"] = _pill(final)
+        rows.append(cells)
+    return rows
+
+
+def mixup_note(steps: pd.DataFrame) -> str:
+    """The MixUp result as a sentence (numbers from the step table of chapter 1.5)."""
+    row = steps.loc["mixing"]
+    return (f"{bk.points(row['coarse_difference'])} points on the coarse labels and "
+            f"{bk.points(row['fine_difference'])} points on the fine labels")
+
+
+def mixed_precision_note() -> str:
+    """The timing check of mixed precision, from the chapter 1.5 catalog (seconds per epoch of the two settings)."""
+    catalog = pd.read_csv(bk.BOOK_DATA / "ch15_catalog.csv")
+    note = catalog[catalog.tool == "Mixed precision"].verdict.iloc[0]
+    first, second = re.search(r"\((\d+\.\d+) against (\d+\.\d+) s per epoch\)", note).groups()
+    return f"{first} against {second} seconds per epoch for the two settings"
+
+
+def tools_table() -> None:
+    """The table of all tested tools, as HTML."""
+    bib, verdicts = _bib(), _verdicts()
+    head = ("<tr><th>Tool</th><th>Ch&nbsp;1</th><th>Ch&nbsp;1.5</th><th>Ch&nbsp;2</th><th>Final</th>"
+            "<th style=\"min-width:9.5rem\">What the literature usually finds</th></tr>")
+    body = []
+    cell = '<td style="white-space:nowrap">{}</td>'
+    for (tool, what, *_), cells in zip(ROWS, verdicts):
+        body.append(f"<tr><td><b>{html.escape(tool)}</b><br><small>{html.escape(what)}</small></td>"
+                    + "".join(cell.format(cells.get(name, "–")) for name in ("ch1", "ch15", "ch2", "final"))
+                    + f"<td>{_cite(LITERATURE[tool], bib)}</td></tr>")
+    display(HTML('<style>#tools-table th, #tools-table td {padding-left:.25rem; padding-right:.25rem}</style>'
+                 '<div style="overflow-x:auto"><table id="tools-table" class="table table-sm" style="font-size:.8rem">'
+                 f"<thead>{head}</thead><tbody>{''.join(body)}</tbody></table></div>"))

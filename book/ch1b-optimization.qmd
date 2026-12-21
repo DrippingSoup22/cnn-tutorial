@@ -1,0 +1,677 @@
+---
+title: "The training toolkit I: optimization"
+---
+
+```{python}
+#| include: false
+import sys
+sys.path.insert(0, "book")
+import bookkit as bk
+import ch1b_figures as fig
+import pandas as pd
+from bookkit import acc, pp, parameters
+
+S = bk.read_steps("ch15")
+C = bk.chain15(S)
+PAGE = ["he_init", "batch_norm", "learning_rate", "epochs", "schedule", "size", "weight_decay", "optimizer"]
+
+
+def thr(step, label_type):
+    """The noise threshold of a step, in points."""
+    return f"{S.loc[step, f'{label_type}_threshold']:.1f}"
+
+
+def seconds(step):
+    """Seconds per epoch of a step."""
+    return f"{S.loc[step, 'seconds_per_epoch']:.2f}"
+
+
+def more_parameters(step, before, label_type="fine"):
+    """Parameters added by a step compared with another one, with thousands separators."""
+    return f"{S.loc[step, f'parameters_{label_type}'] - S.loc[before, f'parameters_{label_type}']:,}"
+
+
+def times(step, before):
+    """How many times larger the network of a step is than another one, as a whole number."""
+    return f"{S.loc[step, 'parameters_fine'] / S.loc[before, 'parameters_fine']:.0f}"
+
+
+PILOTS = pd.read_csv(bk.BOOK_DATA / "ch15_pilots.csv")
+pd_pilot_s1 = float(PILOTS[(PILOTS["tool"] == "weight_decay") & (PILOTS["candidate"] == "1")]["fine_validation"].iloc[0])
+
+
+def summary(item, label_type):
+    """A number of the chapter summary table, one decimal."""
+    return f"{fig.summary_value(item, label_type):.1f}"
+```
+
+## What this chapter does {.unnumbered}
+
+Chapter 1 ended with a plain CNN that reaches `{python} summary('chapter1_final_validation', 'coarse')`% (coarse labels) and
+`{python} summary('chapter1_final_validation', 'fine')`% (fine labels) on the [validation images](learning.qmd#splits). The same kind of network is taken
+further here: it is still a plain stack of convolutions, built and trained from scratch, with none of the tools of later chapters, and it
+stays handmade. The only limit is a **size cap** of about 5 million parameters and 9 convolution layers. Inside the cap
+the network is grown and trained better. By the end of the chapter it reaches `{python} summary('end_validation_with_tta', 'coarse')`% and
+`{python} summary('end_validation_with_tta', 'fine')`% on the validation images.
+
+Every training tool is tested the same way as in chapter 1: one tool is added at a time, and the [rule](method.qmd#rule)
+decides whether it stays. A tool is kept when it beats the run-to-run [noise](method.qmd#noise) on at least one label set and is
+worse on none. Each step also says which part of the pipeline it changes: the network, the optimization (how the weights
+are updated), the input data, or the prediction (what is done with the trained network when it answers). The chapter is
+split into three pages:
+
+1. **Optimization** (this page): the starting weights, batch normalization, the learning rate, the training length, the
+   learning-rate schedule, the size of the network, weight decay and the optimizer.
+2. [**Regularization and data**](ch1b-regularization.qmd): the tools that fight memorizing.
+3. [**Inference**](ch1b-inference.qmd): what is done with the trained network at prediction time.
+
+**Pilots.** Many tools have a value to choose: a learning rate, a strength, a size. Trying every value with three seeds is too
+expensive, and choosing among many values on the [validation images](learning.qmd#splits) would mostly pick luck. So every such tool is tuned
+first with a small **pilot**. Each candidate value, fixed in advance, is trained once, with a single seed that no other
+experiment uses, on the fine labels only. The candidate with the best final validation accuracy is picked. One run is
+noisy, so the pick is a rough guess, not a result. Then the picked value, and only that one, is trained with three seeds on both
+label sets and judged by the rule. The pilot results are shown as orange (picked) and blue (not picked) dots; the axis of these plots does not start at 0.
+
+::: {.callout-tip title="Before starting"}
+Words like *learning rate*, *epoch*, *overfitting* and *optimizer* are explained in
+[how a network learns](learning.qmd). Chapter 1 is [here](ch1.qmd); this chapter starts from its final network.
+:::
+
+## Step 0 · the start <span class="verdict verdict-start">Start</span> {#step-start}
+
+**What it is.** The final network of [chapter 1](ch1.qmd), trained again under a new name so that each chapter can be run
+alone. It has three blocks of two convolutions with widths 32, 64 and 128 ([depth](ch1.qmd#step-depth),
+[double convolutions](ch1.qmd#step-double-conv), [width](ch1.qmd#step-width)), a global average pooling
+([step 2 of chapter 1](ch1.qmd#step-gap)), a [dense layer](cnn.qmd#dense-head) of 128 units, random crops and flips
+([augmentation](ch1.qmd#step-augmentation)), [label smoothing](ch1.qmd#step-label-smoothing) of 0.1, Adam at a constant
+learning rate of 0.001, 40 epochs, and no batch normalization, dropout or weight decay.
+
+**Why start here.** It is the reference of the first step, and it checks that chapter 1 can be reproduced. GPU arithmetic is
+not exactly repeatable, so the numbers differ a little from chapter 1, within the noise.
+
+**What it did here.** The network has `{python} parameters(S, 'start', 'coarse')` parameters (coarse) and
+`{python} parameters(S, 'start')` (fine).
+
+```{python}
+#| fig-alt: "Diagram of the start network: image, three blocks of two convolutions with pooling, global average, dense layer, softmax."
+bk.show_step(S, C, "start", "Step 0 · the start: the final network of chapter 1")
+```
+
+```{python}
+bk.result_strip(S, "start")
+```
+
+Against `{python} summary('chapter1_final_validation', 'coarse')`% and `{python} summary('chapter1_final_validation', 'fine')`% in chapter 1, the
+reproduced network is within the noise (the seed-to-seed spread is `{python} f"{S.loc['start', 'coarse_std']:.1f}"` and
+`{python} f"{S.loc['start', 'fine_std']:.1f}"` points), as expected.
+
+::: {.callout-note collapse="true" title="Go deeper: the network and the starting-loss check"}
+::: {.panel-tabset}
+## How it works
+
+The network is built by a function whose arguments are the widths, the number of convolutions per block, the weight
+initialization, and the switches of the tools tested later. Every step of the chapter changes exactly one entry of this
+configuration.
+
+{{< embed /chapters/01b_training_toolkit.ipynb#ch15-build-cnn echo=true >}}
+
+## Experiment
+
+An untrained network spreads its probability evenly over the K classes, so its loss should be about ln K (the [natural logarithm](learning.qmd#softmax-loss) of the number of classes K): 3.00 for 20
+classes and 4.61 for 100. The check is repeated for every step that changes the weights.
+
+{{< embed /chapters/01b_training_toolkit.ipynb#ch15-starting-loss echo=true >}}
+
+{{< embed /chapters/01b_training_toolkit.ipynb#ch15-step-start echo=true >}}
+
+Notebook section: [chapter 1.5, step 0](../lab/01b_training_toolkit.html#step-0-start).
+:::
+:::
+
+## Step 1 · He initialization <span class="verdict verdict-dropped">Dropped</span> {#step-he-init}
+
+**What it is.** Before training, every weight of a network gets a random starting value. The size of these values matters:
+each layer multiplies the signal by its weights, so values that are too small make the signal fade layer after layer, and
+values that are too large make it blow up. Keras starts with **Glorot initialization**, which was designed for activations
+(the output of a layer, after its ReLU in this network) that keep both signs. A [ReLU](cnn.qmd#relu) sets every negative value to zero, which removes about half of the signal
+energy at every layer. **He initialization** corrects for this by drawing the weights somewhat larger: with a spread of
+about the square root of (2 divided by the number of inputs of a unit) [@he2015delving].
+
+```{python}
+#| fig-alt: "Left: histograms of starting weights, He wider than Glorot. Right: the size of the signal after each of eight ReLU layers, falling for Glorot and staying level for He."
+fig.he_vs_glorot()
+```
+
+**Why people use it.** It keeps the signal at a steady size from the first layer to the last, which matters most in very
+deep networks. For ReLU networks of 30 layers, the paper reports that Glorot initialization stalled completely while He
+initialization converged.
+
+**Why this and not something else.** The older choice, a small fixed spread such as 0.01, is known to stall deep networks.
+Glorot initialization is the sensible default for activations that keep both signs, such as the older tanh function. Batch normalization (next step) makes a
+network far less sensitive to the starting scale, so the two ideas partly overlap. Here the change comes first because it is
+the cheapest: it changes only the starting values.
+
+**What it did here.** One detail needed care. He weights in the output layer started the loss far above [ln K](learning.qmd#softmax-loss), so the step
+pairs He weights with an output layer that starts at zero: all outputs start equal and the loss is exactly ln K. This is
+one scheme, not two changes.
+
+```{python}
+#| fig-alt: "Diagram of the unchanged network followed by the validation accuracy with He initialization against the start, the two curves lying on top of each other."
+bk.show_step(S, C, "he_init", "Step 1 · He initialization", previous_name="start")
+```
+
+```{python}
+bk.result_strip(S, "he_init")
+```
+
+The curves follow the grey ones from the first epoch to the last, so the initialization is **dropped** and the Keras default stays.
+A guess: the network has only eight weight layers, too shallow for the fading signal to matter; the paper itself found
+both initializations converging on a 22-layer network, with He starting to improve earlier, and on its 14-layer model the two reached about the same accuracy (33.90 against 33.82 top-1 error on ImageNet), which matches the null result here [@he2015delving].
+
+::: {.callout-note collapse="true" title="Go deeper: He initialization"}
+::: {.panel-tabset}
+## How it works
+
+For a layer with `n` inputs per unit (for a 3 × 3 convolution with `c` input channels, `n = 9c`), Glorot's rule makes the
+variance of the weights about 1 / n (in its uniform form, 2 / (n_in + n_out)). A ReLU keeps only the positive half of a
+zero-centred signal, so the variance of the next layer's input is half of what the linear calculation says. He and
+co-authors showed that a spread of `sqrt(2 / n)` compensates exactly [@he2015delving]. In Keras the two choices are
+`glorot_uniform` and `he_normal`.
+
+## Experiment
+
+The change: `initialization` goes from `"glorot"` to `"he"`, for the convolutions and the hidden dense layer; the output layer
+starts at zero. The starting loss was checked again after the change (3.00 and 4.61, exactly ln K).
+
+{{< embed /chapters/01b_training_toolkit.ipynb#ch15-step-he-init echo=true >}}
+
+Notebook section: [chapter 1.5, step 1](../lab/01b_training_toolkit.html#step-1-he-initialization).
+:::
+:::
+
+## Step 2 · batch normalization <span class="verdict verdict-kept">Kept</span> {#step-batch-norm}
+
+**What it is.** After each convolution the values of a channel can sit anywhere: far from zero, wide or narrow, and different
+from one channel to the next. **Batch normalization** recentres each channel on the current batch of images to mean 0 and
+spread 1, then lets the network learn its own scale and shift. It was explained in [chapter 1](ch1.qmd#step-batch-norm); the
+picture below shows the effect on four made-up channels.
+
+```{python}
+#| fig-alt: "Two box plots of four made-up channels: before, the boxes sit at very different heights and widths; after, all four are centred on zero with the same spread."
+fig.batch_norm_channels()
+```
+
+**Why people use it.** It usually makes training faster and steadier, and it is said to tolerate much higher learning rates
+[@ioffe2015batch]. Most modern image networks have it.
+
+**Why this and not something else.** Careful initialization (step 1) and a small learning rate are the older answers, and they
+are fragile or slow. Layer and group normalization work per image, so they win when batches are tiny; with batches of 128 the
+batch version is the standard choice.
+
+**What it did here.** The tool comes back for a second look.
+
+::: {.forward-note}
+**Back from chapter 1.** Batch normalization was [dropped in chapter 1](ch1.qmd#step-batch-norm) on a network of about 45,000
+parameters: it learned faster, then overfit sooner (a guess in chapter 1). The notebook's reason to try it again is a guess: a bigger network may
+gain more from having its signal kept in range. This network is seven times larger and has twice the convolutions.
+:::
+
+```{python}
+#| fig-alt: "Diagram of the network with convolution plus normalization layers in orange, followed by the validation accuracy of this step against the start."
+bk.show_step(S, C, "batch_norm", "Step 2 · batch normalization", previous_name="start")
+```
+
+```{python}
+bk.result_strip(S, "batch_norm")
+```
+
+It is **kept**: better on the fine labels (`{python} pp(S, 'batch_norm', 'fine')` points, threshold `{python} thr('batch_norm', 'fine')`) and the same on the coarse labels. Validation goes to `{python} acc(S, 'batch_norm', 'coarse')`% and
+`{python} acc(S, 'batch_norm', 'fine')`%. It costs `{python} more_parameters('batch_norm', 'start')` parameters and makes an epoch slower,
+`{python} seconds('batch_norm')` s against `{python} seconds('start')` s. In the curves the network learns faster early on, and, unlike in chapter 1, the end of the curve
+does not fall back to the reference: the verdict went from dropped to kept. The notebook's guess is that the bigger, deeper network
+gains more from the steadier signal.
+
+::: {.callout-note collapse="true" title="Go deeper: batch normalization"}
+::: {.panel-tabset}
+## How it works
+
+For each channel, with the mean and spread measured on the batch: `y = γ · (x − mean) / spread + β`, where γ and β are
+learned [@ioffe2015batch]. The layer sits after each convolution and before the ReLU; its learned shift replaces the
+convolution's bias, so the bias is dropped. Its paper argues that it allows much higher learning rates (its section 3.3);
+the next step tests that on this network.
+
+## Experiment
+
+The change: `batch_norm` goes from `False` to `True`. As in chapter 1, Keras normalizes the last axis by default, which in
+the channels-first layout used here is the image width, so the network passes `axis=1` and asserts it.
+
+{{< embed /chapters/01b_training_toolkit.ipynb#ch15-batch-norm-check echo=true >}}
+
+{{< embed /chapters/01b_training_toolkit.ipynb#ch15-step-batch-norm echo=true >}}
+
+Notebook section: [chapter 1.5, step 2](../lab/01b_training_toolkit.html#step-2-batch-normalization-second-look).
+:::
+:::
+
+## Step 3 · learning rate <span class="verdict verdict-kept">Kept</span> {#step-learning-rate}
+
+**What it is.** The [learning rate](learning.qmd#learning-rate) is the size of the step that the optimizer takes at every
+update. It has been 0.001, the Keras default for Adam, since chapter 1. Too small and training crawls; too large and it
+overshoots or never learns. With batch normalization in place the network should tolerate larger steps, so larger rates are
+tried.
+
+**Why people use it.** Costs nothing: no new layer, no extra parameters. A better rate can give a better network for the same work.
+
+**Why this and not something else.** A longer training (step 4) and a schedule (step 5) also change how much the network learns,
+and are tested next. The plain question comes first: is 0.001 too timid?
+
+**What it did here.** A pilot tries 0.002, 0.004 and 0.008 (the current value 0.001 is not in it: the rule decides about that one).
+
+```{python}
+#| fig-alt: "Dot plot of the pilot (axis not starting at 0): validation accuracy on the fine labels for Adam rates 0.002, 0.004 and 0.008; 0.002 is highest and shown in orange."
+fig.pilot_bars("learning_rate", "pilot: Adam learning rate", {"adam-0.002": "0.002", "adam-0.004": "0.004", "adam-0.008": "0.008"})
+```
+
+The pilot ranks the values opposite to the hope: the smaller, the better, so batch normalization did not allow a higher rate in this pilot.
+The smallest value, 0.002, is taken.
+
+```{python}
+#| fig-alt: "Diagram of the unchanged network followed by the validation accuracy with Adam at 0.002 against batch normalization at 0.001."
+bk.show_step(S, C, "learning_rate", "Step 3 · learning rate 0.002", previous_name="rate 0.001")
+```
+
+```{python}
+bk.result_strip(S, "learning_rate")
+```
+
+With three seeds the coarse labels improve (`{python} pp(S, 'learning_rate', 'coarse')` points, threshold `{python} thr('learning_rate', 'coarse')`) and the fine labels stay the same, so the rate is **kept**.
+
+::: {.forward-note}
+**Back from chapter 1.** A higher rate was [dropped in chapter 1](ch1.qmd#step-learning-rate) (0.003), where it only made the
+network overfit sooner. The verdict changed, but so did the situation: the value is different (0.002 against 0.003), the network is
+bigger and has batch normalization, the pilot was run on the fine labels only (chapter 1 used both label sets), and the gain is on the coarse labels only. A different value, a
+different network and a modest gain: this is not the same experiment repeated.
+:::
+
+::: {.callout-note collapse="true" title="Go deeper: learning rate"}
+::: {.panel-tabset}
+## How it works
+
+Adam [@kingma2015adam] moves every weight by a step that is roughly the learning rate times a direction computed from the
+recent gradients. The rate multiplies every step, so it controls how fast, and how safely, the network moves. The best value depends on
+the network, which is why a few are tried first (step 8 shows more about how Adam sets its steps).
+
+## Experiment
+
+The change: `optimizer` goes from `("adam", 0.001)` to `("adam", pick)`. The pilot is a rough guide, not a decision by the rule:
+three values, one seed, fine labels. The lines the notebook printed:
+
+{{< embed /chapters/01b_training_toolkit.ipynb#ch15-pilot-learning-rate echo=true >}}
+
+The step itself, with three seeds:
+
+{{< embed /chapters/01b_training_toolkit.ipynb#ch15-step-learning-rate echo=true >}}
+
+Caveat: the pick came from a one-seed pilot, and another seed might have picked differently. Notebook section:
+[chapter 1.5, step 3](../lab/01b_training_toolkit.html#step-3-learning-rate-second-look).
+:::
+:::
+
+## Step 4 · training longer <span class="verdict verdict-kept">Kept</span> {#step-epochs}
+
+**What it is.** The number of [epochs](learning.qmd#batch-epoch) goes from 40 to 100, here and in every later step. This step is
+a **change of protocol**, not a tool, and it is **not judged by the rule**: the new experiment becomes the reference whatever
+the comparison says, and the comparison with the 40-epoch reference is printed for information only.
+
+**Why people use it.** More passes over the images give the network more time to learn. The cost is training time.
+
+**Why this and not something else.** At a constant learning rate a longer budget may simply reach a plateau; it pays when
+the rate is lowered along the way, which is the next step. A pilot over the budget would also always pick the longest value,
+so 100 was chosen for its cost instead. The step is run on the small network, where it is cheap.
+
+**What it did here.** The longer run is better in the numbers but not beyond the noise.
+
+```{python}
+#| fig-alt: "Diagram of the unchanged network followed by the validation accuracy over 100 epochs against the 40-epoch reference: the curves coincide until epoch 40 and then the new one is nearly flat."
+bk.show_step(S, C, "epochs", "Step 4 · 100 epochs", previous_name="40 epochs")
+```
+
+```{python}
+bk.result_strip(S, "epochs", note="Not judged by the rule: a protocol change, kept whatever the comparison says.")
+```
+
+For information, the changes (`{python} pp(S, 'epochs', 'coarse')` and `{python} pp(S, 'epochs', 'fine')` points) are inside the noise. The curve shows it: the validation accuracy follows the
+40-epoch curve and then goes almost flat, while the training accuracy keeps rising (shown in the Experiment tab), so the gap between them widens. At a constant rate, 60 more epochs gave no gain beyond the noise here.
+
+::: {.callout-note collapse="true" title="Go deeper: training longer"}
+::: {.panel-tabset}
+## How it works
+
+One epoch is one pass over the 45,000 training images. With a batch of 128 images that is 351 updates per epoch (the last, incomplete batch is dropped), so 100
+epochs are 35,100 updates. A longer run also changes later steps: a schedule decays the rate over the whole run, so
+the length is part of its definition.
+
+## Experiment
+
+The change: `epochs` goes from 40 to 100. The cell is run with `judged=False`: the rule's comparison is printed but the
+step is kept anyway.
+
+{{< embed /chapters/01b_training_toolkit.ipynb#ch15-step-epochs echo=true >}}
+
+Notebook section: [chapter 1.5, step 4](../lab/01b_training_toolkit.html#step-4-epochs-a-protocol-change).
+:::
+:::
+
+## Step 5 · the cosine schedule with warmup <span class="verdict verdict-kept">Kept</span> {#step-schedule}
+
+**What it is.** A **schedule** changes the learning rate during training. The **cosine schedule** follows half of a cosine
+wave from the peak rate down to zero at the last update: large steps early, tiny steps late. A **warmup** is added at the
+start: the rate begins at zero and rises in a straight line to the peak over the first 5 epochs. The reason is that the
+weights are still random at the start, so the first updates are the least reliable; big steps taken too early can push
+the network in a bad direction before it has found a sensible one. A gentle start avoids that.
+
+```{python}
+#| fig-alt: "Learning rate over 100 epochs: constant at 0.002 in grey dashed, cosine from the start in grey, and cosine with a 5-epoch warmup in blue, rising linearly and then falling to zero. A zoom on the first 10 epochs shows the warmup."
+fig.warmup_schedule()
+```
+
+**Why people use it.** Big steps early cover the ground quickly; tiny steps late let the network settle into a good spot
+instead of bouncing around it. A gradual warmup, a straight-line ramp, was proposed for very large batches, where the weights change
+fast at the start and a constant low rate was not enough [@goyal2017accurate].
+
+**Why this and not something else.** The older recipe, step decay, divides the rate by 10 at a few chosen epochs: abrupt, and
+the epochs must be chosen. Cosine has no extra knob: the peak and the length of the training define everything. Whether the
+warmup itself matters is left to a pilot.
+
+**What it did here.** The peak is the current rate, 0.002. The pilot compares no warmup with 5 epochs of warmup.
+
+```{python}
+#| fig-alt: "Dot plot of the pilot (axis not starting at 0): validation accuracy on the fine labels for cosine without warmup and with a 5-epoch warmup; the two dots are nearly equal and the second is shown in orange."
+fig.pilot_bars("schedule", "pilot: cosine schedule", {"cosine-0": "no warmup", "cosine-5": "5 epochs of warmup"})
+```
+
+The pilot cannot tell the two apart, so the pick follows the pilot rule and takes 5 epochs. Whether warmup matters for this network stays unknown.
+
+```{python}
+#| fig-alt: "Diagram of the unchanged network followed by the validation accuracy with the cosine schedule against the constant rate: the new curve keeps rising after epoch 40 while the old one is flat."
+bk.show_step(S, C, "schedule", "Step 5 · cosine schedule with warmup", previous_name="constant rate")
+```
+
+```{python}
+bk.result_strip(S, "schedule")
+```
+
+Both gains are clearly beyond the noise (`{python} pp(S, 'schedule', 'coarse')` and `{python} pp(S, 'schedule', 'fine')` points), the largest gain among the optimization steps, so the schedule is **kept**. The new curve starts lower during the warmup, stays close to the old one for about 35 epochs, then keeps rising while the old one is flat, and settles as the rate goes to zero.
+
+::: {.forward-note}
+**Back from chapter 1.** The cosine schedule was [dropped in chapter 1](ch1.qmd#step-cosine) at 40 epochs, with the guess that a schedule
+pays off when the network has converged or the training is long. Here the budget is long (step 4) and a plateau has just been
+seen, and the verdict has changed. That is consistent with the guess made there; this was not tested separately.
+:::
+
+::: {.callout-note collapse="true" title="Go deeper: cosine schedule with warmup"}
+::: {.panel-tabset}
+## How it works
+
+After the warmup, the rate at update `t` of `T` is `peak × ½ × (1 + cos(π t / T))`: it starts at the peak and reaches 0 at the end
+[@loshchilov2017sgdr]. In Keras, one object handed to the optimizer does both parts:
+
+```python
+schedule = keras.optimizers.schedules.CosineDecay(
+    initial_learning_rate=0.0, warmup_target=peak, warmup_steps=warmup_updates,
+    decay_steps=total_updates - warmup_updates)
+```
+
+## Experiment
+
+The change: `schedule` goes from `"constant"` to `("cosine", pick)`. First, the schedule is checked on a toy case: warmup of
+100 updates to a peak, then a cosine to 0 at update 1000.
+
+{{< embed /chapters/01b_training_toolkit.ipynb#ch15-schedule-check echo=true >}}
+
+{{< embed /chapters/01b_training_toolkit.ipynb#ch15-pilot-schedule echo=true >}}
+
+{{< embed /chapters/01b_training_toolkit.ipynb#ch15-step-schedule echo=true >}}
+
+Caveat: the 5 warmup epochs are kept for the optimizer step (step 8) without being tested again. Notebook section:
+[chapter 1.5, step 5](../lab/01b_training_toolkit.html#step-5-cosine-schedule-with-warmup-second-look).
+:::
+:::
+
+## Step 6 · network size <span class="verdict verdict-kept">Kept</span> {#step-size}
+
+**What it is.** The network gets more room. Chapter 1 added [depth](ch1.qmd#step-depth), [double convolutions](ch1.qmd#step-double-conv)
+and [width](ch1.qmd#step-width), and each helped. The network now has batch normalization, a long budget and a schedule that lets
+it settle, so the best size may be different. This one step tunes width and depth together: a re-tuning of tools already
+present, not a new tool. The network grows up to the size cap.
+
+**Why people use it.** More filters and more layers let the network recognize more and richer patterns. When a network
+underfits, or fits slowly, size is the first thing to try.
+
+**Why this and not something else.** Regularizers fight memorizing, but they cannot add what a small network cannot represent. Size
+comes before them on purpose: with more room, the regularizers of the next page have something to do. The price is time and
+a higher risk of memorizing.
+
+**What it did here.** The pilot tries four sizes, written as the widths of the blocks and the number of convolutions per block.
+Two of them have about the same number of parameters, so they ask a clean question: deeper or wider?
+
+```{python}
+#| fig-alt: "Dot plot of the pilot (axis not starting at 0): validation accuracy on the fine labels for four network sizes; the largest, with four blocks, is highest and shown in orange."
+fig.pilot_bars("size", "pilot: network size (widths of the blocks × convolutions per block)",
+               {"64-128-256x2": "64-128-256 × 2  (1.2 M parameters)", "48-96-192x3": "48-96-192 × 3  (1.1 M parameters)",
+                "64-128-256x3": "64-128-256 × 3  (2.0 M parameters)", "64-128-256-512x2": "64-128-256-512 × 2  (4.8 M parameters)"})
+```
+
+The pilot ranks the sizes roughly by their number of parameters. There is one exception: the deeper 1.1 million network beats the wider
+1.2 million one by about two points. With one seed that is a hint, not a result. The pick is the biggest network, with four blocks and 8
+convolutions. It sits at the edge of the grid and nothing larger was allowed, so a bigger network might do better.
+
+```{python}
+#| fig-alt: "Diagram of the four-block network with widths 64, 128, 256 and 512 in orange, followed by the validation accuracy of this step against the previous one: the new curve is far above."
+bk.show_step(S, C, "size", "Step 6 · network size: four blocks of two convolutions", previous_name="small network")
+```
+
+```{python}
+bk.result_strip(S, "size")
+```
+
+This is the largest single gain of the chapter: `{python} pp(S, 'size', 'coarse')` points (coarse) and `{python} pp(S, 'size', 'fine')` points (fine), so the size is **kept**.
+The parameters grow from `{python} parameters(S, 'schedule')` to `{python} parameters(S, 'size')`, about `{python} times('size', 'schedule')` times, and an epoch takes `{python} seconds('size')` s instead of `{python} seconds('schedule')` s. The curves show the other side: the training accuracy is close to 100% from about epoch 45 on both label sets, while validation
+is far lower. The network now memorizes the training set. Capacity worked, and the regularizers finally have something to do.
+
+::: {.callout-note collapse="true" title="Go deeper: network size"}
+::: {.panel-tabset}
+## How it works
+
+Every convolution layer has `3 × 3 × input channels × output channels` weights, so doubling all widths makes the convolutions
+about four times larger, and adding a block adds a whole group of layers. The hidden dense layer stays at 128 units. The
+size cap (about 5 million parameters, 9 convolution layers) is checked by the notebook before any candidate is run.
+
+## Experiment
+
+The change: `size` goes from `((32, 64, 128), 2)` to the pick. The pilot trains each candidate for 100 epochs with the
+schedule that was kept.
+
+{{< embed /chapters/01b_training_toolkit.ipynb#ch15-pilot-size echo=true >}}
+
+{{< embed /chapters/01b_training_toolkit.ipynb#ch15-step-size echo=true >}}
+
+Caveat: a one-seed pick at the edge of the grid. Notebook section:
+[chapter 1.5, step 6](../lab/01b_training_toolkit.html#step-6-network-size).
+:::
+:::
+
+## Step 7 · weight decay <span class="verdict verdict-kept">Kept</span> {#step-weight-decay}
+
+**What it is.** The weights are the numbers the network learns. **Weight decay** shrinks every weight a tiny bit at each
+update, so a weight stays large only if the loss keeps pushing it up. A weight that the loss does not need drifts back
+towards zero. The picture shows two weights in a toy example: one the loss needs, one it hardly uses.
+
+```{python}
+#| fig-alt: "Two panels with two weights over time. Without weight decay both stay where they are. With weight decay the unused weight falls to zero and the needed weight settles slightly below its target."
+fig.weight_decay_toy()
+```
+
+**Why people use it.** A network that memorizes tends to use many large, finely tuned weights to fit single images. Small
+weights tend to give smoother, simpler functions, which memorize less. It is one number and an old, well-tested idea. The
+version used here is the **decoupled** one: the shrink is applied to the weight directly, not mixed into the gradient, which
+suits Adam better [@loshchilov2019decoupled].
+
+**Why this and not something else.** The neighbours are the other ways to fight memorizing, and both are tested on the next page.
+Dropout switches units off, only in the layer where it is placed. Augmentation changes the data and leaves the network alone. Weight decay acts on every
+weight of the network, including all the convolutions, with no change to the data or the architecture, and needs one number. That makes it
+the cheapest to try first.
+
+**What it did here.** Its strength is set by the **total shrink** S: if nothing pushed back, a weight would shrink over the
+whole run to exp(−S) of its size. The pilot tries S = 1, 3 and 10.
+
+```{python}
+#| fig-alt: "Dot plot of the pilot (axis not starting at 0): validation accuracy on the fine labels for total shrink 1, 3 and 10; 10 is highest and shown in orange."
+fig.pilot_bars("weight_decay", "pilot: total shrink S of weight decay", {"1": "S = 1", "3": "S = 3", "10": "S = 10"})
+```
+
+S = 10 is a very strong decay: with no gradient a weight would shrink to about one twenty-thousandth of its size. It is the strongest value tried, at the edge of the grid.
+
+```{python}
+#| fig-alt: "Diagram of the unchanged network followed by the validation accuracy with weight decay against the previous step: the new curve is below for about 80 epochs, crosses near epoch 85 and ends above."
+bk.show_step(S, C, "weight_decay", "Step 7 · weight decay", previous_name="no weight decay")
+```
+
+```{python}
+bk.result_strip(S, "weight_decay")
+```
+
+Both gains are beyond the noise, so weight decay is **kept**. The curve has an unusual shape: for about 80 epochs the validation curve lies mostly below the reference and is noisy, then
+climbs, crosses it near epoch 85 and ends above it. The notebook's guess, not a tested fact: while the rate is high, the strong decay keeps
+the weights small and moving, and only when the cosine brings the rate down do they settle.
+
+::: {.forward-note}
+**Back from chapter 1.** Weight decay was [dropped in chapter 1](ch1.qmd#step-weight-decay) with one untuned value (S = 1), on a network
+that was not memorizing. Now the network memorizes and the value is much stronger. The change of verdict is probably due to the network
+now memorizing and the value being much stronger (a guess). S = 1 was only run once, in the pilot: `{python} f"{pd_pilot_s1:.1f}"`% against
+`{python} acc(S, 'size', 'fine')`% for the reference (the mean of three seeds), so that is not a verdict.
+:::
+
+::: {.callout-note collapse="true" title="Go deeper: weight decay"}
+::: {.panel-tabset}
+## How it works
+
+At every update, each weight is multiplied by `1 − learning_rate × wd`, in addition to the usual gradient step. For Adam
+this decoupled form is not the same as adding an L2 penalty to the loss, and it was found to generalize better
+[@loshchilov2019decoupled]. The strength is set through S: `wd = S / (the sum of the learning rate over all updates)`, computed from the
+actual schedule, so that the total shrink is about exp(−S) whatever the rate and the length of the run. Keras decays every trainable
+variable, including biases and the scale and shift of batch normalization; that is left as it is.
+The grid brackets common practice: an SGD recipe (rate 0.1, coupled decay 5e-4, momentum 0.9; the momentum multiplies the effect by about 10) corresponds to an S of about 9
+at this schedule, and the best normalized values found for decoupled decay with Adam in [@loshchilov2019decoupled] (0.025 and 0.05, on its CIFAR-10 and ImageNet32 runs) to about 2 to 5, according to the notebook's calculation.
+
+## Experiment
+
+The change: `weight_decay_shrink` goes from `None` to the pick. The pilot prints the decay value `wd` and `exp(-S)` for each candidate.
+
+{{< embed /chapters/01b_training_toolkit.ipynb#ch15-pilot-weight-decay echo=true >}}
+
+{{< embed /chapters/01b_training_toolkit.ipynb#ch15-step-weight-decay echo=true >}}
+
+Caveat: S = 10 is at the edge of the grid; a stronger decay was not tried. Notebook section:
+[chapter 1.5, step 7](../lab/01b_training_toolkit.html#step-7-weight-decay-second-look).
+:::
+:::
+
+## Step 8 · the optimizer: SGD instead of Adam <span class="verdict verdict-dropped">Dropped</span> {#step-optimizer}
+
+**What it is.** The [optimizer](learning.qmd#gradient-descent) turns the gradients into updates of the weights. **SGD**
+(stochastic gradient descent) takes one step along the gradient, of size learning rate × gradient, with the same learning rate for every weight.
+**Momentum** keeps part of the previous step, so the updates smooth out like a rolling ball; the **Nesterov** version
+measures the gradient slightly ahead, where the ball is about to be. **Adam**, used so far, adapts every weight on its own:
+it tracks how large the recent gradients of that weight were and scales the step so that every weight moves about as far,
+whatever its gradient size.
+
+```{python}
+#| fig-alt: "Two bar charts, log scale, of the step of three weights with small, medium and large gradients. With SGD the steps differ by a factor of 100. With Adam they are about equal."
+fig.sgd_vs_adam_steps()
+```
+
+**Why people use it.** Adam works well with little tuning, which is why it is the default. SGD with momentum often generalizes
+a little better when its learning rate is tuned: in a comparison across several networks and tasks, SGD and SGD with momentum matched or beat
+adaptive methods on the held-out data [@wilson2017marginal], and the paper recommends tuning the step size and its decay.
+
+**Why this and not something else.** Other adaptive methods (AdaGrad, RMSprop) are Adam's relatives and share its trade-off. SGD
+is the one rival with a long record on image networks. It needs a good rate, hence the pilot, and it works well with a warmup and a decay
+(already in place, the 5-epoch warmup unchanged). The weight decay is kept at S = 10, with `wd` recomputed for each rate so that the total
+shrink stays the same.
+
+**What it did here.** The pilot tries rates 0.05, 0.1 and 0.2, with momentum 0.9 fixed.
+
+```{python}
+#| fig-alt: "Dot plot of the pilot (axis not starting at 0): validation accuracy on the fine labels for SGD rates 0.05, 0.1 and 0.2; the larger the rate the better, 0.2 in orange."
+fig.pilot_bars("optimizer", "pilot: SGD learning rate", {"sgd-0.05": "rate 0.05", "sgd-0.1": "rate 0.1", "sgd-0.2": "rate 0.2"})
+```
+
+The bigger the rate, the better, so the pick is 0.2, the edge of the grid.
+
+```{python}
+#| fig-alt: "Diagram of the unchanged network followed by the validation accuracy with SGD against Adam: the two curves lie nearly on top of each other."
+bk.show_step(S, C, "optimizer", "Step 8 · SGD with Nesterov momentum", previous_name="Adam")
+```
+
+```{python}
+bk.result_strip(S, "optimizer")
+```
+
+The result is the same (the fine labels at `{python} pp(S, 'optimizer', 'fine')` points, just below their threshold of `{python} thr('optimizer', 'fine')`), so SGD is **dropped** and Adam stays. With the schedule and the weight decay in place, the
+optimizer makes little difference here. A gap between training and validation accuracy remains, and it is the job of the next page.
+
+::: {.callout-note collapse="true" title="Go deeper: SGD and Adam"}
+::: {.panel-tabset}
+## How it works
+
+SGD with momentum keeps a running velocity `v ← 0.9 · v + gradient` and moves the weight by `learning_rate × v`. Adam [@kingma2015adam]
+keeps running averages of the gradient and of its square for every weight, and divides the first by the square root of the second, so
+the step does not depend on the scale of the gradient. The price of the adaptation is that its solutions have sometimes been found to generalize
+worse in the literature [@wilson2017marginal], which is the reason to test SGD at all.
+
+## Experiment
+
+The change: `optimizer` goes from `("adam", 0.002)` to `("sgd", pick)`. SGD uses momentum 0.9 with Nesterov, fixed and not tuned.
+
+{{< embed /chapters/01b_training_toolkit.ipynb#ch15-pilot-optimizer echo=true >}}
+
+{{< embed /chapters/01b_training_toolkit.ipynb#ch15-step-optimizer echo=true >}}
+
+Caveat: the pick is at the edge of the grid, so a still larger rate may behave differently; the warmup was not re-tuned for SGD.
+Notebook section: [chapter 1.5, step 8](../lab/01b_training_toolkit.html#step-8-optimizer).
+:::
+:::
+
+## What was learned {.unnumbered}
+
+The network went from `{python} acc(S, 'start', 'coarse')`% (coarse) and `{python} acc(S, 'start', 'fine')`% (fine) at the start to
+`{python} acc(S, 'weight_decay', 'coarse')`% and `{python} acc(S, 'weight_decay', 'fine')`% after the steps of this page, on the
+validation images. Of the eight steps, `{python} int(S.loc[PAGE, 'kept'].sum())` were kept and `{python} int((~S.loc[PAGE, 'kept']).sum())` dropped; of the kept ones, `{python} int((S.loc[PAGE, 'kept'] & ~S.loc[PAGE, 'judged']).sum())` (the training length) is a protocol change kept without being judged by the rule.
+Filled dots in the picture are kept steps, hollow ones dropped steps.
+
+```{python}
+#| fig-alt: "Validation accuracy of the start and of each step of this page, coarse labels above and fine labels below; kept steps are filled dots, dropped hollow. The accuracy rises with the schedule, the size and the weight decay."
+bk.summary_plot(S.loc[["start"] + PAGE])
+```
+
+```{python}
+fig.gains_table(S, PAGE)
+```
+
+The sum of the kept optimization steps (learning rate, training length, schedule, weight decay) is `{python} summary('gain_optimization', 'coarse')` points (coarse)
+and `{python} summary('gain_optimization', 'fine')` points (fine). It includes the training length, which was not judged, and the learning rate, whose fine-label change (`{python} pp(S, 'learning_rate', 'fine')` points) counts as the same. The two network steps of this page (batch normalization and size) add
+`{python} fig.kept_gain(S, ['batch_norm', 'size'], 'coarse')` and `{python} fig.kept_gain(S, ['batch_norm', 'size'], 'fine')` points.
+
+1. **A tool that failed before can pay later.** Batch normalization, a higher rate, the cosine schedule and weight decay were all
+   dropped in chapter 1 and kept here. Each of these verdicts changed when the situation changed (a bigger network, a longer budget, a network that
+   memorizes). That fits the guesses made in chapter 1, but the reason was not isolated: several things changed at once.
+2. **A verdict belongs to its situation.** The schedule was tested only after the budget was extended, and weight decay only after the
+   size step made the network memorize; the tools were not tested at the earlier points of this chapter, so these orders are not compared.
+3. **Size gave the biggest step, and brought memorizing back.** More room is the first thing to try, and the regularizers have work only after it.
+4. **Pilots are rough.** Several picks are at the edge of their grid (the smallest rate, the biggest network, the strongest decay, the
+   biggest SGD rate), so better values may exist beyond it. The rule on three seeds judges only the pick, not the grid.
+5. **Not every tool helps.** He initialization and SGD changed nothing measurable: a plain Keras default and Adam are hard to beat here.
+
+The [next page](ch1b-regularization.qmd) tests the tools that fight memorizing (dropout, data tools and others), and the
+[last page](ch1b-inference.qmd) tests what is done with the trained network at prediction time, and ends with the test-set result.

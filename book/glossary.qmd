@@ -1,0 +1,212 @@
+---
+title: "Glossary"
+---
+
+Each term is explained in one sentence, with a link to the page where it is introduced. The terms are in alphabetical order.
+
+
+## A {.unnumbered}
+
+**Accuracy.** The share of images whose predicted class is the right one. Explained in [how a network learns](learning.qmd#softmax-loss).
+
+**Adam.** An optimizer that sets a separate step size for every weight from the recent gradients; the default optimizer of the book. Explained in [how a network learns](learning.qmd#gradient-descent).
+
+
+## B {.unnumbered}
+
+**Backpropagation.** The method that computes the slope of the loss for every weight, layer by layer from the output back to the input. Explained in [how a network learns](learning.qmd#gradient-descent).
+
+**Batch.** A small group of images, processed together for one update of the weights. Explained in [how a network learns](learning.qmd#batch-epoch).
+
+**Batch normalization.** A layer that rescales the values inside the network, batch by batch, so that training is steadier. Explained in [chapter 1, step 3](ch1.qmd#step-batch-norm).
+
+
+## C {.unnumbered}
+
+**Bias.** A learned constant that is added to the weighted sum of a unit or of a filter. Explained in [how a network learns](learning.qmd#parameters).
+
+**Capacity.** How much a network is able to learn; a network with more weights can fit more, and memorize more. Explained in [how a network learns](learning.qmd#overfitting).
+
+**Chance level.** The accuracy of random guessing: 5% on the 20 coarse classes and 1% on the 100 fine classes. Explained in [data and method](method.qmd#cifar100).
+
+**Channel.** One of the layers of numbers of an image or of a feature map; a colour image has three, red, green and blue. Explained in [how a network learns](learning.qmd#image-as-numbers).
+
+**CIFAR-100.** The dataset of the book: 60,000 small colour photographs with two labels each. Explained in [data and method](method.qmd#cifar100).
+
+**Coarse label.** One of the 20 groups of five fine classes that CIFAR-100 uses as its second label. Explained in [data and method](method.qmd#cifar100).
+
+**Convolution.** An operation that slides a small filter over an image and records how strongly each position matches the filter. Explained in [how a CNN sees](cnn.qmd#convolution).
+
+**Cosine schedule.** A learning rate that falls from its starting value to nearly zero along a smooth curve over the run. Explained in [chapter 1.5, step 5](ch1b-optimization.qmd#step-schedule).
+
+**Cross-entropy.** The usual loss for classification: it is small when the network gives a high probability to the right class. Explained in [how a network learns](learning.qmd#softmax-loss).
+
+**Cutout.** An augmentation that erases a random square of each training image. Explained in [chapter 1.5, step 10](ch1b-regularization.qmd#step-cutout).
+
+
+## D {.unnumbered}
+
+**Data augmentation.** Random changes to the training images, such as shifts and mirror images, that make a network see more variety. Explained in [chapter 1, step 8](ch1.qmd#step-augmentation).
+
+**Degradation problem.** The finding that a plain network with more layers can train worse than a shallower one, even on the training images. Explained in [chapter 2](ch2.qmd#step-plain-depth).
+
+**Dense layer.** A layer in which every output is computed from every input. Explained in [how a CNN sees](cnn.qmd#dense-head).
+
+**Dropout.** A regularizer that switches off random units of a layer while the network trains. Explained in [chapter 1, step 10](ch1.qmd#step-dropout).
+
+
+## E {.unnumbered}
+
+**Ensemble.** The average of the predictions of several networks, here the networks of the different seeds. Explained in [chapter 1.5, step 15](ch1b-inference.qmd#step-ensemble).
+
+**Epoch.** One pass through all the training images. Explained in [how a network learns](learning.qmd#batch-epoch).
+
+**Exponential moving average (EMA) of the weights.** A running average of the weights along the training, with more weight on recent values. Explained in [chapter 1.5, step 13](ch1b-regularization.qmd#step-ema).
+
+
+## F {.unnumbered}
+
+**Feature map.** The picture of numbers that one filter produces from its input. Explained in [how a CNN sees](cnn.qmd#feature-maps).
+
+**Filter.** A small grid of weights, such as 3 x 3, that a convolution slides over the image; also called a kernel. Explained in [how a CNN sees](cnn.qmd#convolution).
+
+**Fine label.** One of the 100 classes of CIFAR-100, such as apple or bicycle. Explained in [data and method](method.qmd#cifar100).
+
+**Flatten.** The step that turns the last feature maps into one long list of numbers for the dense layers. Explained in [how a CNN sees](cnn.qmd#flatten).
+
+
+## G {.unnumbered}
+
+**Global average pooling.** A step that replaces each feature map by its average, so that few numbers reach the dense layer. Explained in [chapter 1, step 2](ch1.qmd#step-gap).
+
+**Gradient descent.** The method that trains a network by moving every weight a small step in the direction that lowers the loss. Explained in [how a network learns](learning.qmd#gradient-descent).
+
+
+## H {.unnumbered}
+
+**He initialization.** A way of choosing the starting weights that suits ReLU layers. Explained in [chapter 1.5, step 1](ch1b-optimization.qmd#step-he-init).
+
+**Head.** The last layers of a network, which turn the feature maps into one score per class. Explained in [how a CNN sees](cnn.qmd#dense-head).
+
+**Hyperparameter.** A setting chosen by the person who trains the network, such as the learning rate, and not learned by the network. Explained in [how a network learns](learning.qmd#parameters).
+
+
+## K {.unnumbered}
+
+**Keep/drop rule.** The rule that keeps a change only when its gain is larger than the run-to-run noise and drops it otherwise. Explained in [data and method](method.qmd#rule).
+
+
+## L {.unnumbered}
+
+**Label smoothing.** A loss that asks for slightly less than full certainty on the right class. Explained in [chapter 1, step 9](ch1.qmd#step-label-smoothing).
+
+**Layer.** One stage of a network, which takes numbers in and gives numbers out. Explained in [how a network learns](learning.qmd#parameters).
+
+**Learning rate.** The size of the step taken at each update of the weights. Explained in [how a network learns](learning.qmd#learning-rate).
+
+**Loss.** One number that says how wrong the predictions are; training tries to make it small. Explained in [how a network learns](learning.qmd#softmax-loss).
+
+
+## M {.unnumbered}
+
+**Max pooling.** A step that keeps the largest value of each small patch, which halves the width and height of a feature map. Explained in [how a CNN sees](cnn.qmd#pooling).
+
+**MixUp.** An augmentation that blends two training images and their labels in the same proportion. Explained in [chapter 1.5, step 12](ch1b-regularization.qmd#step-mixing).
+
+**Momentum.** A smoothing of the gradient over past steps, used by SGD so that its updates keep a steady direction. Explained in [chapter 1.5, step 8](ch1b-optimization.qmd#step-optimizer).
+
+
+## N {.unnumbered}
+
+**Network.** A chain of layers with adjustable weights that maps an image to class scores. Explained in [how a network learns](learning.qmd#parameters).
+
+**Noise (run-to-run).** The variation between runs that differ only in their random seed. Explained in [data and method](method.qmd#noise).
+
+**Normalization of the input.** Subtracting the mean and dividing by the standard deviation of each colour channel before the first layer. Explained in [data and method](method.qmd#normalization).
+
+
+## O {.unnumbered}
+
+**Optimizer.** The rule that turns gradients into weight updates, such as Adam or SGD. Explained in [how a network learns](learning.qmd#gradient-descent).
+
+**Overfitting.** The state in which a network does better on its training images than on new ones, because it has memorized them. Explained in [how a network learns](learning.qmd#overfitting).
+
+
+## P {.unnumbered}
+
+**Padding.** Extra border pixels added around an image so that a convolution keeps its width and height. Explained in [how a CNN sees](cnn.qmd#convolution).
+
+**Parameter.** A number that the network learns, such as a weight; the parameter count measures the size of a network. Explained in [how a network learns](learning.qmd#parameters).
+
+**Pilot.** A small preliminary run, with one seed, that picks the value of a setting before the three-seed test. Explained in [chapter 1.5](ch1b-optimization.qmd).
+
+**Pixel.** One point of an image; in a colour image it holds one number per channel. Explained in [how a network learns](learning.qmd#image-as-numbers).
+
+**Plain network.** A network without shortcut connections; the opposite of a residual network. Explained in [chapter 2](ch2.qmd#step-plain-depth).
+
+**Pre-activation block.** A residual block in which batch normalization and ReLU come before each convolution. Explained in [chapter 2](ch2.qmd#step-preactivation).
+
+**Prediction.** The class scores that a network gives for an image, turned into probabilities by softmax. Explained in [how a network learns](learning.qmd#softmax-loss).
+
+
+## R {.unnumbered}
+
+**Receptive field.** The part of the input image that can influence one value in a feature map. Explained in [how a CNN sees](cnn.qmd#receptive-field).
+
+**ReLU.** The activation that replaces every negative number by zero and keeps the positive ones. Explained in [how a CNN sees](cnn.qmd#relu).
+
+**Residual connection.** A shortcut that adds the input of a block to its output, so that the block only has to learn a correction. Explained in [chapter 2](ch2.qmd#step-shortcuts).
+
+
+
+## S {.unnumbered}
+
+**Seed.** The number that starts a random sequence; changing it gives a different run of the same experiment. Explained in [data and method](method.qmd#noise).
+
+**SGD with Nesterov momentum.** An optimizer that follows a smoothed gradient and looks ahead before it steps; tested against Adam. Explained in [chapter 1.5, step 8](ch1b-optimization.qmd#step-optimizer).
+
+**Shape.** The size of a tensor along each of its dimensions, for example 3 channels by 32 rows by 32 columns. Explained in [how a network learns](learning.qmd#image-as-numbers).
+
+**Softmax.** The function that turns the class scores into probabilities that add up to one. Explained in [how a network learns](learning.qmd#softmax-loss).
+
+**Standard deviation.** The typical distance of a value from the average. Explained in [data and method](method.qmd#normalization).
+
+**Standard error.** How much an estimate, such as a mean over seeds, wobbles from sample to sample. Explained in [data and method](method.qmd#noise).
+
+
+## T {.unnumbered}
+
+**Tensor.** A block of numbers with any number of dimensions; an image is a tensor of channels, rows and columns. Explained in [how a network learns](learning.qmd#image-as-numbers).
+
+**Test set.** Images kept aside until the end, to measure the final network once. Explained in [how a network learns](learning.qmd#splits).
+
+**Test-time augmentation.** Averaging the predictions for an image and for its mirror image. Explained in [chapter 1.5, step 14](ch1b-inference.qmd#step-tta).
+
+**Threshold.** The size a gain must exceed, about twice the run-to-run spread, to count as a real change. Explained in [data and method](method.qmd#rule).
+
+**Training.** The repeated process of showing batches of images to the network and updating its weights. Explained in [how a network learns](learning.qmd#batch-epoch).
+
+**Training set.** The images the network learns from. Explained in [how a network learns](learning.qmd#splits).
+
+**TrivialAugment.** An augmentation that applies one random operation of random strength to each image. Explained in [chapter 1.5, step 11](ch1b-regularization.qmd#step-trivial-augment).
+
+
+## U {.unnumbered}
+
+**Underfitting.** The state in which a network is too simple, or trained too little, to do well even on its training images. Explained in [how a network learns](learning.qmd#overfitting).
+
+**Update.** One change of all the weights, computed from one batch. Explained in [how a network learns](learning.qmd#gradient-descent).
+
+
+## V {.unnumbered}
+
+**Validation set.** Images kept aside to judge each change while the network is being built. Explained in [how a network learns](learning.qmd#splits).
+
+
+## W {.unnumbered}
+
+**Warmup.** A short start in which the learning rate rises from a small value to its full value. Explained in [chapter 1.5, step 5](ch1b-optimization.qmd#step-schedule).
+
+**Weight.** A number inside a layer that the network adjusts while it learns. Explained in [how a network learns](learning.qmd#parameters).
+
+**Weight decay.** A pull that shrinks the weights a little at every update, which acts as a regularizer. Explained in [chapter 1, step 11](ch1.qmd#step-weight-decay).

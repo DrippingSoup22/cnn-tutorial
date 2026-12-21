@@ -31,3 +31,9 @@ ch2.qmd: 27.82   # paper number (He et al. 2016b, Table 3), verified against the
 ch2.qmd: 22.71   # paper number (He et al. 2016b, Table 3), verified against the paper
 ch2.qmd: 6.37   # paper number (He et al. 2016b, Table 3), verified against the paper
 glossary.qmd: 60,000  # size of CIFAR-100 (50,000 + 10,000 images): dataset fact
+ch1b-optimization.qmd: 33.90  # He et al. 2015, Xavier initialization top-1 error on the 14-layer model, verified against the paper
+ch1b-optimization.qmd: 33.82  # He et al. 2015, their initialization, same model, verified against the paper
+ch1b-optimization.qmd: 0.025  # best normalized weight decay, Loshchilov and Hutter 2019, appendix D, verified against the paper
+ch1b-optimization.qmd: 0.05   # best normalized weight decay, Loshchilov and Hutter 2019, appendix D, verified against the paper
+ch1b-regularization.qmd: 14.47%  # CutMix paper Table 5, CIFAR-100 PyramidNet-200, verified against the paper
+ch1b-regularization.qmd: 15.63%  # MixUp alpha=1 in the same table, verified against the paper

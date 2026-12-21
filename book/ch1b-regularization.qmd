@@ -1,0 +1,482 @@
+---
+title: "The training toolkit II: regularization and data"
+---
+
+```{python}
+#| include: false
+import sys
+sys.path.insert(0, "book")
+import bookkit as bk
+import ch1b_reg_figures as fig
+from bookkit import acc, pp, parameters
+
+S = bk.read_steps("ch15")
+C = bk.chain15(S)
+SUMMARY = __import__("pandas").read_csv(bk.BOOK_DATA / "ch15_summary.csv").set_index("item")
+pilots = __import__("pandas").read_csv(bk.BOOK_DATA / "ch15_pilots.csv")
+
+def pilot_value(tool, candidate):
+    """Fine validation accuracy of one pilot candidate, one decimal."""
+    row = pilots[(pilots["tool"] == tool) & (pilots["candidate"].astype(str) == str(candidate))]
+    return f"{row['fine_validation'].iloc[0]:.1f}"
+
+def seconds(step):
+    return f"{S.loc[step, 'seconds_per_epoch']:.2f}"
+```
+
+## What this chapter page does {.unnumbered}
+
+This is the second of three pages on the training toolkit; the [first page](ch1b-optimization.qmd) builds the
+network and the way it is trained, and also explains the **pilot**, the quick one-seed trial that picks the value of a
+setting before a step is judged. The steps keep the numbers of the chapter, so this page runs from step 9 to step 13.
+
+**The network now.** The first page ends with [weight decay](ch1b-optimization.qmd#step-weight-decay), the last step
+that was kept there. The network is a plain stack of convolutions, four blocks of two, with
+`{python} parameters(S, 'weight_decay')` parameters, and it recognizes `{python} acc(S, 'weight_decay', 'coarse')`% of the
+validation images with the 20 coarse classes and `{python} acc(S, 'weight_decay', 'fine')`% with the 100 fine ones.
+
+```{python}
+#| fig-alt: "Diagram of the network at the end of the optimization page: four blocks of two convolutions with batch normalization, then average pooling, a dense layer and the output."
+config, _ = C["weight_decay"]
+bk.network_diagram(config, None, title="The network at the start of this page")
+```
+
+**The problem it still has.** The network memorizes. On the fine labels it ends training at
+`{python} fig.end_accuracy('15_weight_decay', 'fine', 'accuracy')`% on the images it trains on and
+`{python} fig.end_accuracy('15_weight_decay', 'fine', 'val_accuracy')`% on the validation images it never trains on: a gap of
+about `{python} f"{float(fig.gap('15_weight_decay', 'fine')):.0f}"` points. This is [overfitting](learning.qmd#overfitting), and weight decay
+shrank it but did not remove it.
+
+```{python}
+#| fig-alt: "Training and validation accuracy of the network at the end of the optimization page, fine labels: training accuracy reaches about 100 percent, validation stays far below, the gap between the two is shaded."
+fig.memorizing_curve("15_weight_decay", "fine")
+```
+
+**The tools of this page.** Five tools, four against memorizing and one for the noise of the weights, added one change at a time and each judged by the
+[keep/drop rule](method.qmd#rule):
+
+| Step | Tool | Where it acts |
+|---|---|---|
+| 9 | dropout, a second look | the network: units of the [dense layer](cnn.qmd#dense-head) are switched off |
+| 10 | Cutout | the input: a square of each training image is erased |
+| 11 | TrivialAugment | the input: each training image gets one random alteration |
+| 12 | MixUp and CutMix | the input and the labels: two images and their labels are blended |
+| 13 | moving average of the weights | the optimization: the network is evaluated with averaged weights |
+
+Steps 10 to 12 are **data augmentation**, introduced in [chapter 1](ch1.qmd#step-augmentation) with two mild
+alterations, a small shift and a mirror image. These are stronger alterations. Every step has the same parts as in the
+other chapters: what it is, why it is used, why it and not something else, what it did here, and a closed box for
+the details.
+
+## Step 9 · dropout, a second look <span class="verdict verdict-dropped">Dropped</span> {#step-dropout}
+
+**What it is.** At every training update, **dropout** switches off a random share of the [units](learning.qmd#parameters) of the [dense layer](cnn.qmd#dense-head);
+each update picks different ones. No unit can lean on a particular partner, so the knowledge has to be spread over many
+units. When the network predicts, all units are on. Dropout was already tried in [chapter 1](ch1.qmd#step-dropout) and
+dropped. It gets a second look because the situation changed: the network is much bigger and, as the curve above
+shows, it now memorizes strongly, which is the situation dropout was made for.
+
+```{python}
+#| fig-alt: "Two small networks of circles joined by lines. On the left, during a training update, three circles of the second hidden layer are grey and dashed and their lines are faint. On the right, when predicting, all circles are on."
+fig.dropout_network()
+```
+
+**Why people use it.** It is cheap, has one setting (the share switched off), and is the classic remedy against a
+dense layer that memorizes [@srivastava2014dropout].
+
+**Why this and not something else.** Weight decay (the last step of the first page) acts on all weights; augmentation
+(the next steps) acts on the images; dropout acts on the units. Versions made for convolution layers exist
+(SpatialDropout, DropBlock); they were not tested here. The dropout sits after the dense layer of 128 units, as in
+chapter 1. The pilot tries only the rates 0.1 and 0.3: with 128 units, a rate of 0.5 would leave about 64 units to tell
+100 classes apart.
+
+**What it did here.** The pilot prefers 0.3 (`{python} pilot_value('dropout', 0.3)`% against
+`{python} pilot_value('dropout', 0.1)`% for 0.1; one seed each), the top of the small grid.
+
+```{python}
+#| fig-alt: "Diagram of the network with a dropout layer after the dense layer in orange, followed by the validation accuracy of this step against weight decay."
+bk.show_step(S, C, "dropout", "Step 9 · dropout 0.3", previous_name="weight decay")
+```
+
+```{python}
+bk.result_strip(S, "dropout")
+```
+
+The network ends at `{python} acc(S, 'dropout', 'coarse')`% and `{python} acc(S, 'dropout', 'fine')`%, the same as before within the
+noise, so dropout is **dropped**: not shown to help here. The verdict equals the one of chapter 1, although the network
+now memorizes and the rate was chosen by a pilot.
+
+::: {.callout-note collapse="true" title="Go deeper: dropout"}
+::: {.panel-tabset}
+## How it works
+
+During training every unit of the layer is kept with a probability of 0.7 and the kept ones are scaled up, so that
+the layer's output has the same size on average and nothing changes at prediction time. @srivastava2014dropout argue
+that this stops units from co-adapting, and that it behaves like averaging a huge number of thinned networks.
+
+## Experiment
+
+The change is one entry of the configuration: `dropout_rate` goes from 0.0 to the pick. The starting-loss check (the loss of the untrained network must match the value expected for
+guessing; see the [first page](ch1b-optimization.qmd)) passes, since dropout is off when that loss is measured.
+
+```{python}
+#| fig-alt: "Fine validation accuracy of the two pilot rates, one seed each, the picked one in orange. The vertical axis does not start at zero."
+fig.pilot_bars(["dropout"], {"dropout": "pilot: dropout rate"})
+```
+
+{{< embed /chapters/01b_training_toolkit.ipynb#ch15-step-dropout echo=true >}}
+
+In the curves the training accuracy is a little lower for most of the run but still reaches about 100%, and the
+validation curve lies on the grey one. A guess, not tested: dropout acts only on the head, which holds about 79,000 of
+the `{python} parameters(S, 'dropout')` parameters (fine labels), while most of the memorizing happens in the
+convolutions, which dropout on the head does not reach. Weight decay may also regularize the head already.
+Notebook section: [chapter 1.5, step 9](../lab/01b_training_toolkit.html#step-9-dropout-second-look).
+:::
+:::
+
+## Step 10 · Cutout <span class="verdict verdict-kept">Kept</span> {#step-cutout}
+
+**What it is.** **Cutout** erases a random square of every training image and fills it with a flat grey (the mean
+colour of the data). The network sees a different hole each time an image is used, so it cannot rely on one telltale
+patch, such as the wheel of a bus, and has to use the rest of the image too. The centre of the square is drawn anywhere
+in the image, so near the border part of the square falls outside and only a smaller piece is erased.
+
+```{python}
+#| classes: no-invert
+#| fig-alt: "Four real CIFAR-100 images (a bus, a sunflower, an elephant, an apple), each shown as the original and with a grey square cut out, of 8, 12 and 16 pixels on a side."
+fig.cutout_examples()
+```
+
+**Why people use it.** It simulates an object that is partly hidden, which happens in real photos, and it costs
+nothing: no new layer and almost no time [@devries2017cutout]. Compared with the shift and mirror of
+[chapter 1](ch1.qmd#step-augmentation), it removes information instead of only moving it.
+
+**Why this and not something else.** Dropout switches off units inside the network; Cutout switches off pieces of the
+input, and a missing piece of the picture stays missing in every later layer. MixUp and CutMix (step 12) fill the
+removed area with another image instead of grey. The size of the square is the one setting, so it gets a pilot: sides
+of 8, 12 and 16 pixels in an image of 32. The paper's best size for CIFAR-100 was 8, but the network and the budget
+differ here.
+
+**What it did here.** The pilot says the bigger the better: `{python} pilot_value('cutout', 8)`%,
+`{python} pilot_value('cutout', 12)`% and `{python} pilot_value('cutout', 16)`% for the three sizes. The spread is below one
+point, about what one seed can do, and 16, half the image width, is the edge of the grid.
+
+```{python}
+#| fig-alt: "Diagram of the unchanged network followed by the validation accuracy with Cutout of 16 pixels against weight decay."
+bk.show_step(S, C, "cutout", "Step 10 · Cutout of 16 pixels", previous_name="weight decay")
+```
+
+```{python}
+bk.result_strip(S, "cutout")
+```
+
+Both gains are above the noise threshold, narrowly, so Cutout is **kept**. The training accuracy now ends at
+`{python} fig.end_accuracy('15_cutout', 'coarse', 'accuracy')`% (coarse) and `{python} fig.end_accuracy('15_cutout', 'fine', 'accuracy')`%
+(fine) instead of about 100%: the network can no longer recite every training image (the training images are measured with their holes, which makes them harder than the clean ones).
+
+::: {.callout-note collapse="true" title="Go deeper: Cutout"}
+::: {.panel-tabset}
+## How it works
+
+The whole tool is three lines on the image of the training set:
+
+```python
+top  = randint(height) - side // 2      # the centre is drawn over the whole image,
+left = randint(width) - side // 2       # so the square may stick out of the border
+image[:, max(top, 0):top + side, max(left, 0):left + side] = fill   # the part inside the image is painted
+```
+
+@devries2017cutout use one square of fixed size, a zero fill on normalized data (the mean colour, as here), and report
+that letting the square stick out of the border was critical, because the network must also see many images that are
+almost whole. They found the size more important than the shape.
+
+## Experiment
+
+The change: `cutout` goes from `None` to the pick. The paper's size is the edge of nothing here: the pilot grid is
+8, 12 and 16, and the largest won, so a bigger square was not tried and might be better.
+
+```{python}
+#| fig-alt: "Fine validation accuracy of the three pilot sizes of Cutout, one seed each, the picked one in orange. The vertical axis does not start at zero."
+fig.pilot_bars(["cutout"], {"cutout": "pilot: side of the square (pixels)"})
+```
+
+{{< embed /chapters/01b_training_toolkit.ipynb#ch15-step-cutout echo=true >}}
+
+Notebook section: [chapter 1.5, step 10](../lab/01b_training_toolkit.html#step-10-cutout).
+:::
+:::
+
+## Step 11 · TrivialAugment <span class="verdict verdict-kept">Kept</span> {#step-trivial-augment}
+
+**What it is.** A whole family of alterations exists: tilt the picture (shear, rotate), push it sideways (translate),
+change the light and the colours (brightness, contrast, colour, sharpness), reduce the colour levels (posterize), flip
+the bright and dark parts above a level (solarize), or stretch the contrast (auto contrast, equalize).
+**TrivialAugment** applies exactly one of them to each image, chosen at random, with a strength that is also chosen at
+random. The picture shows the 14 operations of its "wide" version on one image, all at the same mild to medium strength (15 on a scale of 0 to 30).
+
+```{python}
+#| classes: no-invert
+#| fig-alt: "One real sunflower image from CIFAR-100 and the same image after each of the 14 operations of TrivialAugment: identity, shear in x and y, translation in x and y, rotation, brightness, colour, contrast, sharpness, posterize, solarize, auto contrast and equalize."
+fig.trivial_augment_operations()
+```
+
+**Why people use it.** Earlier automatic methods (AutoAugment, RandAugment) pick the operations and the strengths by a
+search or a tuning that can cost more than the training itself. TrivialAugment has nothing to tune, and its authors
+report that it matches or beats those methods [@muller2021trivial]. In this experiment it stands for the whole
+family.
+
+**Why this and not something else.** The tuned policies were not tested; a family member that needs no search is the
+fair, cheap representative. Against Cutout, the alterations are of a different kind: they change what the object looks
+like instead of hiding a part of it. The operations are applied to the 8-bit image (each colour value is a whole number from 0 to 255) after the shift and the mirror and
+before Cutout. There is no setting, so there is no pilot.
+
+**What it did here.** Both Cutout and TrivialAugment are now in the training pipeline.
+
+```{python}
+#| fig-alt: "Diagram of the unchanged network followed by the validation accuracy with TrivialAugment against the Cutout step."
+bk.show_step(S, C, "trivial_augment", "Step 11 · TrivialAugment", previous_name="Cutout")
+```
+
+```{python}
+bk.result_strip(S, "trivial_augment")
+```
+
+TrivialAugment is **kept** by the narrowest margin: the coarse gain is just above the threshold and the fine labels
+show no change. With three seeds this is about as weak a keep as the rule can give. The training accuracy falls to
+`{python} fig.end_accuracy('15_trivial_augment', 'coarse', 'accuracy')`% (coarse) and
+`{python} fig.end_accuracy('15_trivial_augment', 'fine', 'accuracy')`% (fine), below the validation accuracy at the end of training, for the first time,
+because the training images are now harder than the clean validation images.
+
+::: {.callout-note collapse="true" title="Go deeper: TrivialAugment"}
+::: {.panel-tabset}
+## How it works
+
+The method of @muller2021trivial is three lines:
+
+```python
+operation = random.choice(OPERATIONS)   # 14 operations, one of them "do nothing"
+strength  = random.randint(0, 30)       # 31 strength levels
+image     = operation(image, strength)  # one operation per image, never a chain
+```
+
+The strength means different things for each operation: the angle of a rotation, the number of pixels of a translation,
+the share of a shear. The "wide" version uses the full ranges, up to 135 degrees of rotation and 32 pixels of
+translation, which the picture above shows at a mild to medium strength (15 of 30). In torchvision it is one line,
+`v2.TrivialAugmentWide()`. Because the strength is drawn anew for every image, the network sees mild and strong
+versions mixed; the paper reports that this randomness of the strength matters for the result.
+
+## Experiment
+
+The change: `trivial_augment` goes from `False` to `True`. There is no pilot and no starting-loss check. An epoch takes
+`{python} seconds('trivial_augment')` s against `{python} seconds('cutout')` s.
+
+{{< embed /chapters/01b_training_toolkit.ipynb#ch15-step-trivial-augment echo=true >}}
+
+In the curves the validation accuracy is behind the grey line for most of the run and catches up in the last 15 epochs
+or so. A guess, not tested: a network trained on harder images learns more slowly, so the budget of 100 epochs may hold
+it back. Notebook section: [chapter 1.5, step 11](../lab/01b_training_toolkit.html#step-11-trivialaugment).
+:::
+:::
+
+## Step 12 · MixUp and CutMix <span class="verdict verdict-dropped">Dropped</span> {#step-mixing}
+
+*The verdict is about MixUp only, the pick of the pilot; CutMix was tried in the pilot and never judged by the rule.*
+
+**What it is.** Two training images are blended into one, and the label is blended in the same proportion.
+**MixUp** takes a weighted average of the two images, pixel by pixel, and of the two labels; the weight is drawn at
+random for each pair. **CutMix** pastes a rectangle of one image onto the other, and the label is split by the area of
+the rectangle. A blended image is "60% bus and 40% apple", and that is also what the network is asked to answer. When the pasted rectangle
+sticks out of the image, only the pasted part counts for the label.
+
+```{python}
+#| classes: no-invert
+#| fig-alt: "A real bus image, a real apple image, their MixUp blend labelled 60 percent bus and 40 percent apple, and a CutMix image with a rectangle of the apple pasted on the bus, labelled 67 percent bus and 33 percent apple, because the rectangle sticks out of the image on the right and only the pasted part counts."
+fig.mixing_examples()
+```
+
+**Why people use it.** Training on in-between examples asks the network to change its answer smoothly between two
+images, instead of jumping, which is a strong brake on memorizing [@zhang2018mixup]. CutMix keeps the pasted pixels
+sharp and the image closer to a real photo, with no grey hole as in Cutout [@yun2019cutmix].
+
+**Why this and not something else.** Cutout (step 10) hides a piece of the image; the two mixing methods replace it with
+real content, and mix the label to match. The step has two candidates, and this is the point to be careful about: the
+**pilot** compared MixUp and CutMix with one seed on the fine labels (`{python} pilot_value('mixing', 'mixup')`% and
+`{python} pilot_value('mixing', 'cutmix')`%) and picked MixUp, and only MixUp, the pick, was judged on three seeds with the
+rule. CutMix was never judged by the rule. The pilot gap of about one point is within what one seed can do, so CutMix
+could equally have been the pick, and on CIFAR-100 its paper reports CutMix ahead of MixUp (14.47% against 15.63% top-1
+error, with a different and much bigger network, @yun2019cutmix, Table 5). Both were far below the `{python} acc(S, 'trivial_augment', 'fine')`% of the
+step before.
+
+**What it did here.** The one clearly harmful step of the chapter.
+
+```{python}
+#| fig-alt: "Diagram of the unchanged network followed by the validation accuracy with MixUp against the TrivialAugment step: the new curve lies below for almost the whole run."
+bk.show_step(S, C, "mixing", "Step 12 · MixUp", previous_name="TrivialAugment")
+```
+
+```{python}
+bk.result_strip(S, "mixing")
+```
+
+The network ends at `{python} acc(S, 'mixing', 'coarse')`% and `{python} acc(S, 'mixing', 'fine')`%, clearly worse on both label
+sets, so MixUp is **dropped**. The verdict is narrow: MixUp is not shown to be useless in general, only worse in this
+setup. The training accuracy of this step cannot be compared with the other steps, because it is measured against mixed
+labels.
+
+::: {.forward-note}
+**Forward note.** What the literature usually finds for MixUp and CutMix, and why a setup can reverse it, is collected on
+the [tools page](tools.qmd).
+:::
+
+::: {.callout-note collapse="true" title="Go deeper: MixUp and CutMix"}
+::: {.panel-tabset}
+## How it works
+
+For two images $x_i, x_j$ with one-hot labels $y_i, y_j$ and a weight $\lambda$ drawn from a Beta distribution:
+
+$$\tilde{x} = \lambda x_i + (1-\lambda)\, x_j, \qquad \tilde{y} = \lambda y_i + (1-\lambda)\, y_j$$
+
+The Beta distribution has one setting, $\alpha$. With $\alpha = 1$, as used here, $\lambda$ is uniform between 0 and 1
+[@zhang2018mixup]. CutMix uses the same $\lambda$ for the labels and draws a rectangle whose area is $1-\lambda$ of the
+image, pasted from the second image [@yun2019cutmix]. In torchvision both take a batch of images with one-hot labels:
+
+```python
+v2.MixUp(alpha=1.0, num_classes=K)     # or v2.CutMix(alpha=1.0, num_classes=K)
+```
+
+## Experiment
+
+The change: `mixing` goes from `None` to the pick. Label smoothing from chapter 1 stays on, so the labels are soft twice: [label smoothing](ch1.qmd#step-label-smoothing) already replaces the hard "100% this class" by a slightly softer target, and the mixing softens it again.
+The pilot compared the two methods:
+
+```{python}
+#| fig-alt: "Fine validation accuracy of the two pilot candidates, MixUp and CutMix, one seed each, the picked one in orange. The vertical axis does not start at zero."
+fig.pilot_bars(["mixing"], {"mixing": "pilot: which mixing"})
+```
+
+{{< embed /chapters/01b_training_toolkit.ipynb#ch15-step-mixing echo=true >}}
+
+Why it may struggle here: three guesses, none tested.
+
+1. The ablation of the MixUp paper prefers a smaller weight decay with MixUp than without it (on CIFAR-10); the weight
+   decay of this network is strong, tuned for training without MixUp.
+2. The papers train for 200 epochs (MixUp on CIFAR) and 300 (CutMix on CIFAR), longer than the 100 epochs here, and on
+   ImageNet the MixUp paper reports that longer training and bigger models benefit most. Strong data tools may need the
+   longer budget.
+3. MixUp is stacked on Cutout and TrivialAugment, so three data tools act at once.
+
+Notebook section: [chapter 1.5, step 12](../lab/01b_training_toolkit.html#step-12-mixing-images-and-labels).
+:::
+:::
+
+## Step 13 · moving average of the weights <span class="verdict verdict-dropped">Dropped</span> {#step-ema}
+
+**What it is.** The weights of a network jitter from one update to the next. An **exponential moving average** (EMA)
+keeps a second copy of the weights, a slow-moving average of the real ones, and the network predicts with the averaged
+copy. At every update the copy moves a tiny step towards the current weights: `average = 0.999 * average + 0.001 * weights`.
+With 351 updates in an epoch, this averages over roughly the last 3 epochs.
+
+```{python}
+#| fig-alt: "Two panels with made-up numbers. Left: a noisy grey line and a smooth orange moving average that follows its trend. Right: the noise of the grey line dies away over time and the orange line meets it."
+fig.ema_toy()
+```
+
+The figure is a toy with made-up numbers and a faster average (0.9), only to show the idea. On the left the weight stays
+noisy and the average is smoother. On the right the noise dies away, as it does when the learning rate falls to zero,
+and the average and the weight become the same.
+
+**Why people use it.** It smooths the noise of the weights at almost no cost, with no change to the training itself.
+
+**Why this and not something else.** Averaging weights along the run is also what SWA (stochastic weight averaging) does
+[@izmailov2018averaging], a related idea described on the [tools page](tools.qmd#other-swa); it was not tested, and EMA
+is its simpler cousin. Averaging the *predictions* of several networks is an ensemble, which
+the [third page](ch1b-inference.qmd) tests. A reader can already see the reason for doubt here: a [cosine schedule](ch1b-optimization.qmd#step-schedule) already makes the weights quiet at the end. The expectation was stated before the run: with a
+cosine schedule that goes to zero, the weights barely move in the last epochs, so the average is almost the same as the
+last weights and EMA will add nothing. There is no setting, so there is no pilot.
+
+**What it did here.** As predicted, nothing.
+
+```{python}
+#| fig-alt: "Diagram of the unchanged network followed by the validation accuracy with the moving average against the TrivialAugment step."
+bk.show_step(S, C, "ema", "Step 13 · moving average of the weights", previous_name="TrivialAugment")
+```
+
+```{python}
+bk.result_strip(S, "ema")
+```
+
+The network ends at `{python} acc(S, 'ema', 'coarse')`% and `{python} acc(S, 'ema', 'fine')`%, the same as before within the noise,
+so EMA is **dropped**. It also costs time: `{python} seconds('ema')` s per epoch against `{python} seconds('trivial_augment')` s,
+about `{python} f"{100 * (S.loc['ema', 'seconds_per_epoch'] / S.loc['trivial_augment', 'seconds_per_epoch'] - 1):.0f}"`% more.
+
+::: {.callout-note collapse="true" title="Go deeper: moving average of the weights"}
+::: {.panel-tabset}
+## How it works
+
+In Keras it is one setting of the optimizer and one callback, which swaps the averaged weights in for the validation and
+for the end of the training:
+
+```python
+optimizer = keras.optimizers.Adam(learning_rate=schedule, use_ema=True, ema_momentum=0.999)
+callbacks = [keras.callbacks.SwapEMAWeights()]
+```
+
+The moving statistics of batch normalization are not averaged; they are gathered along the raw weights.
+
+## Experiment
+
+The change: `ema_momentum` goes from `None` to 0.999.
+
+{{< embed /chapters/01b_training_toolkit.ipynb#ch15-step-ema echo=true >}}
+
+The middle of the curve is interesting. From about epoch 20 the validation curve of the average lies far above the grey
+one, and at the end the two curves meet. A reading, not tested: averaging smooths the noise of the weights while the
+learning rate is high, which is what the cosine schedule does at the end by itself.
+
+The validation loss also shows a spike around epoch 10, gone by epoch 25. Two guesses, not tested. One is a mismatch
+between the averaged weights and the batch normalization statistics, which are not averaged, while the weights move
+fast. The other is simpler: the average starts from the random initial weights without a correction, so a share of
+$0.999^{351}$ = `{python} f"{0.999 ** 351:.2f}"` of it is still the initial weights after the first epoch, and about
+`{python} f"{0.999 ** 1000:.2f}"` after 1,000 updates.
+
+Notebook section: [chapter 1.5, step 13](../lab/01b_training_toolkit.html#step-13-exponential-moving-average-of-the-weights).
+:::
+:::
+
+## What was learned {.unnumbered}
+
+Of the five steps, two were kept (Cutout and TrivialAugment) and three dropped (dropout, MixUp and the moving average).
+The figure shows the change of every step against its reference, with the [noise band](method.qmd#rule) around zero: a step counts only
+when its marker leaves the band.
+
+```{python}
+#| fig-alt: "For each of the five steps, the change in validation accuracy against its reference for coarse and fine labels, as a marker with a grey noise band around zero. Cutout is kept and above the band on both label sets, TrivialAugment is kept on the coarse labels, and the other three are dropped, MixUp far below the band."
+fig.summary_changes(S, ["dropout", "cutout", "trivial_augment", "mixing", "ema"])
+```
+
+1. **The data tools gave about one point together.** Cutout and TrivialAugment add
+   `{python} f"{SUMMARY.loc['gain_data', 'coarse']:.1f}"` points (coarse) and `{python} f"{SUMMARY.loc['gain_data', 'fine']:.1f}"`
+   points (fine) to the network, much less than the network and the optimization gave on the first page.
+2. **The gap between training and validation shrank, and with TrivialAugment it reversed.** On the fine labels the
+   training accuracy goes from `{python} fig.end_accuracy('15_weight_decay', 'fine', 'accuracy')`% to
+   `{python} fig.end_accuracy('15_cutout', 'fine', 'accuracy')`% with Cutout and to
+   `{python} fig.end_accuracy('15_trivial_augment', 'fine', 'accuracy')`% with TrivialAugment, while the validation accuracy
+   moves little.
+3. **A tool can pay little even where it is meant to help.** Dropout is made for a memorizing head and still gave nothing;
+   MixUp, reported to help in its paper, lost points. A possible reason, not tested tool by tool, is that the setup already
+   regularizes strongly (weight decay, label smoothing, Cutout) and that 100 epochs may be short for strong data tools.
+4. **Each verdict belongs to its setup.** "Dropped" means not shown to help in this network, with this budget and this
+   order of steps. At least five pilot picks of the chapter sit at the edge of their grid, the largest value tried: the network size, the
+   weight decay strength S = 10, SGD at 0.2, dropout at 0.3 and Cutout of 16 pixels, so larger values were not tried
+   (the learning rate of 0.002 and cosine-5 are edge picks too, at the smallest and the last of their candidates); each pilot is a single seed.
+
+```{python}
+#| fig-alt: "Bars of training accuracy in orange and validation accuracy in blue at the last epoch on the fine labels, for the network after weight decay, after Cutout and after TrivialAugment. The training bar falls step by step and ends below the validation bar."
+fig.train_vs_validation({"after weight decay": "15_weight_decay", "after Cutout": "15_cutout",
+                         "after TrivialAugment": "15_trivial_augment"})
+```
+
+The network leaving this page is the one of weight decay, with Cutout and TrivialAugment in the training pipeline. It
+reaches `{python} acc(S, 'trivial_augment', 'coarse')`% and `{python} acc(S, 'trivial_augment', 'fine')`% on the validation images.
+The regularizers are exhausted for this chapter; what is left is the way the trained network answers. The
+[next page](ch1b-inference.qmd) tests that, and ends with the test set.
