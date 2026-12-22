@@ -99,7 +99,7 @@ SMALL_DATA = os.environ.get("CHAPTER3_SMALL_DATA", "0") == "1"  # the optional e
 IMAGE_SIZE = int(os.environ.get("CHAPTER3_IMAGE_SIZE", 128))  # side of the upscaled image the backbone sees
 PILOT_SIZES = numbers_from_environment("CHAPTER3_PILOT_SIZES", (32, 128, 224))
 PRECISION = os.environ.get("CHAPTER3_PRECISION", "mixed_bfloat16")
-JIT_COMPILE = os.environ.get("CHAPTER3_JIT", "0") == "1"  # compiled training: set by the timing check, see ch3_timing.py
+JIT_COMPILE = os.environ.get("CHAPTER3_JIT", "1") == "1"  # compiled training: about 3 times faster per epoch here, 2 minutes more per run
 SMOKE_IMAGES = numbers_from_environment("CHAPTER3_SMOKE_IMAGES", None)  # (train, validation, test) images of a smoke run
 NUM_WORKERS = int(os.environ.get("CHAPTER3_WORKERS", 8))
 SEEDS = numbers_from_environment("CHAPTER3_SEEDS", (0, 1, 2))
