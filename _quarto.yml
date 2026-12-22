@@ -34,6 +34,11 @@ book:
         - book/c2-1-depth.qmd
         - book/c2-2-build.qmd
         - book/c2-3-compare.qmd
+    - part: book/c3.qmd
+      chapters:
+        - book/c3-1-borrowed.qmd
+        - book/c3-2-fine-tuning.qmd
+        - book/c3-3-weights.qmd
   appendices:
     - book/appendix-tools.qmd
     - book/glossary.qmd
@@ -44,6 +49,7 @@ book:
         - lab/01_cnn_from_scratch.ipynb
         - lab/01b_training_toolkit.ipynb
         - lab/02_resnet.ipynb
+        - lab/03_fine_tuning.ipynb
     - book/references.qmd
 
 bibliography: book/references.bib

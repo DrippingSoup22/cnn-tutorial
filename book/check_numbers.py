@@ -102,12 +102,15 @@ ALIASES = {
     "c1-8-data": ["ch1b-optimization", "ch1b-regularization", "ch1b-inference"],
     "c1-9-after": ["ch1b-optimization", "ch1b-regularization", "ch1b-inference"],
     "c1-10-review": ["ch1b-optimization", "ch1b-regularization", "ch1b-inference"],
+    "c3": ["ch3"], "c3-1-borrowed": ["ch3"], "c3-2-fine-tuning": ["ch3"], "c3-3-weights": ["ch3"],
     "c2-1-depth": ["ch2"], "c2-2-build": ["ch2"], "c2-3-compare": ["ch2"], "appendix-tools": ["tools"],
 }
 
 
 def step_table_key(stem: str) -> str:
     """Which step table a page's `{#step-...}` headings belong to ('ch1' for 1.1-1.4, 'ch1b' for 1.5-1.10)."""
+    if stem.startswith("c3-"):
+        return "ch3"
     if stem.startswith("c1-"):
         number = int(stem.split("-")[1])
         return "ch1" if number <= 4 else "ch1b"
@@ -122,7 +125,7 @@ def allowed_for(allowed: dict, name: str) -> set:
 
 
 # steps that decide nothing: they carry a plain "In this example" paragraph
-UNDECIDED = {"baseline", "start", "epochs", "ensemble"}
+UNDECIDED = {"baseline", "start", "epochs", "ensemble", "frozen_head", "scratch"}  # the last two: chapter 3's start of the chain and control
 
 
 def verdict_problems(path: Path, text: str, step_tables: dict[str, pd.DataFrame]) -> list[str]:
@@ -164,6 +167,8 @@ def main(pages: list[str]) -> int:
     for csv_path in (ROOT / "book" / "data").glob("*_steps.csv"):
         key = csv_path.name.split("_")[0]
         step_tables[{"ch15": "ch1b"}.get(key, key)] = pd.read_csv(csv_path).set_index("step")
+    networks3 = pd.read_csv(ROOT / "book" / "data" / "ch3_networks.csv").set_index("name")  # chapter 3: its steps are the networks
+    step_tables["ch3"] = networks3.assign(kept=networks3["result"] == "used")
     paths = [Path(page) for page in pages] if pages else sorted([*(ROOT / "book").glob("*.qmd"), ROOT / "index.qmd"])
     failures = 0
     for path in paths:

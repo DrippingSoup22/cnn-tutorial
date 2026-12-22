@@ -1,0 +1,230 @@
+---
+title: "3.2 Fine-tuning"
+---
+
+::: {.page-meta}
+Chapter 3 · section 2 of 3 · steps 2, 3 and 4 · about 11 minutes
+:::
+
+The frozen head of section 3.1 stays below chapter 2's network. This section lets the borrowed weights learn too, and judges three changes with the rule of
+[0.4](c0-4-rule.qmd#rule): unfreezing the backbone (step 2), letting its batch normalization use the batch statistics (step 3) and giving the new head a faster learning rate
+(step 4). Each is compared with the last result that was used. Every part has the same shape as before: what it is, why people use it, why this and not something else, what it did here, and a closed **Go deeper** box.
+
+```{python}
+#| include: false
+import sys
+sys.path.insert(0, "book")
+import bookkit as bk
+import ch3_figures as fig
+from ch3_figures import val, params, millions, seconds, change, threshold, pilot_accuracy, pilot_seconds, pilot_gain
+
+N = fig.read_networks()
+CMP = fig.read_comparisons()
+PIL = fig.read_pilots()
+```
+
+## Step 2 · Unfreeze the backbone {#step-unfrozen}
+
+**What it is.** Every layer now trains: the backbone from the borrowed weights, the head from step 1's recipe, together. This gives the chapter its name, **fine-tuning**:
+the borrowed weights are adjusted a little to the new images. The batch normalization layers still use the statistics stored in the weights, so the backbone is called with
+`training=False`; their scale and shift (gamma and beta) train as the other weights do.
+
+**Why people use it.** A frozen backbone can only use the features it was given. When they are tuned to the new task, the network can use the borrowed weights as a starting point and not as a fixed
+ingredient. Fine-tuned transferred weights have been reported to generalize better than the same network trained from random weights, even on a large target dataset, an effect that lingers after long
+fine-tuning [@yosinski2014transferable].
+
+**Why this and not something else.** The alternatives are to leave the backbone frozen (step 1), or to unfreeze it in stages, one layer at a time from the top [@howard2018universal]; the staged
+form was not tested here, and step 1 followed by step 2 is its two-stage form. The danger of unfreezing is the learning rate. A rate that suits a new head is too large for weights that are
+already good, and the first updates can undo what was learned on 1.28 million photographs. So the rate of the whole network is chosen by a pilot, and it comes with the step.
+
+### Pilot: the learning rate {#pilot-rate}
+
+Four [learning rates](c0-1-learning.qmd#learning-rate) were compared for the whole network (one seed, fine labels, 10 epochs). The pick is used from here on, in steps 2 to 4.
+
+```{python}
+#| fig-alt: "Bar chart of the fine validation accuracy for four learning rates of the whole network: about 68 percent at 0.001, 80 at 0.0003, 80 at 0.0001 (orange, the pick) and 77 at 0.00003."
+fig.pilot_bars(PIL, "learning_rate", "Learning-rate pilot: whole network, one seed, fine labels", "learning rate", (0, 90))
+```
+
+The four rates draw a smooth curve with its top inside the range: `{python} pilot_accuracy(PIL, 'learning_rate', '0.001')`% at 0.001, `{python} pilot_accuracy(PIL, 'learning_rate', '0.0003')`% at 0.0003,
+`{python} pilot_accuracy(PIL, 'learning_rate', '0.0001')`% at 0.0001 and `{python} pilot_accuracy(PIL, 'learning_rate', '3e-05')`% at 0.00003. The pick is 0.0001, but one seed cannot separate it from 0.0003. The clear message is at the high end:
+0.001, a usual rate for a new layer, loses more than 11 points when it is applied to the whole borrowed network.
+
+**What it did here.** Fine-tuning every layer is the largest gain of the chapter.
+
+```{python}
+#| fig-alt: "Diagram of the ResNet-50 with the backbone in orange, every layer trains, followed by the validation accuracy of the fine-tuned network against the frozen head: the fine-tuned curve is far above on both label sets."
+fig.show_step("Step 2: every layer trains", "trained", ("backbone",), "03_unfrozen", "03_frozen_head", "fine-tuned", "frozen head")
+```
+
+```{python}
+fig.comparison_strip(CMP, "2")
+```
+
+Fine-tuning adds `{python} change(CMP, '2', 'coarse')` points on the coarse labels (a change counts above ±`{python} threshold(CMP, '2', 'coarse')`) and `{python} change(CMP, '2', 'fine')` on the fine ones
+(above ±`{python} threshold(CMP, '2', 'fine')`): `{python} val(N, 'unfrozen', 'coarse')`% and `{python} val(N, 'unfrozen', 'fine')`%. The part that trains has grown from 204,900 to `{python} millions(N, 'unfrozen')` million parameters,
+and an epoch takes `{python} seconds(N, 'unfrozen')` s instead of `{python} seconds(N, 'frozen_head')` s. After 10 epochs the network is already above chapter 2's network (`{python} val(N, 'chapter 2 final', 'coarse')`% and `{python} val(N, 'chapter 2 final', 'fine')`%), which trained for 100.
+
+::: {.in-example .used}
+**In this example.** Fine-tuning the whole network is used: it is the largest gain of the chapter, and it stays in the network from here on.
+:::
+
+::: {.callout-note collapse="true" title="Go deeper: the stored statistics and the weight decay"}
+::: {.panel-tabset}
+## How it works
+
+In Keras, `backbone(x, training=False)` fixes the statistics of batch normalization (the stored means and variances) while the weights, gamma and beta included, still receive gradients. This is the "inference"
+mode of the chapter; the notebook counts the parameters of each mode and asserts that the three modes are the same network.
+
+The recipe is chapter 2's, with the changes that the borrowed weights force. The weight decay is set from the total shrink *S* as in chapter 2, `wd = S / (sum of the learning rate over all updates)`, so that the
+weights shrink by the same factor whatever the rate. Here S = 0.05, because chapter 2's S = 10 would shrink the weights to a fraction of 0.00005 of their size and erase what was borrowed.
+
+```python
+# Excerpt of the notebook cell `ch3-recipe`: Adam with a warmup and a cosine decay, and the weight decay of total shrink S
+total, warmup = epochs * steps_per_epoch, min(WARMUP_EPOCHS, epochs - 1) * steps_per_epoch
+sum_of_learning_rates = peak_rate * (warmup / 2 + (total - warmup) / 2)
+weight_decay = shrink / sum_of_learning_rates
+schedule = keras.optimizers.schedules.CosineDecay(initial_learning_rate=0.0, decay_steps=total - warmup, alpha=0.0,
+                                                  warmup_target=peak_rate, warmup_steps=warmup)
+optimizer = keras.optimizers.Adam(learning_rate=schedule, weight_decay=weight_decay)
+```
+
+## Experiment
+
+The pilot (one seed, fine labels), with the speed of each candidate:
+
+```{python}
+fig.pilots_table(PIL, "learning_rate", "learning rate")
+```
+
+{{< embed /chapters/03_fine_tuning.ipynb#ch3-step-unfreeze echo=true >}}
+
+Notebook sections: [step 2](../lab/03_fine_tuning.html#step-2-unfreeze-the-backbone).
+:::
+:::
+
+## Step 3 · Let batch normalization use the batch statistics {#step-batch-norm-training}
+
+**What it is.** Until now the backbone's [batch normalization](c1-2-learning.qmd#step-batch-norm) layers used the means and variances that they stored from ImageNet. Those statistics describe
+ImageNet photographs. CIFAR images, upscaled from 32 pixels, are blurrier and have different colours, so the stored statistics may not fit them. This step changes one argument (the backbone is called without
+`training=False`): batch normalization uses, and updates, the statistics of each batch, as in every network of the earlier chapters.
+
+**Why people use it.** Batch statistics follow the data that the network sees. In the original method, a batch normalization layer normalizes with the statistics of the batch while training, and with
+stored statistics when the network is used [@ioffe2015batch]; training with the batch statistics is the usual behaviour of the layer.
+
+**Why this and not something else.** There is a trade-off. Batch statistics fit the new data, but they are noisy in a batch of 128, and they shift the activations that the borrowed weights were trained on.
+Which effect is larger is an empirical question, so the step tests it. The alternative, stored statistics, is the choice of step 2.
+
+**What it did here.** The two versions are the same within the noise.
+
+```{python}
+#| fig-alt: "Diagram of the ResNet-50 with the backbone in orange and the label batch normalization uses the batch statistics, followed by the validation accuracy of step 3 against step 2: the two curves lie nearly on top of each other and are the same at the end."
+fig.show_step("Step 3: batch normalization uses the batch statistics", "trained", ("statistics",), "03_batch_norm_training", "03_unfrozen",
+              "batch statistics", "step 2, stored statistics")
+```
+
+```{python}
+fig.comparison_strip(CMP, "3")
+```
+
+The difference is `{python} change(CMP, '3', 'coarse')` and `{python} change(CMP, '3', 'fine')` points (thresholds `{python} threshold(CMP, '3', 'coarse')` and `{python} threshold(CMP, '3', 'fine')`). Each epoch takes
+`{python} f"{(N.loc['batch_norm_training', 'seconds_per_epoch'] / N.loc['unfrozen', 'seconds_per_epoch'] - 1) * 100:.0f}"`% longer (`{python} seconds(N, 'batch_norm_training')` s against `{python} seconds(N, 'unfrozen')` s).
+
+::: {.in-example .not-used}
+**In this example.** Batch statistics are not used in this example, because they gave no measurable gain: the chain keeps the stored statistics. The tool is still worth considering in a new project, above all
+when its images look less like ImageNet's than CIFAR-100's do; with small batches, the stored statistics are the safer choice, because the statistics of a few images are noisy.
+:::
+
+::: {.callout-note collapse="true" title="Go deeper: the three modes of the backbone"}
+::: {.panel-tabset}
+## How it works
+
+The chapter has three modes of the backbone, which differ in two things: whether its weights train, and where batch normalization takes its statistics.
+
+| mode | weights train | batch normalization uses |
+|---|---|---|
+| `frozen` (step 1) | no | the stored statistics |
+| `inference` (steps 2 and 4) | yes | the stored statistics, fixed |
+| `training` (step 3) | yes | the statistics of each batch, which are also updated |
+
+## Experiment
+
+One argument changes, and the pilot's rate (0.0001) is the one of step 2. The step cell of the notebook:
+
+{{< embed /chapters/03_fine_tuning.ipynb#ch3-step-batch-norm echo=true >}}
+
+Notebook sections: [step 3](../lab/03_fine_tuning.html#step-3-let-batch-normalization-use-the-batch-statistics).
+:::
+:::
+
+## Step 4 · The head learns faster than the backbone {#step-two-speeds}
+
+**What it is.** The head is new and random, the backbone is good: they do not need the same learning rate. The head gets 10 times the backbone's rate, so a layer that starts from nothing catches up
+while the borrowed layers change slowly. The step changes one thing: the head's speed-up goes from 1 to 10. The weight decay of each part has the same total shrink.
+
+```{python}
+#| fig-alt: "Two rows of small arrows. Top, blue: the backbone moves in many short steps. Bottom, orange: the head moves in fewer, ten times longer steps."
+fig.two_speeds_figure()
+```
+
+**Why people use it.** Different layers hold different kinds of knowledge, so it is reported to help to train them at different rates. The method that gave this its name, *discriminative fine-tuning*,
+gives every layer its own rate [@howard2018universal]. The early layers of a network hold the most general features [@yosinski2014transferable].
+
+**Why this and not something else.** A rate for each layer (a smaller one for each layer closer to the image) is the general form; two groups, the head and the rest, is its simplest case, and only that case was tested here.
+
+**What it did here.** The faster head is better on both label sets.
+
+```{python}
+#| fig-alt: "Diagram of the ResNet-50 with the head in orange and the learning rates written above the backbone and the head, followed by the validation accuracy of the faster head against step 2: the new curve is ahead from the first epoch."
+fig.show_step("Step 4: the head learns 10 times faster", "trained", ("rate",), "03_two_speeds", "03_unfrozen", "faster head",
+              "step 2 (step 3 was not used)", rates=("0.0001", "0.001 (10 times)"))
+```
+
+```{python}
+fig.comparison_strip(CMP, "4")
+```
+
+The faster head adds `{python} change(CMP, '4', 'coarse')` points on the coarse labels (above ±`{python} threshold(CMP, '4', 'coarse')`) and `{python} change(CMP, '4', 'fine')` on the fine ones (above ±`{python} threshold(CMP, '4', 'fine')`):
+`{python} val(N, 'two_speeds', 'coarse')`% and `{python} val(N, 'two_speeds', 'fine')`%. The curves show where it helps first: after one epoch the fine accuracy is about
+`{python} f"{bk._history('03_two_speeds', 'fine')['val_accuracy'][0] * 100:.0f}"`%, against `{python} f"{bk._history('03_unfrozen', 'fine')['val_accuracy'][0] * 100:.0f}"`% with a single rate. A rate small enough for the backbone is slow for a layer
+that starts from random weights, and 10 epochs leave little time to recover.
+
+::: {.in-example .used}
+**In this example.** The faster head is used, and the chain's final network is this one: a fine-tuned ResNet-50, with batch normalization on its stored statistics and a head that learns 10 times faster.
+:::
+
+::: {.callout-note collapse="true" title="Go deeper: two optimizers in one"}
+::: {.panel-tabset}
+## How it works
+
+Keras has an optimizer that holds two: `keras.optimizers.MultiOptimizer`. The backbone is the default one, and the layer named `head` is mapped to the second. Each is an Adam with its own schedule, whose peak rate is
+the backbone's or ten times that.
+
+```python
+# Excerpt of `cnn_tutorial/transfer.py`
+def two_speed_optimizer(backbone_optimizer, head_optimizer):
+    return keras.optimizers.MultiOptimizer(
+        keras.optimizers.OptimizerMap(backbone_optimizer, {"head/.*": head_optimizer}))   # the layer named "head" gets its own optimizer
+```
+
+A test of the package (`tests/test_transfer.py`) checks that the two parts move at different rates and that both schedules advance.
+
+## Experiment
+
+The step changes the head's speed-up from 1 to 10, with the backbone's rate unchanged. The comparison is with step 2, because step 3 was not used.
+
+{{< embed /chapters/03_fine_tuning.ipynb#ch3-step-two-speeds echo=true >}}
+
+Notebook sections: [step 4](../lab/03_fine_tuning.html#step-4-the-head-learns-faster-than-the-backbone).
+:::
+:::
+
+## Key points {.unnumbered}
+
+- Fine-tuning every layer is the largest gain of the chapter, `{python} change(CMP, '2', 'coarse')` and `{python} change(CMP, '2', 'fine')` points over the frozen head, at a learning rate that the pilot picked; the rate that suits a new layer (0.001) loses more than 11 points on the whole network.
+- Batch normalization with batch statistics made no measurable difference here, and is not used in this example.
+- A head that learns 10 times faster than the backbone helped, `{python} change(CMP, '4', 'coarse')` and `{python} change(CMP, '4', 'fine')` points, and is used.
+
+::: {.next-section}
+Next: [3.3 Is it the weights?](c3-3-weights.qmd). The same network from random weights, the final test, and what to choose for a new project.
+:::

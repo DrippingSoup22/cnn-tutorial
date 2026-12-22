@@ -1,0 +1,99 @@
+---
+title: "Chapter 3 · Fine-tuning a pretrained network"
+---
+
+```{python}
+#| include: false
+import sys
+sys.path.insert(0, "book")
+import bookkit as bk
+import ch3_figures as fig
+from ch3_figures import params, millions, final_value
+
+N = fig.read_networks()
+FIN = fig.read_final()
+```
+
+::: {.page-meta}
+Chapter 3 · 3 sections · steps 0 to 6 · about 33 minutes
+:::
+
+Chapter 2 ended with a residual network trained on CIFAR-100 alone. With the mirror average it scores
+`{python} final_value(FIN, 'chapter 2 final', 'coarse', 'test_mean')`% (coarse labels) and `{python} final_value(FIN, 'chapter 2 final', 'fine', 'test_mean')`% (fine labels)
+on the test images. Its remaining limit is data: 45,000 small images teach a network a lot, but not everything. This chapter asks how much more a network gets from weights
+that were learned on 1.28 million photographs before CIFAR-100 was ever seen [@russakovsky2015imagenet].
+
+The photographs belong to **ImageNet**, a collection of 1,000 kinds of objects. A network trained on it has learned edges, textures and parts of objects, things that
+any photograph contains. Its weights are used as the starting point of a new network, which is then trained on CIFAR-100. This is **transfer learning**
+[@yosinski2014transferable]. It can be done a little (only a new last layer is trained) or fully (every layer is trained, at a small [learning rate](c0-1-learning.qmd#learning-rate)).
+The second is called **fine-tuning**. The network is a **ResNet-50**, a residual network of 50 layers [@he2016deep], with the weights that ship with Keras.
+
+```{python}
+#| fig-alt: "Diagram of the ResNet-50 classifier: a small image, a resizing block, a block that prepares the pixels, a stem and four stages bracketed in blue as borrowed from ImageNet, an average, and a small orange head bracketed as new."
+fig.resnet50_diagram("What is borrowed and what is new", new=("head",), brackets=True)
+```
+
+Each box of the diagram is a **block**: a group of layers that is drawn as one unit. Under each box is the shape of what leaves it. "256 × 32²" means 256
+[feature maps](c0-2-cnn.qmd#feature-maps) (channels), each 32 pixels wide and 32 high. The box gets thinner and higher the more maps it makes, and the maps shrink
+from 128 to 4 pixels as the image goes through the network.
+
+Two words are used from here on. The **backbone** is the stem and the four stages: the borrowed part, with 23.6 million weights, which turns an image into 2,048 numbers (its
+*features*). The resizing, the preparation of the pixels and the average have no weights. The **head** is the last layer, a [dense layer](c0-2-cnn.qmd#dense-head) that turns those numbers into one score per class; it is new, because the classes of
+CIFAR-100 are not those of ImageNet.
+
+## The sections
+
+| Section | Steps | Min. |
+|---|---|---|
+| [3.1 Borrowed weights](c3-1-borrowed.qmd) | 0 the reference, 1 a new head on the frozen network, and the image-size pilot | 9 |
+| [3.2 Fine-tuning](c3-2-fine-tuning.qmd) | 2 every layer trains, 3 batch statistics, 4 a faster head, and the learning-rate pilot | 11 |
+| [3.3 Is it the weights?](c3-3-weights.qmd) | 5 the control from random weights, 6 the final test, the table of the whole book, what to choose, what was learned | 13 |
+
+## The steps of this chapter
+
+0. **The reference.** Chapter 2's network, loaded and not trained again.
+1. **A new head on a frozen backbone.** Only the last layer learns.
+2. **Unfreeze the backbone.** Every layer learns.
+3. **Batch normalization with batch statistics.** A detail of how the borrowed layers behave.
+4. **A faster head.** The new layer learns 10 times faster than the borrowed ones.
+5. **The control.** The same network from random weights: is it the weights?
+6. **The final test.** The result against chapter 2's network, on the test images.
+
+## Needed before
+
+[Convolution](c0-2-cnn.qmd#convolution), [the head](c0-2-cnn.qmd#dense-head) and [overfitting](c0-1-learning.qmd#overfitting) come from chapter 0, and [the rule](c0-4-rule.qmd#rule) that
+judges a change and [the pilots](c0-4-rule.qmd#pilots) that pick a value from it too. [Batch normalization](c1-2-learning.qmd#step-batch-norm) is from chapter 1 and
+[residual connections](c2-1-depth.qmd#step-shortcuts) from chapter 2.
+
+## What is fixed before any result
+
+The chapter follows the same plan as the earlier ones: one change at a time, three seeds on both label sets, and the rule decides. Four things are
+fixed in advance.
+
+1. **The recipe is chapter 2's**, except where the borrowed weights force a change: 10 epochs instead of 100, with 1 epoch of warmup instead of 5, and a gentle
+   [weight decay](c1-7-weights.qmd#step-weight-decay) (a total shrink of 0.05 instead of 10, because chapter 2's value would shrink the weights to a tiny fraction of their size and erase what
+   was borrowed). The augmentation, label smoothing and batch size are chapter 2's.
+2. **The image size is 128 pixels** for every main experiment. CIFAR images are 32 pixels wide, and the borrowed weights were trained on photographs of 224. A pilot in step 1 shows what the size does; it is a
+   table and not a decision.
+3. **The learning rate** of step 1 is 0.001, the usual value for a new layer. Step 2 has a pilot of the rate for the whole network, and steps 3 and 4 use its pick.
+4. **The readings of step 5 are fixed.** If the pretrained network is used against the control (better on one label set, worse on none), the borrowed weights
+   add accuracy within 10 epochs. If the control is the same, the weights are not shown to help; if it is better, they did not help here.
+
+The chain is 1, 2, 3, 4: each step is compared with the last result that was used, and step 1 is the start of the chain. If step 3 is not used, step 4 builds on step 2.
+
+## An honest note
+
+The comparison with chapter 2 is a comparison of two **recipes**, not of one change. The networks differ in size (`{python} millions(N, 'two_speeds')` million parameters against
+`{python} millions(N, 'chapter 2 final')` million), in image size (128 pixels against 32) and in epochs (10 against 100). It answers "which should a new project use?" and not
+"why is one better?". Step 5, the control, is the experiment that comes closest to "why".
+
+## Conventions of this chapter
+
+Like chapter 1, this chapter builds one network step by step, so its steps are numbered; the numbers 0 to 6 belong to this chapter only. Each step ends with the paragraph
+**In this example**: *used* or *not used* is a statement about this example and not about the tool. Steps that decide nothing (the reference, the frozen head that starts the chain,
+the control) carry a plain paragraph. The colours are those of the legend on the [home page](../index.qmd): orange is new in the step, hatching means frozen. The
+network diagrams here are of the ResNet-50 and not of a plain stack of convolutions.
+
+::: {.next-section}
+Next: [3.1 Borrowed weights](c3-1-borrowed.qmd). The reference, and a new head on top of the frozen ResNet-50.
+:::

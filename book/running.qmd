@@ -64,7 +64,7 @@ book with Quarto, which it calls as `.venv/bin/quarto`. That program comes from 
 The graphics card is hidden during rendering: the book reads the saved runs, the executed notebooks and the files in
 `book/data/`, and **never trains**. The saved runs (`~/data/cnn-tutorial/runs/*/history.json`) are not part of the
 repository. A computer that does not have them must run the scripts first, which is the full training of the table
-below: about 18 hours on one GPU of that class. With the saved runs in place, a page can be rendered on any computer.
+below: about 21 hours on one GPU of that class. With the saved runs in place, a page can be rendered on any computer.
 
 A graphics card is needed for the real training runs. The saved runs were made on one GPU (RTX 5080 class), and the driver must support
 CUDA 13.2. The README lists the most common problems (a slow first download, a wrong Keras backend, data loader workers that
@@ -84,7 +84,7 @@ book quote their numbers from these tables and never from typed text.
 ## What each script costs {#cost}
 
 Each script is one lab notebook (appendix D): `00_data.py` covers chapter 0 (sections 0.1 to 0.4), `01_cnn_from_scratch.py` the first
-pass of chapter 1 (sections 1.1 to 1.4), `01b_training_toolkit.py` its second pass (sections 1.5 to 1.10) and `02_resnet.py` chapter 2.
+pass of chapter 1 (sections 1.1 to 1.4), `01b_training_toolkit.py` its second pass (sections 1.5 to 1.10), `02_resnet.py` chapter 2 and `03_fine_tuning.py` chapter 3.
 
 The times below are those of the real runs on one GPU of that class. A rerun with the saved runs in place costs a small fraction.
 
@@ -94,6 +94,7 @@ The times below are those of the real runs on one GPU of that class. A rerun wit
 | Chapter 1, first pass (1.1 to 1.4) | `01_cnn_from_scratch.py` | 78 | about 70 minutes |
 | Chapter 1, second pass (1.5 to 1.10) | `01b_training_toolkit.py` | about 106 | about 8 h 40 min |
 | Chapter 2, residual networks | `02_resnet.py` | 47 | about 8 h, with compiled training |
+| Chapter 3, fine-tuning a pretrained ResNet-50 | `03_fine_tuning.py` | 42 | about 3 h, with compiled training (an estimate from the saved epoch times plus about 2 minutes of compilation per run) |
 
 A run is one network trained once, with one seed, on one label set.
 

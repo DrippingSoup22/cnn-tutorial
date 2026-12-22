@@ -15,7 +15,7 @@ S15 = bk.read_steps("ch15")
 Appendix A · a lookup page, to be read in any order · about 9 minutes
 :::
 
-Every tool tested with the rule in the book is listed here once, with its result in each pass where it was tested, so a tool can be
+Every tool tested with the rule in the book (chapters 1 to 3) is listed here once, with its result in each pass where it was tested, so a tool can be
 found again without searching the chapters. A second list names a few well-known tools that were **not** tested, with a short
 explanation of each.
 
@@ -28,7 +28,7 @@ explanation of each.
   noise, or showed it to be worse. The tool is still one to consider in another setting.
 - <span class="verdict verdict-nottested">Not tested</span> means that the tool is described but was never run in the book.
 - <span class="verdict verdict-start">Extra</span> marks a result that is reported but not decided by the rule, because the rule
-  does not apply to it.
+  does not apply to it. A blue **Comparison** label is the same for a result that only compares two things, such as the control from random weights of chapter 3.
 
 The rule behind Used and Not used here is explained in [section 0.4](c0-4-rule.qmd#rule). The same tool can have different
 results in the first and the second pass of chapter 1, because it is judged against a different starting network each time.
@@ -49,7 +49,7 @@ tf.tools_table()
 being built. *Second pass* is the result of sections 1.5 to 1.10, which start again from the final network of the first pass and train it
 with a larger budget. *Chapter 2* gives the label that chapter 2 itself puts on the tool: the first group of residual connections is a
 *Demo* (a demonstration of a published result), not a tested change, so it has neither of the two labels. *Applied* means that the tool was used in chapter 2 without a test of
-its own (test-time augmentation and the ensemble of the seeds). *Final* is the result of the last place that tested the tool: the chapter 2
+its own (test-time augmentation and the ensemble of the seeds). *Chapter 3* gives the result of the transfer-learning tools of that chapter: the frozen head is the start of its chain (*Extra*), the control from random weights is a *Comparison*. *Final* is the result of the last place that tested the tool: the chapter 2
 comparison when there is one, then the second pass, then the first pass. *Protocol* marks the number of epochs, which is a change of
 the protocol that is used whatever the comparison said, and not a result of the rule. *Extra* marks a result that is reported without a
 decision by the rule.
@@ -106,11 +106,10 @@ needs far fewer weights and operations, which is why it is used in networks buil
 ### Mixed-precision training {#other-mixed-precision}
 
 Numbers in a network are normally stored with 32 bits. **Mixed precision** keeps most of them in a 16-bit format, which
-halves the memory they need and can speed up training on suitable hardware, while a 32-bit master copy of the weights and
-a scaling of the loss keep small values from vanishing [@micikevicius2018mixed]. It is a tool for speed and memory, not for
+halves the memory they need and can speed up training on suitable hardware, while a 32-bit master copy of the weights keeps small updates from vanishing; with the float16 format a scaling of the loss is also needed, which bfloat16 does not need [@micikevicius2018mixed]. It is a tool for speed and memory, not for
 accuracy; a timing check on a larger network of the size pilot of section 1.6 gave
-`{python} tf.mixed_precision_note()`, so there was no speed-up, which is why it was left out. The check is recorded in the
-tool catalog of [notebook 01b](../lab/01b_training_toolkit.html).
+`{python} tf.mixed_precision_note()`, so there was no speed-up, which is why it was left out of chapters 1 and 2. The check is recorded in the
+tool catalog of [notebook 01b](../lab/01b_training_toolkit.html). Chapter 3 uses it (bfloat16 for the backbone of the ResNet-50, which is much bigger) as a speed and memory setting in every experiment, and does not judge it.
 
 ### Gradient clipping {#other-clipping}
 
@@ -132,3 +131,19 @@ A large network, or an ensemble of networks, can be expensive to use. **Distilla
 predictions of the large one (the teacher), which carry more information than the plain labels because they also say which
 wrong classes look similar to the right one [@hinton2015distilling]. It needs a trained teacher first, which none of the
 chapters here produces for this purpose.
+
+### Gradual unfreezing and a rate for each layer {#other-gradual}
+
+Chapter 3 trains the head alone (step 1) and then every layer (step 2), and gives the head a faster rate (step 4). Two finer versions exist and were **not tested**. **Gradual unfreezing** trains the top layers first and
+unfreezes the layers closer to the image one at a time, which the authors propose to avoid forgetting what was learned; a **rate for each layer** gives every layer its own learning rate, smaller the closer a layer is to the image [@howard2018universal]. Step 1 followed by step 2 is the
+two-stage form of the first, and step 4 is the two-group form of the second.
+
+### Other backbones and other sources of weights {#other-backbones}
+
+Chapter 3 uses one network, the ResNet-50, with one source of weights, the ImageNet weights that ship with Keras. Bigger or newer networks, and weights learned without labels or on a larger collection of photographs, were **not tested**:
+one backbone keeps the comparison with chapter 2 simple.
+
+### Larger images for the borrowed network {#other-224}
+
+The weights were trained on photographs of 224 pixels. Chapter 3 measured that size only for the frozen head (step 1 pilot); fine-tuning at 224 pixels was **not tested**, because it takes about 3 times longer per epoch (the frozen head took 2.4 times longer) and, without compiled training, probably would not have fitted in the memory of the
+graphics card (an estimate, not measured). It is a natural next thing to try. The same pilot compared 32, 128 and 224 pixels for the frozen head; 128 was fixed in advance for every main experiment.

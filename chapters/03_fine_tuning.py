@@ -525,7 +525,7 @@ COMPARISON_LOG.append({"id": "S1", "question": "Does a new head on the frozen Re
 
 # %% [markdown]
 # The frozen head reaches 77.1% (coarse) and 69.1% (fine), about 10 points below chapter 2's network on both label sets. ImageNet's features separate the CIFAR-100 classes well for a layer that trains in half a minute, but not as well as features learned on CIFAR-100 itself.
-# The training accuracy (54% and 46%) is below the validation accuracy because it is measured on augmented images, so this gap says nothing about overfitting. The validation curves are almost flat at the end: a longer training of the head alone would add little.
+# The training accuracy (54% and 46%) is below the validation accuracy because it is measured on augmented images, so this gap says nothing about overfitting. The curves flatten at the end because the learning rate decays to zero; whether a longer training of the head alone would add more was not tested.
 # Step 1 is the start of the chain: the frozen backbone with a new head. It stays as the reference of step 2.
 
 # %% [markdown]
@@ -626,7 +626,7 @@ experiments.append({"name": "scratch", "part": "3.3", "change": "pretrained Fals
 # %% [markdown]
 # ### Two long controls: do the weights add accuracy, or only save time?
 #
-# A network from random weights may only be slower, not worse. So the control is trained for 100 epochs, once per label set (one seed, an illustration outside the rule: with one run there is no noise estimate). It uses chapter 2's weight decay strength, a total shrink of S = 10, tuned there for 100 epochs from random weights; the gentle S = 0.05 that protects borrowed weights would leave this network with too little regularization. Its learning rate is the pick of the 10-epoch pilot, not tuned again for 100 epochs. If it ends well above the pretrained network's 10 epochs, the weights saved time; if it ends near or below, they added accuracy. Nothing is decided by this experiment.
+# A network from random weights may only be slower, not worse. So the control is trained for 100 epochs, once per label set (one seed, an illustration outside the rule: with one run there is no noise estimate). It uses chapter 2's weight decay strength, a total shrink of S = 10, tuned there for 100 epochs from random weights; the gentle S = 0.05 that protects borrowed weights would leave this network with too little regularization. Its learning rate is the pick of the 10-epoch pilot, not tuned again for 100 epochs. If it catches up with the pretrained network's 10 epochs, the borrowed weights only saved time; if it stays below, they added accuracy. Nothing is decided by this experiment.
 
 # %%
 #| label: ch3-long-control
@@ -762,7 +762,7 @@ print("the tutorial's best network:", "chapter 3 final" if final_decision.keep e
 # For a new project with photographs, borrowed weights are the first thing to try. Here they gave the best accuracy of the tutorial after 10 epochs instead of 100.
 # The minutes in the table count the epochs only. Compiling the network adds about two minutes to every run of this chapter, so a complete run took 3.7 minutes, against 13.1 for chapter 2's network: still 3.5 times faster.
 # The price is a network 5.5 times bigger than chapter 2's, which also has to process enlarged images every time it is used. Where the network must be small, chapter 2's is only 2.4 points behind on the fine labels.
-# The gain can be smaller on images unlike ImageNet's, such as medical scans: 24 of the 100 fine classes of CIFAR-100 have a name that is also an ImageNet class, which makes this example a favourable one.
+# The gain can be smaller on images unlike ImageNet's, such as medical scans: 24 of the 100 fine classes of CIFAR-100 share their name with an ImageNet class (not always the same object: ImageNet's mouse is a computer mouse), which probably makes this example a favourable one.
 # One warning applies everywhere: the images must be prepared exactly as the borrowed weights expect (here BGR order, values from 0 to 255, the ImageNet channel means removed). Nothing fails when they are not; the accuracy is just lower.
 
 # %% [markdown]
@@ -810,8 +810,8 @@ CATALOG = [  # (tool, category, what it does, where tested, result)
     ("Control from random weights", "comparison", "the same network without the borrowed weights", "step 5", control_reading),
     ("Image size 32, 128, 224", "data", "how large the upscaled image is", "step 1 pilot", "128 fixed in advance; the pilot is a table"),
     ("Mixed precision (bfloat16)", "speed", "the backbone computes in bfloat16, weights in float32", "all experiments", "a speed and memory setting, not judged"),
-    ("Gradual unfreezing (unfreeze layer by layer)", "transfer", "train the top layers first, then deeper ones", "not tested", "beyond this chapter; step 1 then step 2 is its two-stage form"),
-    ("Layer-wise learning-rate decay", "transfer", "a smaller rate for each deeper layer", "not tested", "step 4 is its two-group form"),
+    ("Gradual unfreezing (unfreeze layer by layer)", "transfer", "train the layers nearest the output first, then the earlier ones", "not tested", "beyond this chapter; step 1 then step 2 is its two-stage form"),
+    ("Layer-wise learning-rate decay", "transfer", "a smaller rate the closer a layer is to the image", "not tested", "step 4 is its two-group form"),
     ("Other backbones (ResNet-101, EfficientNet, vision transformers)", "network", "a different pretrained network", "not tested", "one backbone keeps the comparison with chapter 2 simple"),
     ("Pretrained weights on larger images (224)", "data", "the size the weights were trained at", "pilot only", "about three times the time per epoch; the natural next thing to try"),
     ("Self-supervised or ImageNet-21k weights", "transfer", "other sources of borrowed weights", "not tested", "only the Keras ImageNet-1k weights were used"),

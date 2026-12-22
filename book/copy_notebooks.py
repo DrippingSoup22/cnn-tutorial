@@ -14,6 +14,7 @@ TITLES = {
     "01_cnn_from_scratch": "Notebook 01 · a CNN from scratch (sections 1.1-1.4)",
     "01b_training_toolkit": "Notebook 01b · the training toolkit (sections 1.5-1.10)",
     "02_resnet": "Notebook 02 · residual networks (chapter 2)",
+    "03_fine_tuning": "Notebook 03 · fine-tuning a pretrained network (chapter 3)",
 }
 # where the book text for each notebook starts (links are relative to lab/<name>.html)
 BOOK_LINKS = {
@@ -21,6 +22,7 @@ BOOK_LINKS = {
     "01_cnn_from_scratch": "[section 1.1](../book/c1-1-first.html) to [section 1.4](../book/c1-4-finish.html)",
     "01b_training_toolkit": "[section 1.5](../book/c1-5-start.html) to [section 1.10](../book/c1-10-review.html)",
     "02_resnet": "[chapter 2](../book/c2.html)",
+    "03_fine_tuning": "[chapter 3](../book/c3.html)",
 }
 BANNER = ("> **Raw lab record: not part of the reading path.** The text keeps the first person of the working notebook; "
           "its step numbers are the notebook's own. The book text for this notebook: {links}.")

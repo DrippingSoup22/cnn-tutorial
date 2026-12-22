@@ -32,6 +32,7 @@ at [chapter 1](book/c1.qmd), which builds the first network, and return to chapt
 | [**Chapter 0** · Before the first network](book/c0.qmd) | 4 sections. The theory first (how a network learns, how a CNN sees), then the data and the rule that judges a change. | 35 |
 | [**Chapter 1** · A CNN from scratch](book/c1.qmd) | 10 sections in two passes: a small network, one tool at a time (1.1-1.4), then a bigger one trained better (1.5-1.10). | 100 |
 | [**Chapter 2** · Residual networks](book/c2.qmd) | 3 sections. Why very deep networks fail, the shortcut that fixes it, and the final network. | 26 |
+| [**Chapter 3** · Fine-tuning a pretrained network](book/c3.qmd) | 3 sections. Weights borrowed from ImageNet: a new head, every layer, a faster head, a control from random weights and the final test. | 33 |
 | **Appendices A, B** · look-ups | [A · Tools at a glance](book/appendix-tools.qmd): every tool with its result. [B · Glossary](book/glossary.qmd): a term and where it is explained. | 9 |
 | **Appendices C, D, E** · reproduce and check | [C · Running the code](book/running.qmd), [D · Lab notebooks](lab/00_data.ipynb) (the raw records), [E · References](book/references.qmd). | 6 |
 
@@ -78,8 +79,8 @@ are hard to read. More on the data in [section 0.3](book/c0-3-data.qmd#cifar100)
 ## Where the network gets to
 
 ```{python}
-#| fig-alt: "Bar chart of test accuracy for three networks. Fine labels: 54.5, 75.4 and 79.9 percent. Coarse labels: 66.9, 84.9 and 87.4 percent."
-hf.progress_bars(O, {"1": "Sections 1.1-1.4\nfirst CNN", "1.5": "Sections 1.5-1.10\nbigger, better trained", "2": "Chapter 2\nresidual network"})
+#| fig-alt: "Bar chart of test accuracy for four networks. Fine labels: 54.5, 75.4, 79.9 and 82.3 percent. Coarse labels: 66.9, 84.9, 87.4 and 89.7 percent."
+hf.progress_bars(O, {"1": "Sections 1.1-1.4\nfirst\nCNN", "1.5": "Sections 1.5-1.10\nbigger, better\ntrained", "2": "Chapter 2\nresidual\nnetwork", "3": "Chapter 3\nfine-tuned\nResNet-50"})
 ```
 
 Accuracy on 10,000 test images that the network never saw while the changes were being chosen. The first pass of chapter 1
@@ -87,7 +88,8 @@ Accuracy on 10,000 test images that the network never saw while the changes were
 (sections 1.5 to 1.10) keeps the plain design, with no shortcuts, but makes the network bigger and trains it better (a better optimizer
 and schedule, longer training, stronger augmentation), and reaches `{python} a('1.5', 'fine')`% and `{python} a('1.5', 'coarse')`%. Chapter 2 changes the design
 itself with residual connections and reaches `{python} a('2', 'fine')`% and `{python} a('2', 'coarse')`%. The numbers of the second pass
-and of chapter 2 also average each test image with its mirror image (the mirror average, also called test-time augmentation), explained in section 1.9.
+and of chapters 2 and 3 also average each test image with its mirror image (the mirror average, also called test-time augmentation), explained in section 1.9.
+Chapter 3 borrows the weights of a ResNet-50 trained on ImageNet and fine-tunes them for 10 epochs, which gives `{python} a('3', 'fine')`% and `{python} a('3', 'coarse')`%; it is a different recipe (a bigger network, larger images), compared as a whole.
 
 ## An honest note
 

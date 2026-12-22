@@ -18,7 +18,7 @@ FIRST_PASS, SECOND_PASS = [f"c1-{n}-" for n in range(1, 5)], [f"c1-{n}-" for n i
 def page_of(anchor: str, pass_prefixes: list[str] | None = None) -> str:
     """The section page (`c1-3-bigger.qmd` ...) whose heading carries the id `{#anchor}`; ids such as `step-dropout`
     exist in both passes of chapter 1, so a pass can be given."""
-    for path in sorted(bk.BOOK_DATA.parent.glob("c[12]-*.qmd")):
+    for path in sorted(bk.BOOK_DATA.parent.glob("c[123]-*.qmd")):
         if pass_prefixes and not path.name.startswith(tuple(pass_prefixes)):
             continue
         if re.search(r"^#{2,4} .*\{#" + re.escape(anchor) + r"\}\s*$", path.read_text(), flags=re.M):
@@ -56,6 +56,15 @@ ROWS = [
     ("Depth against width (residual)", "how a fixed size budget is split between blocks and filters", None, None, ("size", ["B2"]), ["zagoruyko2016wide"]),
 ]
 
+# the tools of chapter 3: tool, what it does, the step id (and the network of the CSV), a neutral label for a step that decides nothing, literature keys
+ROWS3 = [
+    ("Frozen backbone, new head", "borrowed weights stay fixed, only a new last layer trains", "frozen-head", "frozen_head", "Extra", ["yosinski2014transferable"]),
+    ("Fine-tuning the whole network", "every layer trains from the borrowed weights, at a small rate", "unfrozen", "unfrozen", None, ["yosinski2014transferable", "howard2018universal"]),
+    ("Batch normalization with batch statistics", "the borrowed backbone uses and updates the statistics of each batch", "batch-norm-training", "batch_norm_training", None, ["ioffe2015batch"]),
+    ("Faster head (two learning rates)", "the new layer learns 10 times faster than the backbone", "two-speeds", "two_speeds", None, ["howard2018universal"]),
+    ("Borrowed weights (the control)", "the same network from random weights, to see what the weights add", "scratch", "scratch", "Comparison", ["yosinski2014transferable"]),
+]
+
 # the rows of the table, grouped by the part of the pipeline they belong to
 GROUPS = {
     "The network": ["Depth and width", "Global average pooling", "Two convolutions per block", "Batch normalization", "Dropout",
@@ -63,6 +72,7 @@ GROUPS = {
     "Optimization and loss": ["Learning rate", "Cosine schedule (with warmup)", "Weight decay", "SGD with Nesterov momentum",
                               "Number of epochs", "Label smoothing"],
     "The data": ["Crop and flip augmentation", "Cutout", "TrivialAugment", "MixUp"],
+    "Transfer learning (chapter 3)": [row[0] for row in ROWS3],
     "Prediction": ["Average of the weights (EMA)", "Test-time augmentation", "Ensemble of the seeds"],
 }
 
@@ -89,6 +99,11 @@ LITERATURE = {
     "Ensemble of the seeds": "Averaging the predictions of several networks improves the result, at a higher cost at test time [simonyan2015vgg, hinton2015distilling].",
     "Residual connections": "Made networks of up to 152 layers trainable and more accurate with depth [he2016deep].",
     "Pre-activation blocks": "Reported to ease training and improve generalization, shown with a 1001-layer network on CIFAR [he2016identity].",
+    "Frozen backbone, new head": "Features of a network trained on one dataset transfer to another, more so from the early layers than the late ones, and better than random features [yosinski2014transferable].",
+    "Fine-tuning the whole network": "Initializing with transferred features gave a boost to generalization that lingers even after long fine-tuning [yosinski2014transferable]; staged unfreezing and a rate for each layer were proposed for language models [howard2018universal].",
+    "Batch normalization with batch statistics": "A batch normalization layer uses the statistics of the batch while training and stored statistics when the network is used [ioffe2015batch].",
+    "Faster head (two learning rates)": "Discriminative fine-tuning gives each layer its own learning rate [howard2018universal].",
+    "Borrowed weights (the control)": "Transferring features, even from a distant task, was better than random weights [yosinski2014transferable].",
     "Depth against width (residual)": "Wide, shallow residual networks were reported to beat thin, very deep ones [zagoruyko2016wide].",
 }
 
@@ -200,6 +215,20 @@ def _verdicts() -> dict[str, dict]:
     return rows
 
 
+def _verdicts3() -> dict[str, dict]:
+    """The chapter 3 cells of the tools of `ROWS3`: the result of the step (from `ch3_networks.csv`) and the final result."""
+    networks = pd.read_csv(bk.BOOK_DATA / "ch3_networks.csv").set_index("name")
+    rows = {}
+    for tool, _, section, network, neutral, _ in ROWS3:
+        link = f"{page_of('step-' + section)}#step-{section}"
+        if neutral:
+            cell = _pill(None, link, neutral)
+        else:
+            cell = _pill(networks.loc[network, "result"] == "used", link)
+        rows[tool] = {"ch3": cell, "final": cell}
+    return rows
+
+
 def mixup_note(steps: pd.DataFrame) -> str:
     """The MixUp result as a sentence (numbers from the step table of the second pass)."""
     row = steps.loc["mixing"]
@@ -217,20 +246,20 @@ def mixed_precision_note() -> str:
 
 def tools_table() -> None:
     """The table of all tested tools, as HTML: rows grouped by part of the pipeline, one header row per group."""
-    bib, verdicts = _bib(), _verdicts()
-    rows = {tool: (what,) for tool, what, *_ in ROWS}
-    columns = ("ch1", "ch15", "ch2", "final")
+    bib, verdicts = _bib(), {**_verdicts(), **_verdicts3()}
+    rows = {tool: (what,) for tool, what, *_ in ROWS + ROWS3}
+    columns = ("ch1", "ch15", "ch2", "ch3", "final")
     head = ("<tr><th>Tool</th><th>First pass<br><small>1.1&ndash;1.4</small></th><th>Second pass<br><small>1.5&ndash;1.10</small></th>"
-            "<th>Chapter 2</th><th>Final</th><th>What the literature usually finds</th></tr>")
+            "<th>Chapter 2</th><th>Chapter 3</th><th>Final</th><th>What the literature usually finds</th></tr>")
     body = []
     cell = '<td class="verdict-cell">{}</td>'
     for group, tools in GROUPS.items():
-        body.append(f'<tr class="group-row"><th colspan="6">{html.escape(group)}</th></tr>')
+        body.append(f'<tr class="group-row"><th colspan="7">{html.escape(group)}</th></tr>')
         for tool in tools:
             what = rows[tool][0]
             body.append(f"<tr><td><b>{html.escape(tool)}</b><br><small>{html.escape(what)}</small></td>"
                         + "".join(cell.format(verdicts[tool].get(name, "&ndash;")) for name in columns)
                         + f"<td>{_cite(LITERATURE[tool], bib)}</td></tr>")
     display(HTML('<table id="tools-table" class="table table-sm">'
-                 '<colgroup><col style="width:21%"><col style="width:10%"><col style="width:10%"><col style="width:10%"><col style="width:10%">'
-                 f'<col style="width:39%"></colgroup><thead>{head}</thead><tbody>{"".join(body)}</tbody></table>'))
+                 '<colgroup><col style="width:19%"><col style="width:9%"><col style="width:9%"><col style="width:9%"><col style="width:9%"><col style="width:9%">'
+                 f'<col style="width:36%"></colgroup><thead>{head}</thead><tbody>{"".join(body)}</tbody></table>'))

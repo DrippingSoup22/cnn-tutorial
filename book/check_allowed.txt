@@ -37,3 +37,8 @@ ch1b-optimization.qmd: 0.025  # best normalized weight decay, Loshchilov and Hut
 ch1b-optimization.qmd: 0.05   # best normalized weight decay, Loshchilov and Hutter 2019, appendix D, verified against the paper
 ch1b-regularization.qmd: 14.47%  # CutMix paper Table 5, CIFAR-100 PyramidNet-200, verified against the paper
 ch1b-regularization.qmd: 15.63%  # MixUp alpha=1 in the same table, verified against the paper
+ch3.qmd: 1.28     # million photographs of ImageNet (ILSVRC 2012-14 training set: 1,281,167 images), Russakovsky et al. 2015, Table 2, verified against the paper
+c3-2-fine-tuning.qmd: 0.00003  # a candidate of the pilot (3e-05 in ch3_pilots.csv)
+c3-3-weights.qmd: 13.1     # minutes of a complete run of chapter 2 compiled, from the notebook's table cell discussion
+ch3.qmd: 2,048   # number of features of the ResNet-50 backbone: its last stage has 2,048 filters
+glossary.qmd: 1.28  # million ImageNet photographs, Russakovsky et al. 2015 (see ch3.qmd)

@@ -5,3 +5,5 @@ chapter,label_set,test_accuracy,source
 1.5,fine,75.4,"chapters/01b_training_toolkit.ipynb final-table cell (test %, mean of 3 seeds, TTA included; the notebook keeps TTA)"
 2,coarse,87.4,"chapters/02_resnet.ipynb final-table cell (test %, mean of 3 seeds, TTA included; 02_size)"
 2,fine,79.9,"chapters/02_resnet.ipynb final-table cell (test %, mean of 3 seeds, TTA included; 02_size)"
+3,coarse,89.7,"chapters/03_fine_tuning.ipynb cell ch3-tutorial-table (test %, mean of 3 seeds, TTA included; 03_two_speeds); same as book/data/ch3_tutorial_table.csv"
+3,fine,82.3,"chapters/03_fine_tuning.ipynb cell ch3-tutorial-table (test %, mean of 3 seeds, TTA included; 03_two_speeds); same as book/data/ch3_tutorial_table.csv"

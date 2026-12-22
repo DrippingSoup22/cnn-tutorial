@@ -16,6 +16,8 @@ Each term is explained in one sentence, with a link to the section where it is i
 
 ## B {.unnumbered}
 
+**Backbone.** The part of a pretrained network before its last layer: the borrowed layers, which turn an image into a list of features. Explained in [chapter 3](c3.qmd).
+
 **Backpropagation.** The method that computes the slope of the loss for every weight, layer by layer from the output back to the input. Explained in [section 0.1, how a network learns](c0-1-learning.qmd#gradient-descent).
 
 **Batch.** A small group of images, processed together for one update of the weights. Explained in [section 0.1, how a network learns](c0-1-learning.qmd#batch-epoch).
@@ -78,9 +80,14 @@ Each term is explained in one sentence, with a link to the section where it is i
 
 **Fine label.** One of the 100 classes of CIFAR-100, such as apple or bicycle. Explained in [section 0.3, the data](c0-3-data.qmd#cifar100).
 
+**Fine-tuning.** Training every layer of a pretrained network on the new data, at a small learning rate. Explained in [section 3.2, step 2](c3-2-fine-tuning.qmd#step-unfrozen).
+
 **Fingerprint.** A hash of everything that defines a run except its seed; a saved run is reused only when the fingerprint matches. Explained in [section 0.3, how a run is stored](c0-3-data.qmd#run-cache).
 
 **Flatten.** The step that turns the last feature maps into one long list of numbers for the dense layers. Explained in [section 0.2, how a CNN sees](c0-2-cnn.qmd#flatten).
+
+
+**Frozen.** A layer whose weights do not change during training. Explained in [section 3.1, step 1](c3-1-borrowed.qmd#step-frozen-head).
 
 
 ## G {.unnumbered}
@@ -99,6 +106,9 @@ Each term is explained in one sentence, with a link to the section where it is i
 **Head.** The last layers of a network, which turn the feature maps into one score per class. Explained in [section 0.2, how a CNN sees](c0-2-cnn.qmd#dense-head).
 
 **Hyperparameter.** A setting chosen by the person who trains the network, such as the learning rate, and not learned by the network. Explained in [section 0.1, how a network learns](c0-1-learning.qmd#parameters).
+
+
+**ImageNet.** A collection of about 1.28 million photographs of 1,000 kinds of objects, on which the borrowed weights of chapter 3 were learned. Explained in [chapter 3](c3.qmd).
 
 
 ## K {.unnumbered}
@@ -161,6 +171,9 @@ Each term is explained in one sentence, with a link to the section where it is i
 **Prediction.** The class scores that a network gives for an image, turned into probabilities by softmax. Explained in [section 0.1, how a network learns](c0-1-learning.qmd#softmax-loss).
 
 
+**Pretrained weights.** Weights that were learned on another, larger dataset and are used as the starting point of a new network; also called borrowed weights. Explained in [chapter 3](c3.qmd).
+
+
 ## R {.unnumbered}
 
 **Receptive field.** The part of the input image that can influence one value in a feature map. Explained in [section 0.2, how a CNN sees](c0-2-cnn.qmd#receptive-field).
@@ -175,6 +188,7 @@ Each term is explained in one sentence, with a link to the section where it is i
 
 **Run.** One network trained on one label set with one seed. Explained in [section 0.3, how a run is stored](c0-3-data.qmd#run-cache).
 
+**ResNet-50.** A residual network of 50 layers, the backbone of chapter 3, with the weights learned on ImageNet. Explained in [chapter 3](c3.qmd).
 
 
 ## S {.unnumbered}
@@ -210,8 +224,9 @@ Each term is explained in one sentence, with a link to the section where it is i
 
 **Training set.** The images the network learns from. Explained in [section 0.1, how a network learns](c0-1-learning.qmd#splits).
 
-**TrivialAugment.** An augmentation that applies one random operation of random strength to each image. Explained in [section 1.8, step 23](c1-8-data.qmd#step-trivial-augment).
+**Transfer learning.** Using the weights learned on one task as the starting point of a network for another. Explained in [chapter 3](c3.qmd).
 
+**TrivialAugment.** An augmentation that applies one random operation of random strength to each image. Explained in [section 1.8, step 23](c1-8-data.qmd#step-trivial-augment).
 
 ## U {.unnumbered}
 

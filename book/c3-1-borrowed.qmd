@@ -1,0 +1,150 @@
+---
+title: "3.1 Borrowed weights"
+---
+
+::: {.page-meta}
+Chapter 3 · section 1 of 3 · steps 0 and 1 · about 9 minutes
+:::
+
+This section sets two starting points. Step 0 is the reference: chapter 2's final network, which was trained from random weights and is only loaded here. Step 1 is the
+cheapest use of borrowed weights: every weight of a ResNet-50 that was trained on ImageNet stays fixed, and only a new last layer learns. The section also shows,
+in a pilot, how much the size of the upscaled image matters. Neither step is judged as a tool: step 0 is a reference and step 1 is the start of the chain that sections 3.2 and 3.3 continue.
+
+Differences are computed from unrounded means, so one can differ by 0.1 from the subtraction of two printed accuracies.
+
+::: {.callout-tip title="Before starting"}
+[The head](c0-2-cnn.qmd#dense-head) is the last layer of a network. A [residual network](c2-1-depth.qmd#step-shortcuts) is the family of both networks of this section.
+The words backbone and head are defined on the [chapter page](c3.qmd).
+:::
+
+```{python}
+#| include: false
+import sys
+sys.path.insert(0, "book")
+import bookkit as bk
+import ch3_figures as fig
+from ch3_figures import val, params, millions, seconds, change, threshold, pilot_accuracy, pilot_seconds, pilot_gain
+
+N = fig.read_networks()
+CMP = fig.read_comparisons()
+PIL = fig.read_pilots()
+```
+
+## Step 0 · The reference: chapter 2's final network {#step-reference}
+
+**What it is.** The network that chapter 2 ended with: a residual network of 3 blocks per stage and base width 64 (`{python} params(N, 'chapter 2 final')` parameters), trained from random weights
+on 32-pixel images for 100 epochs. It is not trained again. Its saved runs are loaded, and the training harness refuses to load them if its definition differs in any detail, so a loaded run is
+proof that it is the same experiment.
+
+**Why it is there.** Every step of this chapter ends up compared with it, because it is the best network that was trained from random weights in this book. Without it the numbers of
+the chapter would have nothing to be measured against.
+
+**What it did here.** Nothing: it is the reference. Without the mirror average its validation accuracy is `{python} val(N, 'chapter 2 final', 'coarse')`% (coarse labels) and
+`{python} val(N, 'chapter 2 final', 'fine')`% (fine labels), the mean of 3 seeds. Each epoch took `{python} seconds(N, 'chapter 2 final')` s.
+
+::: {.in-example}
+**In this example.** Step 0 decides nothing. It is a reference, and the comparisons of steps 1 and 6 are information, not a test of a tool.
+:::
+
+## Step 1 · A new head on the frozen ResNet-50 {#step-frozen-head}
+
+**What it is.** The backbone turns an image into 2,048 numbers, its features. The new head learns which combination of them means which CIFAR-100 class. Everything else is
+fixed: the backbone is **frozen**, its weights do not change, and its batch normalization layers use the statistics stored in the weights (the means and variances that they
+learned on ImageNet). Only the head, a layer of `{python} f"{2048 * 100 + 100:,}"` weights for the 100 fine classes, trains. The step answers one question: are ImageNet's features good for CIFAR-100?
+
+```{python}
+#| fig-alt: "Two rows of blocks. Top: only the new head trains, while the backbone, hatched, is frozen. Bottom: every layer trains. The backbone is orange in the bottom row."
+fig.frozen_against_trained()
+```
+
+**Why people use it.** It is cheap. In principle the backbone's features could be computed once and a layer on top of them trained in seconds; here they are not, because the augmentation changes every image at every epoch, but the head still trains fast. Features learned on one set of photographs
+are reported to be useful on other tasks, more so for the early layers than the late ones, and better than random features [@yosinski2014transferable].
+
+**Why this and not something else.** The head is new, with random weights. A random head gives large, meaningless [gradients](c0-1-learning.qmd#gradient-descent) (the directions in which the weights are changed); if they flowed into the backbone, the first updates would damage
+the borrowed weights before the head had learned anything. Training the head alone first is the usual protocol, and the unfreezing of [step 2](c3-2-fine-tuning.qmd#step-unfrozen) comes
+after it. Other ways to unfreeze, such as one layer at a time [@howard2018universal], were not tested. The learning rate is 0.001, a usual rate for a new layer.
+
+**What it did here.** Training for 10 epochs takes `{python} seconds(N, 'frozen_head')` s an epoch, and the validation accuracy is below chapter 2's network on both label sets.
+
+```{python}
+#| fig-alt: "Diagram of the ResNet-50 with the backbone hatched as frozen and the head in orange, followed by the validation accuracy of the frozen head per epoch, coarse and fine labels, rising and flattening."
+fig.show_step("Step 1: a new head on the frozen backbone", "frozen", ("head",), "03_frozen_head", None, "frozen head", "")
+```
+
+```{python}
+fig.comparison_strip(CMP, "S1", note="(for information, against chapter 2's network: a comparison of recipes, not a tested change)")
+```
+
+The frozen head reaches `{python} val(N, 'frozen_head', 'coarse')`% and `{python} val(N, 'frozen_head', 'fine')`%, about 10 points below chapter 2's network on both label sets
+(`{python} change(CMP, 'S1', 'coarse')` and `{python} change(CMP, 'S1', 'fine')` points). ImageNet's features separate the CIFAR-100 classes well for a layer that
+trains in about half a minute, but not as well as features learned on CIFAR-100 itself. The accuracy on the augmented training images (`{python} f"{bk._history('03_frozen_head', 'coarse')['accuracy'][-1] * 100:.0f}"`% coarse and `{python} f"{bk._history('03_frozen_head', 'fine')['accuracy'][-1] * 100:.0f}"`% fine, seed 0)
+is below the validation accuracy, because the augmentation makes the training images harder; this gap says nothing about overfitting. The curves flatten at the end because the
+[learning rate](c0-1-learning.qmd#learning-rate) decays to zero; whether a longer training of the head alone would add more was not tested.
+
+::: {.in-example}
+**In this example.** Step 1 is the start of the chain: the frozen backbone with a new head. It is the reference of step 2.
+:::
+
+::: {.callout-note collapse="true" title="Go deeper: freezing, and what the model does to an image"}
+::: {.panel-tabset}
+## How it works
+
+The model owns the preparation of the image, so that the loaders of the book can serve every size. The 32 × 32 image in [0, 1] is resized to the working size (bilinear), converted
+into what the borrowed weights expect (BGR order instead of RGB, pixels from 0 to 255, the ImageNet channel means subtracted: the "caffe" mode of Keras), passed through the
+ResNet-50 without its top layers, averaged over the final [feature map](c0-2-cnn.qmd#feature-maps) and sent to one dense softmax layer. The backbone holds 23,587,712 parameters and 53 batch normalization layers.
+Nothing fails when the preparation is wrong; the accuracy is just lower.
+
+A frozen backbone is two settings in Keras: its weights are not trainable, and it is called with `training=False`, so that batch normalization keeps its stored statistics.
+
+```python
+# Excerpt of `cnn_tutorial/transfer.py` (without the checks and the precision policy)
+x = keras.layers.Resizing(image_size, image_size, interpolation="bilinear", data_format="channels_first")(inputs)
+x = ImageNetPreprocessing()(x)                       # BGR, 0-255, channel means removed; no weights
+backbone = keras.applications.ResNet50(include_top=False, weights="imagenet" if pretrained else None,
+                                       input_shape=(3, image_size, image_size))
+backbone.trainable = backbone_mode != "frozen"       # "frozen": no weight of the backbone changes
+x = backbone(x, training=False) if backbone_mode != "training" else backbone(x)   # "training": batch statistics (step 3)
+x = keras.layers.GlobalAveragePooling2D()(x)
+outputs = keras.layers.Dense(num_classes, activation="softmax", name="head")(x)
+```
+
+The backbone also computes in *bfloat16*, a 16-bit number format that is faster and needs less memory, with the weights kept in 32 bits (the "mixed precision" of the
+[appendix](appendix-tools.qmd#other-mixed-precision)). It is a speed and memory setting, used in every experiment of the chapter and not judged.
+
+## Experiment
+
+Before training, the starting loss was checked: a head with random weights on 100 classes should start not far from ln(100) = 4.61, and can start above it, because the first predictions of a random head
+are not exactly uniform. The notebook also asserts that the preparation equals Keras's own and that a frozen backbone leaves only the head trainable.
+
+{{< embed /chapters/03_fine_tuning.ipynb#ch3-step-frozen-head echo=true >}}
+
+Notebook sections: [step 1](../lab/03_fine_tuning.html#step-1-a-new-head-on-the-frozen-resnet-50) and [the network](../lab/03_fine_tuning.html#the-network).
+:::
+:::
+
+### Pilot: the image size {#pilot-size}
+
+The weights were trained on photographs of 224 pixels. CIFAR images have 32, and the backbone shrinks an image 32 times in each direction: at 32 pixels the last feature map is a single pixel.
+The pilot trains the frozen head at three sizes (one seed, fine labels). It is a table and not a decision: the size of every main experiment, 128 pixels (a final map of 4 × 4), was fixed in advance as a
+compromise between accuracy and time.
+
+```{python}
+#| fig-alt: "Bar chart of the fine validation accuracy of the frozen head at three image sizes: about 32 percent at 32 pixels, about 69 percent at 128 pixels, orange, about 72 percent at 224 pixels, with the seconds per epoch inside each bar."
+fig.pilot_bars(PIL, "image_size", "Image-size pilot: frozen head, one seed, fine labels", "image size (pixels)", (0, 85), show_speed=True)
+```
+
+Going from 32 to 128 pixels more than doubles the accuracy of the frozen head (`{python} pilot_accuracy(PIL, 'image_size', '32')`% to `{python} pilot_accuracy(PIL, 'image_size', '128')`%), with the same photographs
+and no new information in them: the borrowed filters expect objects at the scale they were trained on. Going on to 224 adds another `{python} pilot_gain(PIL, 'image_size', '224', '128')` points
+(`{python} pilot_accuracy(PIL, 'image_size', '224')`%) and makes an epoch 2.4 times longer (`{python} pilot_seconds(PIL, 'image_size', '224')` s against `{python} pilot_seconds(PIL, 'image_size', '128')` s).
+
+Only the frozen head was measured at 224 pixels. Fine-tuning at that size is **not tested here**: fine-tuning there would take longer per epoch (the frozen head took 2.4 times longer), and without compiled training it probably would not have fitted in the memory of the graphics card (an estimate, not measured). It is a natural next thing to try.
+
+## Key points {.unnumbered}
+
+- Borrowed weights are a starting point: a ResNet-50 from ImageNet, with a new head and everything else frozen, reaches `{python} val(N, 'frozen_head', 'fine')`% on the fine labels, about 10 points below chapter 2's network.
+- The size of the image matters most for the frozen head: `{python} pilot_accuracy(PIL, 'image_size', '32')`% at 32 pixels, `{python} pilot_accuracy(PIL, 'image_size', '128')`% at 128.
+- The reference and the frozen head decide nothing; the chain of tools starts at step 2.
+
+::: {.next-section}
+Next: [3.2 Fine-tuning](c3-2-fine-tuning.qmd). Every layer trains, then batch statistics and a faster head are tried.
+:::

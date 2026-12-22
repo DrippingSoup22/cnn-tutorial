@@ -521,7 +521,7 @@ def size_pilot_bars(pilots: pd.DataFrame) -> None:
     for bar, (_, row) in zip(bars, candidates.iterrows()):
         axis.text(bar.get_x() + bar.get_width() / 2, row["fine_validation"] + 0.2,
                   f"{one_decimal(row['fine_validation'])}%", ha="center", fontsize=9, fontweight="bold")
-        axis.text(bar.get_x() + bar.get_width() / 2, 70.6, f"{row['parameters'] / 1e6:.2f}M parameters\n{row['seconds_per_epoch']:.1f} s per epoch",
+        axis.text(bar.get_x() + bar.get_width() / 2, 70.6, f"{row['parameters'] / 1e6:.2f}M parameters\n{row['seconds_per_epoch']:.2f} s per epoch",
                   ha="center", fontsize=8, color="white", va="bottom")
     axis.set_xticks(positions, [f"{name.split('x')[0]} blocks,\nbase width {name.split('x')[1]}" for name in candidates["candidate"]], fontsize=8.5)
     axis.set(ylabel="fine validation accuracy (%)", ylim=(70, 81), title="Size pilot: one seed, fine labels, residual network")

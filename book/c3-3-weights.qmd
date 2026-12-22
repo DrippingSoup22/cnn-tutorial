@@ -1,0 +1,214 @@
+---
+title: "3.3 Is it the weights?"
+---
+
+::: {.page-meta}
+Chapter 3 · section 3 of 3 · steps 5 and 6 · about 13 minutes
+:::
+
+The chain of section 3.2 ends with a fine-tuned ResNet-50 that is far above the frozen head. Its accuracy could come from three places: the borrowed weights, the ResNet-50 architecture, or the larger images. Step 5 separates them with
+a control, the same network trained from random weights. Step 6 then runs the final test against chapter 2's network and touches the test images, once. The section ends with the table of the whole book, what to choose for a new project, and what the chapter
+showed.
+
+```{python}
+#| include: false
+import sys
+sys.path.insert(0, "book")
+import bookkit as bk
+import ch3_figures as fig
+from ch3_figures import test_gain, val, params, millions, seconds, change, threshold, final_value, pilot_accuracy, long_value, long_gap, minutes, ratio
+
+N = fig.read_networks()
+CMP = fig.read_comparisons()
+PIL = fig.read_pilots()
+FIN = fig.read_final()
+LONG = fig.read_long_control()
+TAB = fig.read_table()
+CH3, CH2 = "chapter 3 final: 03_two_speeds (TTA)", "chapter 2 final (TTA)"
+```
+
+## Step 5 · The control: the same network from random weights {#step-scratch}
+
+**What it is.** The control trains the same ResNet-50 at the same image size for the same 10 epochs, but from random weights, and so tests whether the borrowed weights are what made the difference. Batch normalization is in
+training mode, because a random network has no statistics worth keeping. The notebook prints every setting that differs from the chain's final network. The control has its own learning rate, because the best rate for borrowed weights need not be the best
+for random ones, and a pilot of three rates picks it. The weight decay is the chain's (a total shrink of 0.05) and was not tuned for the control.
+
+**Why people use it.** A result without a control has several possible explanations. The comparison with chapter 2 cannot say which, because the networks differ in size, image size and epochs. The control keeps the architecture, the image size, the epochs
+and the recipe, and changes the weights. It also differs in three settings that a random network needs: batch statistics, its own tuned learning rate and one speed for the head. A large gap is then most plausibly due to the weights.
+
+**Why this and not something else.** The alternative is a smaller network from random weights, such as chapter 2's, but that changes the architecture and the size again. The control keeps everything except the weights. Its claim
+is limited to what was tested: within 10 epochs. The two long controls below train it for 100.
+
+### Pilot: the learning rate of the control {#pilot-scratch}
+
+```{python}
+#| fig-alt: "Bar chart of the fine validation accuracy of the control for three learning rates: about 32 percent at 0.0003, orange, 27 at 0.001 and 24 at 0.003."
+fig.pilot_bars(PIL, "scratch_learning_rate", "Control pilot: random weights, one seed, fine labels", "learning rate", (0, 40))
+```
+
+The pilot picked the **lowest** rate tried, 0.0003 (`{python} pilot_accuracy(PIL, 'scratch_learning_rate', '0.0003')`%, against `{python} pilot_accuracy(PIL, 'scratch_learning_rate', '0.001')`% and `{python} pilot_accuracy(PIL, 'scratch_learning_rate', '0.003')`%). A still lower rate might suit the control better.
+
+**What it did here.** The control is far below the borrowed weights.
+
+```{python}
+#| fig-alt: "Diagram of the ResNet-50 with an orange backbone, followed by the validation accuracy of the control from random weights against the fine-tuned network with the faster head: the control is far below and still climbing at epoch 10."
+fig.show_step("Step 5: the control, random weights", "trained", ("backbone",), "03_scratch", "03_two_speeds", "random weights", "borrowed weights",
+              )
+```
+
+```{python}
+fig.comparison_strip(CMP, "C", note="(the control against the chain's final network; the borrowed weights are the main difference)")
+```
+
+With the same architecture, image size and number of epochs, the control reaches `{python} val(N, 'scratch', 'coarse')`% (coarse) and `{python} val(N, 'scratch', 'fine')`% (fine), against `{python} val(N, 'two_speeds', 'coarse')`% and
+`{python} val(N, 'two_speeds', 'fine')`% with the borrowed weights. The gap is `{python} change(CMP, 'C', 'coarse')` and `{python} change(CMP, 'C', 'fine')` points, far beyond the noise (thresholds `{python} threshold(CMP, 'C', 'coarse')` and `{python} threshold(CMP, 'C', 'fine')`).
+The control starts lower (about `{python} f"{bk._history('03_scratch', 'fine')['val_accuracy'][0] * 100:.0f}"`% against `{python} f"{bk._history('03_two_speeds', 'fine')['val_accuracy'][0] * 100:.0f}"`% on the fine labels after one epoch) and is still climbing when the training ends. An epoch costs about the same
+(`{python} seconds(N, 'scratch')` s against `{python} seconds(N, 'two_speeds')` s).
+
+One caution applies: the control's pilot picked the lowest of its three rates, so a lower rate could suit the control better. It would have to recover more than 40 points to change the reading.
+
+::: {.in-example}
+**In this example.** The control is not a step of the chain and decides no tool. Its reading was fixed in advance: the borrowed weights add accuracy within 10 epochs. The claim stops there; what happens with more epochs is the next question.
+:::
+
+### Two long controls: do the weights add accuracy, or only save time? {#long-control}
+
+A network from random weights may only be slower, not worse. So the control was trained for 100 epochs, once per label set. This is **one seed**, an illustration outside the rule: with a single run there is no estimate of the noise.
+It uses chapter 2's weight decay strength (a total shrink of 10, tuned there for 100 epochs from random weights; the gentle 0.05 that protects borrowed weights would leave this network with too little regularization), and its learning rate is the pick
+of the 10-epoch pilot, **not tuned again for 100 epochs**. If it caught up with the pretrained network's 10 epochs, the borrowed weights would only have saved time; if it stays below, they added accuracy.
+
+```{python}
+#| fig-alt: "Validation accuracy per epoch, coarse and fine labels. A grey curve for the control trained 100 epochs wanders low for the first half and ends below a short blue curve for the borrowed weights, which reaches its final level in 10 epochs and has a dotted line at its final value."
+fig.long_control_curves()
+```
+
+Ten times more epochs do not close the gap. The control ends at `{python} long_value(LONG, 'coarse', 'scratch_long_validation')`% (coarse) and `{python} long_value(LONG, 'fine', 'scratch_long_validation')`% (fine), still `{python} long_gap(LONG, N, 'coarse')`
+and `{python} long_gap(LONG, N, 'fine')` points below the pretrained network's 10 epochs, and it never reaches them at any point of its training. In this example the borrowed weights did more than save time.
+
+How much more is uncertain. This is one seed, with a learning rate picked for 10 epochs, and the validation accuracy swings widely until the rate has decayed. **Chapter 2's much smaller network, trained from random weights with a recipe that was
+tuned, scored higher** than this control, `{python} val(N, 'chapter 2 final', 'coarse')`% and `{python} val(N, 'chapter 2 final', 'fine')`%, so a better recipe would probably lift this control too.
+
+::: {.callout-note collapse="true" title="Go deeper: what the control changes"}
+::: {.panel-tabset}
+## How it works
+
+The control differs from the chain's final network in three settings, and the cell of the notebook prints them: the weights are random (`pretrained=False`), batch normalization is in training mode, and the learning rate is the control's own.
+Everything else is the same: the architecture, the image size, the preprocessing (kept, so that the weights are the main difference), the augmentation, the 10 epochs and the weight decay.
+
+Random weights in a ResNet-50 are those that Keras uses by default. The borrowed weights are the Keras ImageNet weights, one source only; other sources of weights (self-supervised, or ImageNet with more classes) were not tested.
+
+## Experiment
+
+```{python}
+fig.pilots_table(PIL, "scratch_learning_rate", "learning rate")
+```
+
+{{< embed /chapters/03_fine_tuning.ipynb#ch3-step-scratch echo=true >}}
+
+The two long controls (one seed each, a total shrink of 10, the 10-epoch pilot's rate) are in the cell `ch3-long-control`. Their time was `{python} f"{LONG.loc['fine', 'scratch_long_seconds_per_epoch']:.1f}"` s per epoch.
+
+Notebook sections: [step 5](../lab/03_fine_tuning.html#step-5-the-control-the-same-network-from-random-weights) and [the two long controls](../lab/03_fine_tuning.html#two-long-controls-do-the-weights-add-accuracy-or-only-save-time).
+:::
+:::
+
+## Step 6 · The final test {#step-final-test}
+
+**What it is.** The chain's final network (the last configuration that was used, after steps 1 to 4) against chapter 2's final network, the best network trained from random weights in this book. Both are predicted with the
+[mirror average](c1-9-after.qmd#step-tta) (kept in chapter 1 and not judged again), and the rule decides, with readings fixed before the run (the same as chapter 2's final comparison): if the pretrained network is used against chapter 2's
+(better on one label set, worse on none), it beats the best network trained from scratch; if it is the same on both or mixed with none worse, it is not shown to beat it; if it is worse on one, the network from scratch is still better.
+
+**Why compare.** It is the question a new project asks: which of the two recipes to use. The two differ in many things at once (network, image size, epochs), so the comparison says which to use and not which difference made it better.
+
+**What it did here.** With the mirror average on both sides, the pretrained network is better on both label sets.
+
+```{python}
+fig.comparison_strip(CMP, "F", note="(validation, both with the mirror average)")
+```
+
+On the validation set the pretrained network reaches `{python} final_value(FIN, 'chapter 3 final', 'coarse')`% (coarse) and `{python} final_value(FIN, 'chapter 3 final', 'fine')`% (fine), against
+`{python} final_value(FIN, 'chapter 2 final', 'coarse')`% and `{python} final_value(FIN, 'chapter 2 final', 'fine')`% for chapter 2's network: `{python} change(CMP, 'F', 'coarse')` and `{python} change(CMP, 'F', 'fine')` points, beyond the thresholds
+of `{python} threshold(CMP, 'F', 'coarse')` and `{python} threshold(CMP, 'F', 'fine')`. The reading fixed in advance applies: it beats the best network trained from scratch in this book, as a comparison of two complete recipes.
+
+Then the test set is touched, once, for these two networks:
+
+```{python}
+fig.tests_table(FIN)
+```
+
+On the test set the pretrained network scores `{python} final_value(FIN, 'chapter 3 final', 'coarse', 'test_mean')`% (coarse) and `{python} final_value(FIN, 'chapter 3 final', 'fine', 'test_mean')`% (fine), against
+`{python} final_value(FIN, 'chapter 2 final', 'coarse', 'test_mean')`% and `{python} final_value(FIN, 'chapter 2 final', 'fine', 'test_mean')`% for chapter 2's:
+`{python} test_gain(FIN, 'coarse')` and
+`{python} test_gain(FIN, 'fine')` points. Averaging the predictions of the three seeds gives
+`{python} final_value(FIN, 'chapter 3 final', 'coarse_ensemble', 'test_mean')`% and `{python} final_value(FIN, 'chapter 3 final', 'fine_ensemble', 'test_mean')`%, as an extra. The test accuracy is about 0.5 points below the validation accuracy, a small and expected drop: the validation set was used to make the choices, the test set was not.
+
+::: {.in-example}
+**In this example.** Step 6 compares two recipes and decides no tool. The fine-tuned ResNet-50 is the best network of the book, after 10 epochs instead of 100.
+:::
+
+### The table of the whole book {#whole-book}
+
+Every final network of the book in one table. The rows of chapter 1 are quoted from its pages (no test is run again); chapters 2 and 3 were computed here. All rows but the first use the [mirror average](c1-9-after.qmd#step-tta). The minutes are the seconds per epoch of the final network times its epochs,
+**without** the compilation, measured on the same GPU for the last three rows.
+
+::: {.column-page}
+```{python}
+fig.tutorial_table(TAB)
+```
+:::
+
+A **complete run**, compilation included, took **3.7 minutes** in this chapter and **13.1 minutes** for chapter 2's network: 3.5 times faster. The epochs alone, as in the table, took
+`{python} minutes(TAB, CH3)` minutes against `{python} minutes(TAB, CH2)`; compiling adds about two minutes to every run of this chapter.
+
+### What to choose for a new project {#choose}
+
+For a new project with photographs, borrowed weights are the first thing to try. Here they gave the best accuracy of the book after 10 epochs instead of 100. Four cautions go with that.
+
+- **Size.** The price is a network `{python} ratio(N.loc['two_speeds', 'parameters_fine'], N.loc['chapter 2 final', 'parameters_fine'])` times bigger than chapter 2's, which also has to process enlarged images every time it is used. Where the network must be small, chapter 2's is only
+  `{python} test_gain(FIN, 'fine', signed=False)` points behind on the fine labels.
+- **Images unlike ImageNet's.** The gain can be smaller on images such as medical scans. 24 of the 100 fine classes of CIFAR-100 share their name with an ImageNet class (not always the same object: ImageNet's mouse is a computer mouse), which probably makes this example a favourable one.
+- **Preparation.** The images must be prepared exactly as the borrowed weights expect (here BGR order, values from 0 to 255, the ImageNet channel means removed). Nothing fails when they are not; the accuracy is just lower.
+- **Batch statistics.** They made no difference here (step 3), but a new project with images unlike ImageNet's, or with large batches, can still test them.
+
+## What was learned {.unnumbered}
+
+The chapter went from a network trained on CIFAR-100 alone to one that starts from ImageNet. With the mirror average, the validation accuracy rose from `{python} final_value(FIN, 'chapter 2 final', 'coarse')`% and `{python} final_value(FIN, 'chapter 2 final', 'fine')`% to
+`{python} final_value(FIN, 'chapter 3 final', 'coarse')`% and `{python} final_value(FIN, 'chapter 3 final', 'fine')`% (coarse, fine). The figure shows the validation accuracy of every network without the mirror average; the bar is one standard deviation over the seeds.
+
+```{python}
+#| fig-alt: "Validation accuracy of six networks, coarse labels above and fine below. Chapter 2's final network is high, the frozen head lower, the fine-tuned network and the faster head, with filled dots, highest, the batch-statistics network equal to the fine-tuned one and the control from random weights far lower."
+fig.summary_networks(N)
+```
+
+1. **Borrowed features alone go a long way, but not all the way.** A new last layer on a frozen ResNet-50 reached `{python} val(N, 'frozen_head', 'coarse')`% (coarse) and `{python} val(N, 'frozen_head', 'fine')`% (fine), about 10 points below chapter 2's network.
+   The size of the images mattered most: `{python} pilot_accuracy(PIL, 'image_size', '32')`% at 32 pixels, `{python} pilot_accuracy(PIL, 'image_size', '128')`% at 128.
+2. **Fine-tuning every layer was the biggest gain:** `{python} change(CMP, '2', 'coarse')` and `{python} change(CMP, '2', 'fine')` points. The learning rate decides whether it works: 0.0001 gave `{python} pilot_accuracy(PIL, 'learning_rate', '0.0001')`% in the pilot, 0.001 only `{python} pilot_accuracy(PIL, 'learning_rate', '0.001')`%.
+3. **Batch normalization with batch statistics made no measurable difference here:** `{python} change(CMP, '3', 'coarse')` and `{python} change(CMP, '3', 'fine')` points, within the noise.
+4. **A head that learns 10 times faster than the backbone helped:** `{python} change(CMP, '4', 'coarse')` and `{python} change(CMP, '4', 'fine')` points.
+5. **The gain comes with the weights.** The same network from random weights reached `{python} val(N, 'scratch', 'coarse')`% and `{python} val(N, 'scratch', 'fine')`% in 10 epochs, and `{python} long_value(LONG, 'coarse', 'scratch_long_validation')`% and `{python} long_value(LONG, 'fine', 'scratch_long_validation')`% in 100 (one seed).
+   On the test set the fine-tuned network scored `{python} final_value(FIN, 'chapter 3 final', 'coarse', 'test_mean')`% and `{python} final_value(FIN, 'chapter 3 final', 'fine', 'test_mean')`%, against `{python} final_value(FIN, 'chapter 2 final', 'coarse', 'test_mean')`% and `{python} final_value(FIN, 'chapter 2 final', 'fine', 'test_mean')`% for chapter 2's: the best result of the book.
+
+::: {.callout-note collapse="true" title="The networks of the chapter side by side"}
+Parameters, speed and accuracy (seconds per epoch as trained, with compiled training; 10 epochs for every network of this chapter and 100 for chapter 2's):
+
+```{python}
+fig.networks_table(N)
+```
+:::
+
+**Not said above.**
+
+- Every pilot used one seed, and the pick of the learning rate (0.0001) cannot be separated from 0.0003 by one seed.
+- The mirror average, bfloat16 and compiled training are settings used throughout and not judged here. A 50-images-per-class experiment is in the notebook as an option and was not run.
+- Batch normalization with batch statistics was tested once, with this rate and this batch size.
+
+The tools of transfer learning, tested and not tested, are in the [catalog of tools](appendix-tools.qmd), next to those of chapters 1 and 2.
+
+## Key points {.unnumbered}
+
+- The control from random weights is far below the borrowed weights after 10 epochs (`{python} val(N, 'scratch', 'fine')`% against `{python} val(N, 'two_speeds', 'fine')`% on the fine labels), and after 100 epochs it is still below, in one seed.
+- The fine-tuned ResNet-50 beats chapter 2's network on both label sets, validation and test, in about 3.5 times less time per complete run; it is a bigger network and a comparison of two recipes.
+- For a new project with photographs, borrowed weights are the first thing to try; prepare the images exactly as the weights expect.
+
+::: {.next-section}
+Next: [A · Tools at a glance](appendix-tools.qmd). The appendix lists every tool of chapters 1 to 3 with its result in one table.
+:::

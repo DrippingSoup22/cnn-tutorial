@@ -15,7 +15,7 @@ It grew out of a university project on a grocery-store dataset (`legacy/`, kept 
 | 1 | `chapters/01_cnn_from_scratch.py`: a CNN from scratch, one change per step, each used or not used in the example by the rule | written |
 | 1.5 | `chapters/01b_training_toolkit.py`: the training toolkit on the same plain CNN, each tool tuned by a pilot and judged by the rule (book sections 1.5 to 1.10) | written |
 | 2 | `chapters/02_resnet.py`: ResNet from scratch: the degradation problem shown on 20 and 56 layers, then residual networks built up to the size cap and compared with chapter 1.5's network (book sections 1.5 to 1.10) | written |
-| 3 | Transfer learning from a pretrained ResNet | planned |
+| 3 | `chapters/03_fine_tuning.py`: fine-tuning a ResNet-50 pretrained on ImageNet: a frozen head, every layer, a faster head, a control from random weights, compared with chapter 2's network (book chapter 3) | written |
 
 ## Layout
 
@@ -25,6 +25,7 @@ cnn_tutorial/      the package the chapters use
   training.py      seeds, the training harness with its on-disk cache, result tables
   plotting.py      image grids, training curves, comparison of experiments
   evaluation.py    the rule that decides whether a change is used, starting loss, accuracy of saved models on any split
+  transfer.py      the ResNet-50 classifier on CIFAR images (pretrained or not) and the optimizer with two speeds
 chapters/          one jupytext script (.py) per chapter, and the executed notebook (.ipynb)
 book/, index.qmd    the Quarto book: pages, figure helpers, results files (book/data), checks
 tests/             pytest tests of the package
@@ -77,12 +78,12 @@ and open the result (`chapters/00_data.ipynb`) in Jupyter (`.venv/bin/jupyter la
 names the kernel `python3`, which is the one installed in `.venv`; `jupytext --set-kernel -`
 does not work here, because it cannot match the venv's Python to a kernel. Chapter 0 runs in
 under a minute when the data is already downloaded. Chapter 1 trains 78 runs, about 70
-minutes on an RTX 5080, chapter 1.5 (book sections 1.5 to 1.10) about 106 runs, about 8 h 40 min, and chapter 2 47 runs, about 8 h with compiled training; because finished runs are cached, executing a chapter again does not
+minutes on an RTX 5080, chapter 1.5 (book sections 1.5 to 1.10) about 106 runs, about 8 h 40 min, and chapter 2 47 runs, about 8 h with compiled training, and chapter 3 42 runs, about 3 h (an estimate); because finished runs are cached, executing a chapter again does not
 train again (chapter 1 then takes under a minute).
 
 ## The book
 
-The chapters are also written up as a Quarto book (chapter 0 before the first network, chapter 1 in ten sections, chapter 2,
+The chapters are also written up as a Quarto book (chapter 0 before the first network, chapter 1 in ten sections, chapter 2, chapter 3,
 and appendices) that embeds the notebook results: `index.qmd`, `book/*.qmd`, configured in `_quarto.yml`. Numbers come from the
 results files in `book/data/`, which the chapters write. The book never trains: it reads the saved runs, so
 build it after the chapters have been run. It needs Quarto in the project environment
