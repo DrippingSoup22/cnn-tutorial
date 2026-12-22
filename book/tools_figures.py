@@ -120,16 +120,25 @@ def _cite(sentence: str, bib: dict) -> str:
     return re.sub(r"\[([a-z0-9, ]+)\]", replace, html.escape(sentence, quote=False))
 
 
+# the neutral labels of the chapter 2 sections that decide nothing (their section has a plain "In this example" paragraph)
+CH2_NEUTRAL = {"shortcuts": "Demo", "plain-depth": "Demo", "final": "Comparison"}
+
+
 def _ch2_label(section: str) -> tuple[str, str]:
-    """The label (css class, word) that chapter 2 itself gives to a section, read from its heading."""
+    """The label (css class, word) of a chapter 2 section, read from the class of its "In this example" paragraph."""
     text = (bk.BOOK_DATA.parent / page_of("step-" + section)).read_text()
-    match = re.search(r'verdict-(\w+)">(\w+)</span> \{#step-' + section + r"\}", text)
-    return "verdict-" + match.group(1), match.group(2)
+    start = re.search(r"^#{2,4} .*\{#step-" + re.escape(section) + r"\}\s*$", text, flags=re.M).end()
+    match = re.search(r"^::: \{\.in-example( \.(used|not-used))?\}", text[start:], flags=re.M)
+    if match.group(2) == "used":
+        return "verdict-used", "Used"
+    if match.group(2) == "not-used":
+        return "verdict-notused", "Not used here"
+    return "verdict-start", CH2_NEUTRAL[section]
 
 
 def _pill(kept: bool | None, link: str = "", word: str = "") -> str:
-    """A verdict label, linked to its section when a link is given; `kept=None` gives a neutral label with `word`."""
-    css, label = ("verdict-start", word) if kept is None else ("verdict-kept", "Kept") if kept else ("verdict-dropped", "Dropped")
+    """A result label, linked to its section when a link is given; `kept=None` gives a neutral label with `word`."""
+    css, label = ("verdict-start", word) if kept is None else ("verdict-used", "Used") if kept else ("verdict-notused", "Not used here")
     if word and kept is not None:
         label = word
     pill = f'<span class="verdict {css}">{label}</span>'
@@ -141,13 +150,13 @@ def _kept_ch1(steps: pd.DataFrame, names: list[str]) -> bool:
 
 
 def catalog_kept(tool_start: str) -> bool:
-    """The verdict of a tool that is not a step of the table (test-time augmentation), from the second-pass catalog."""
+    """The result of a tool that is not a step of the table (test-time augmentation), from the second-pass catalog."""
     catalog = pd.read_csv(bk.BOOK_DATA / "ch15_catalog.csv")
     return catalog[catalog.tool.str.startswith(tool_start)].verdict.iloc[0].startswith("kept")
 
 
 def _verdicts() -> dict[str, dict]:
-    """The verdict cells of every tool (by tool name), read from the CSVs."""
+    """The result cells of every tool (by tool name), read from the CSVs."""
     ch1, ch15 = bk.read_steps("ch1"), bk.read_steps("ch15")
     comparisons = pd.read_csv(bk.BOOK_DATA / "ch2_comparisons.csv").set_index("id")
     rows = {}
@@ -223,5 +232,5 @@ def tools_table() -> None:
                         + "".join(cell.format(verdicts[tool].get(name, "&ndash;")) for name in columns)
                         + f"<td>{_cite(LITERATURE[tool], bib)}</td></tr>")
     display(HTML('<table id="tools-table" class="table table-sm">'
-                 '<colgroup><col style="width:21%"><col style="width:9%"><col style="width:9%"><col style="width:9%"><col style="width:9%">'
-                 f'<col style="width:43%"></colgroup><thead>{head}</thead><tbody>{"".join(body)}</tbody></table>'))
+                 '<colgroup><col style="width:21%"><col style="width:10%"><col style="width:10%"><col style="width:10%"><col style="width:10%">'
+                 f'<col style="width:39%"></colgroup><thead>{head}</thead><tbody>{"".join(body)}</tbody></table>'))

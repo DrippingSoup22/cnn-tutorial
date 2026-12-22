@@ -21,7 +21,7 @@ This chapter builds an image classifier from nothing, one change at a time, and 
 a plain stack of convolutions, written by hand and trained from scratch: no pretrained weights and no ready-made architecture. It has
 **two passes**. In the **first pass** (1.1 to 1.4) a small network is built and eleven changes are tested one at a time; it ends at
 `{python} f"{F.loc['coarse', 'test_mean']:.1f}"`% (coarse labels) and `{python} f"{F.loc['fine', 'test_mean']:.1f}"`% (fine labels) on the test images. In the
-**second pass** (1.5 to 1.10) the same network is the start: it grows, trains for longer, and the tools dropped in the first pass are tried
+**second pass** (1.5 to 1.10) the same network is the start: it grows, trains for longer, and the tools that did not improve the result in the first pass are tried
 again under better conditions, together with new ones. Section 1.10 sums up both passes. The **size cap** applies to both: no network has more than
 about 5 million parameters or more than 9 convolution layers, so the question stays fair: how good can a plain CNN get at a modest size?
 
@@ -50,14 +50,14 @@ The step numbers run from 0 to 27 and are never reused: the same number always n
 
 Every step has the same shape: what it is, why people use it, why this and not something else, then **what it did here** (a picture of
 the network with the new part in orange, the learning curve against the previous step, and the measured result) and a closed
-**Go deeper** box with the mechanism, the code and the experiment. Each step ends with a label: **Kept** (the change beat the run-to-run
-noise on at least one label set and was worse on none, so it stays) or **Dropped** (it did not, and the network goes back to the previous
-step). "Dropped" means *not shown to help here*, with three seeds, one value and the budget of that section; several tools dropped in the first
-pass are kept in the second. The rule and the *pilots* (quick one-seed trials that pick the value of a tool) are in
+**Go deeper** box with the mechanism, the code and the experiment. The visible part of each step ends with a small paragraph, **In this example**, that says what happened to the tool in this network: it is *used* from
+then on (the change beat the run-to-run noise on at least one label set and was worse on none) or *not used* (it did not improve the result, and the network
+goes on without it). "Not used" describes this example, not the tool: it holds for three seeds, one value and the budget of that
+section, and the paragraph says when the tool is still worth considering. Several tools that were not used in the first pass are used in the second. The rule and the *pilots* (quick one-seed trials that pick the value of a tool) are in
 [section 0.4](c0-4-rule.qmd): [the rule](c0-4-rule.qmd#rule) and [the pilots](c0-4-rule.qmd#pilots).
 
 ```{python}
-#| fig-alt: "Legend of the colours, diagrams and labels used in the book."
+#| fig-alt: "Legend of the colours and diagrams used in the book."
 bk.legend()
 ```
 

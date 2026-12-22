@@ -36,11 +36,11 @@ input on unchanged when it has nothing useful to add. This chapter measures it.
 
 ## The questions of this chapter
 
-1. **Does depth hurt a plain network?** Plain networks of 20 and 56 layers are compared. <span class="verdict verdict-start">Demonstration</span>
-2. **Do shortcuts fix it?** The same two depths, with shortcuts added. <span class="verdict verdict-start">Demonstration</span>
-3. **Does a rearranged block help?** The order of the layers inside a block is changed. <span class="verdict verdict-dropped">Dropped</span>
-4. **Deeper or wider?** The size of the residual network is chosen inside the parameter cap. <span class="verdict verdict-kept">Kept</span>
-5. **Is the final network better than chapter 1's, and why?** A comparison with chapter 1's final network and with the final network's own plain twin. <span class="verdict verdict-start">Comparison</span>
+1. **Does depth hurt a plain network?** Plain networks of 20 and 56 layers are compared.
+2. **Do shortcuts fix it?** The same two depths, with shortcuts added.
+3. **Does a rearranged block help?** The order of the layers inside a block is changed.
+4. **Deeper or wider?** The size of the residual network is chosen inside the parameter cap.
+5. **Is the final network better than chapter 1's, and why?** A comparison with chapter 1's final network and with the final network's own plain twin.
 
 ## Needed before
 
@@ -54,9 +54,9 @@ difference comes from the network; the limit of 9 convolutions is lifted, since 
 
 ## Conventions of this chapter
 
-Chapter 1 builds one network step by step, so its steps are numbered and each ends with Kept or Dropped. Here the changes are not a sequence on one network, and two questions only
-demonstrate or compare. The headings are therefore questions, and the pill says what kind of answer follows: **Kept** or **Dropped** (a change judged by the rule of
-[0.4](c0-4-rule.qmd#rule)), **Demonstration** (a result of the paper repeated here) or **Comparison** (a measurement without a keep or drop decision).
+Chapter 1 builds one network step by step, so its steps are numbered. Here the changes are not a sequence on one network, and three questions only
+demonstrate or compare. The headings are therefore questions, and each ends with a small paragraph, **In this example**, that says what the answer meant for the network: a change judged by the rule of
+[0.4](c0-4-rule.qmd#rule) is *used* or *not used* in the example (a statement about this example, not about the tool), while a question that repeats a result of the paper or only compares says that no decision about a tool was taken.
 
 ::: {.next-section}
 Next: [2.1 Why depth fails, and the shortcut](c2-1-depth.qmd). Whether a much deeper plain network trains worse, and whether shortcuts fix it.

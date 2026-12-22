@@ -38,20 +38,20 @@ def summary(item, label_type):
 Chapter 1 · section 5 of 10 · steps 12 to 15 · about 12 minutes
 :::
 
-Sections 1.1 to 1.4 built a small network and tested one tool at a time. Section 1.5 begins the **second pass** of chapter 1: the same network is taken again and trained better, and every tool of the first pass that was dropped gets a second look. This section covers the restart and the first three tools: the starting weights, batch normalization and the learning rate. The question is whether tools that failed on a small network pay off once the situation changes. The second pass ends in section 1.10 at `{python} summary('end_validation_with_tta', 'coarse')`% (coarse labels) and `{python} summary('end_validation_with_tta', 'fine')`% (fine labels) on the [validation images](c0-1-learning.qmd#splits).
+Sections 1.1 to 1.4 built a small network and tested one tool at a time. Section 1.5 begins the **second pass** of chapter 1: the same network is taken again and trained better, and every tool of the first pass that did not improve the result gets a second look. This section covers the restart and the first three tools: the starting weights, batch normalization and the learning rate. The question is whether tools that did not help a small network pay off once the situation changes. The second pass ends in section 1.10 at `{python} summary('end_validation_with_tta', 'coarse')`% (coarse labels) and `{python} summary('end_validation_with_tta', 'fine')`% (fine labels) on the [validation images](c0-1-learning.qmd#splits).
 
 ::: {.callout-tip title="Before starting"}
 Words like *learning rate*, *epoch*, *overfitting* and *optimizer* are explained in
-[how a network learns](c0-1-learning.qmd). The way a tool is kept or dropped, and the quick one-seed trial called a pilot that picks a value first,
+[how a network learns](c0-1-learning.qmd). The way a tool is judged as used or not used, and the quick one-seed trial called a pilot that picks a value first,
 are explained in [how a change is judged](c0-4-rule.qmd#pilots).
 :::
 
 ## Where the second pass starts
 
 The first pass ended with a plain CNN that reaches `{python} summary('chapter1_final_validation', 'coarse')`% (coarse) and
-`{python} summary('chapter1_final_validation', 'fine')`% (fine) on the validation images. It is a stack of convolutions built by hand and trained from scratch, with none of the changes of chapter 2. One limit holds for the whole second pass: a **size cap** of about 5 million parameters and 9 convolution layers. The network of section 1.4 has 6 convolution layers, so there is room to grow. Inside the cap the network is made bigger and trained better, and each step says which part of the pipeline it changes: the network, the optimization (how the weights are updated), the input data, or the prediction (what is done with the trained network when it answers). The [rule](c0-4-rule.qmd#rule) of the first pass is unchanged: a tool is kept when it beats the run-to-run [noise](c0-4-rule.qmd#noise) on at least one label set and is worse on none.
+`{python} summary('chapter1_final_validation', 'fine')`% (fine) on the validation images. It is a stack of convolutions built by hand and trained from scratch, with none of the changes of chapter 2. One limit holds for the whole second pass: a **size cap** of about 5 million parameters and 9 convolution layers. The network of section 1.4 has 6 convolution layers, so there is room to grow. Inside the cap the network is made bigger and trained better, and each step says which part of the pipeline it changes: the network, the optimization (how the weights are updated), the input data, or the prediction (what is done with the trained network when it answers). The [rule](c0-4-rule.qmd#rule) of the first pass is unchanged: a tool is used when it beats the run-to-run [noise](c0-4-rule.qmd#noise) on at least one label set and is worse on none.
 
-## Step 12 · the restart <span class="verdict verdict-start">Start</span> {#step-start}
+## Step 12 · the restart {#step-start}
 
 **What it is.** The final network of [section 1.4](c1-4-finish.qmd), trained again under a new name so that the second pass can be run on its own. It has three blocks of two convolutions with widths 32, 64 and 128 ([depth](c1-1-first.qmd#step-depth),
 [double convolutions](c1-3-bigger.qmd#step-double-conv), [width](c1-3-bigger.qmd#step-width)), a global average pooling
@@ -77,6 +77,11 @@ bk.result_strip(S, "start")
 Against `{python} summary('chapter1_final_validation', 'coarse')`% and `{python} summary('chapter1_final_validation', 'fine')`% in the first pass, the
 reproduced network is within the noise (the seed-to-seed spread is `{python} f"{S.loc['start', 'coarse_std']:.1f}"` and
 `{python} f"{S.loc['start', 'fine_std']:.1f}"` points), as expected.
+
+::: {.in-example}
+**In this example.** The restart is the reference of the second pass, not a tested change. Each step below is compared with the
+network that results from the steps used so far.
+:::
 
 ::: {.callout-note collapse="true" title="Go deeper: the network and the starting-loss check"}
 ::: {.panel-tabset}
@@ -143,7 +148,7 @@ See [Notebook 01b, section "Start"](../lab/01b_training_toolkit.html#step-0-star
 :::
 :::
 
-## Step 13 · He initialization <span class="verdict verdict-dropped">Dropped</span> {#step-he-init}
+## Step 13 · He initialization {#step-he-init}
 
 **What it is.** Before training, every weight of a network gets a random starting value. The size of these values matters:
 each layer multiplies the signal by its weights, so values that are too small make the signal fade layer after layer, and
@@ -179,9 +184,14 @@ bk.show_step(S, C, "he_init", "Step 13 · He initialization", previous_name="res
 bk.result_strip(S, "he_init")
 ```
 
-The curves follow the grey ones from the first epoch to the last, so the initialization is **dropped** and the Keras default stays.
-A guess: the network has only eight weight layers, too shallow for the fading signal to matter; the paper itself found
+The curves follow the grey ones from the first epoch to the last. The paper itself found
 both initializations training well on a 22-layer network, with He starting to improve earlier, and on its 14-layer model the two reached about the same accuracy (33.90 against 33.82 top-1 error on ImageNet, the share of images whose first guess is wrong), which matches the null result here [@he2015delving].
+
+::: {.in-example .not-used}
+**In this example.** He initialization is not used, because it did not improve the result: the Keras default stays. A likely
+reason, not tested, is that the network has only eight weight layers, too shallow for the fading signal to matter. The tool is
+still worth considering for deeper ReLU networks, where the paper reports that the default can stall completely.
+:::
 
 ::: {.callout-note collapse="true" title="Go deeper: He initialization"}
 ::: {.panel-tabset}
@@ -204,7 +214,7 @@ See [Notebook 01b, section "He initialization"](../lab/01b_training_toolkit.html
 :::
 :::
 
-## Step 14 · batch normalization <span class="verdict verdict-kept">Kept</span> {#step-batch-norm}
+## Step 14 · batch normalization {#step-batch-norm}
 
 **What it is.** After each convolution the values of a channel can sit anywhere: far from zero, wide or narrow, and different
 from one channel to the next. **Batch normalization** recentres each channel on the current batch of images to mean 0 and
@@ -226,9 +236,9 @@ batch version is the standard choice.
 **What it did here.** The tool comes back for a second look.
 
 ::: {.forward-note}
-**Back from the first pass.** Batch normalization was [dropped in section 1.2](c1-2-learning.qmd#step-batch-norm) on a network of about 45,000
+**Back from the first pass.** Batch normalization was [not used in section 1.2](c1-2-learning.qmd#step-batch-norm) on a network of about 45,000
 parameters: it learned faster, then overfit sooner (a guess made there). The notebook's reason to try it again is a guess: a bigger network may
-gain more from having its signal kept in range. This network is seven times larger and has twice the convolutions.
+gain more from having its signal held in range. This network is seven times larger and has twice the convolutions.
 :::
 
 ```{python}
@@ -240,11 +250,16 @@ bk.show_step(S, C, "batch_norm", "Step 14 · batch normalization", previous_name
 bk.result_strip(S, "batch_norm")
 ```
 
-It is **kept**: better on the fine labels (`{python} pp(S, 'batch_norm', 'fine')` points, threshold `{python} thr('batch_norm', 'fine')`) and the same on the coarse labels. Validation goes to `{python} acc(S, 'batch_norm', 'coarse')`% and
+It is better on the fine labels (`{python} pp(S, 'batch_norm', 'fine')` points, threshold `{python} thr('batch_norm', 'fine')`) and the same on the coarse labels. Validation goes to `{python} acc(S, 'batch_norm', 'coarse')`% and
 `{python} acc(S, 'batch_norm', 'fine')`%. It costs `{python} more_parameters('batch_norm', 'start')` parameters and makes an epoch slower,
 `{python} seconds('batch_norm')` s against `{python} seconds('start')` s. In the curves the network learns faster early on, and, unlike in the first pass, the end of the curve
-does not fall back to the reference: the verdict went from dropped to kept. The notebook's guess is that the bigger, deeper network
+does not fall back to the reference, as it did in the first pass. The notebook's guess is that the bigger, deeper network
 gains more from the steadier signal.
+
+::: {.in-example .used}
+**In this example.** Batch normalization is used from here on, because it improved the fine labels and left the coarse ones the
+same. On the small network of the first pass it did not improve the result, which shows that its value depends on the network.
+:::
 
 ::: {.callout-note collapse="true" title="Go deeper: batch normalization"}
 ::: {.panel-tabset}
@@ -268,7 +283,7 @@ See [Notebook 01b, section "Batch normalization (second look)"](../lab/01b_train
 :::
 :::
 
-## Step 15 · learning rate <span class="verdict verdict-kept">Kept</span> {#step-learning-rate}
+## Step 15 · learning rate {#step-learning-rate}
 
 **What it is.** The [learning rate](c0-1-learning.qmd#learning-rate) is the size of the step that the optimizer takes at every
 update. It has been 0.001, the Keras default for Adam, since the first pass. Too small and training crawls; too large and it
@@ -299,11 +314,16 @@ bk.show_step(S, C, "learning_rate", "Step 15 · learning rate 0.002", previous_n
 bk.result_strip(S, "learning_rate")
 ```
 
-With three seeds the coarse labels improve (`{python} pp(S, 'learning_rate', 'coarse')` points, threshold `{python} thr('learning_rate', 'coarse')`) and the fine labels stay the same, so the rate is **kept**.
+With three seeds the coarse labels improve (`{python} pp(S, 'learning_rate', 'coarse')` points, threshold `{python} thr('learning_rate', 'coarse')`) and the fine labels stay the same.
+
+::: {.in-example .used}
+**In this example.** The rate of 0.002 is used from here on, because it improved the coarse labels and left the fine ones the same.
+The gain is modest.
+:::
 
 ::: {.forward-note}
-**Back from the first pass.** A higher rate was [dropped in section 1.2](c1-2-learning.qmd#step-learning-rate) (0.003), where it only made the
-network overfit sooner. The verdict changed, but so did the situation: the value is different (0.002 against 0.003), the network is
+**Back from the first pass.** A higher rate was [not used in section 1.2](c1-2-learning.qmd#step-learning-rate) (0.003), where it only made the
+network overfit sooner. The result changed, but so did the situation: the value is different (0.002 against 0.003), the network is
 bigger and has batch normalization, the pilot was run on the fine labels only (the first pass used both label sets), and the gain is on the coarse labels only. A different value, a
 different network and a modest gain: this is not the same experiment repeated.
 :::
@@ -335,8 +355,8 @@ Caveat: the pick came from a one-seed pilot, and another seed might have picked 
 ## Key points {.unnumbered}
 
 - The second pass restarts from the final network of section 1.4 and reproduces it within the noise.
-- He initialization changed nothing measurable on this shallow network and is dropped.
-- Batch normalization, dropped on the small network, is kept on this one: the verdict belongs to the situation.
+- He initialization changed nothing measurable on this shallow network and is not used in the example.
+- Batch normalization, which did not improve the small network, improves this one: the result belongs to the situation.
 - A learning rate of 0.002 helps the coarse labels; the pilot did not support a higher rate.
 
 ::: {.next-section}

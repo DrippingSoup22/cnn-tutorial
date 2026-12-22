@@ -12,7 +12,7 @@ It grew out of a university project on a grocery-store dataset (`legacy/`, kept 
 | # | Chapter | Status |
 |---|---------|--------|
 | 0 | `chapters/00_data.py`: data and tools: dataset, splits, normalization, augmentation, data loaders, the training harness | written |
-| 1 | `chapters/01_cnn_from_scratch.py`: a CNN from scratch, one change per step, each kept or dropped by the rule | written |
+| 1 | `chapters/01_cnn_from_scratch.py`: a CNN from scratch, one change per step, each used or not used in the example by the rule | written |
 | 1.5 | `chapters/01b_training_toolkit.py`: the training toolkit on the same plain CNN, each tool tuned by a pilot and judged by the rule (book sections 1.5 to 1.10) | written |
 | 2 | `chapters/02_resnet.py`: ResNet from scratch: the degradation problem shown on 20 and 56 layers, then residual networks built up to the size cap and compared with chapter 1.5's network (book sections 1.5 to 1.10) | written |
 | 3 | Transfer learning from a pretrained ResNet | planned |
@@ -24,7 +24,7 @@ cnn_tutorial/      the package the chapters use
   data.py          download, splits, statistics, transforms, datasets, data loaders
   training.py      seeds, the training harness with its on-disk cache, result tables
   plotting.py      image grids, training curves, comparison of experiments
-  evaluation.py    the keep/drop rule, starting loss, accuracy of saved models on any split
+  evaluation.py    the rule that decides whether a change is used, starting loss, accuracy of saved models on any split
 chapters/          one jupytext script (.py) per chapter, and the executed notebook (.ipynb)
 book/, index.qmd    the Quarto book: pages, figure helpers, results files (book/data), checks
 tests/             pytest tests of the package

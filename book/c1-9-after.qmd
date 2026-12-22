@@ -40,7 +40,7 @@ trained network answers, so the network diagram stays the same and no weight is 
 | 26 | mirror average (test-time augmentation) | each image is asked twice, as itself and mirrored |
 | 27 | ensemble of the seeds | the three trained networks are averaged (an extra, not judged by the rule) |
 
-## Step 25 · moving average of the weights <span class="verdict verdict-dropped">Dropped</span> {#step-ema}
+## Step 25 · moving average of the weights {#step-ema}
 
 **What it is.** The weights of a network jitter from one update to the next. An **exponential moving average** (EMA)
 keeps a second copy of the weights, a slow-moving average of the real ones, and the network predicts with the averaged
@@ -76,9 +76,17 @@ bk.show_step(S, C, "ema", "Step 25 · moving average of the weights", previous_n
 bk.result_strip(S, "ema")
 ```
 
-The network ends at `{python} acc(S, 'ema', 'coarse')`% and `{python} acc(S, 'ema', 'fine')`%, the same as before within the noise,
-so EMA is **dropped**. It also costs time: `{python} seconds('ema')` s per epoch against `{python} seconds('trivial_augment')` s,
+The network ends at `{python} acc(S, 'ema', 'coarse')`% and `{python} acc(S, 'ema', 'fine')`%, the same as before within the noise.
+It also costs time: `{python} seconds('ema')` s per epoch against `{python} seconds('trivial_augment')` s,
 about `{python} f"{100 * (S.loc['ema', 'seconds_per_epoch'] / S.loc['trivial_augment', 'seconds_per_epoch'] - 1):.0f}"`% more.
+
+::: {.in-example .not-used}
+**In this example.** The moving average is not used, because it did not improve the result and it costs time. A likely reason,
+stated before the run and not tested otherwise, is that the cosine schedule already makes the weights quiet at the end, so the
+average is almost the same as the last weights. It is still worth considering where the learning rate stays high until the end of
+the training; at convergence, a decaying average of the weights has been reported to perform comparably to ordinary SGD
+[@izmailov2018averaging].
+:::
 
 ::: {.callout-note collapse="true" title="Go deeper: moving average of the weights"}
 ::: {.panel-tabset}
@@ -114,7 +122,7 @@ See [Notebook 01b, section "Exponential moving average of the weights"](../lab/0
 :::
 :::
 
-## Step 26 · test-time augmentation <span class="verdict verdict-kept">Kept</span> {#step-tta}
+## Step 26 · test-time augmentation {#step-tta}
 
 **What it is.** During training, [augmentation](c1-3-bigger.qmd#step-augmentation) (crop and flip; [stronger tools](c1-8-data.qmd#step-cutout) were added in section 1.8) shows the network slightly changed copies
 of each image (shifted, mirrored, recoloured) so that it learns what stays the same. **Test-time augmentation**
@@ -133,7 +141,7 @@ Bigger changes of the picture (strong rotations, colour shifts) would produce im
 was trained on, and the average could get worse. The alternative to all of this is a better network, which is
 the subject of the rest of the book.
 
-**What it did here.** The network is the one of the last kept step (Cutout and TrivialAugment included), and its three seeds are scored on the same [validation images](c0-1-learning.qmd#splits) with and without the mirror average. The network diagram is identical to the one before:
+**What it did here.** The network is the one of the last step that is used (Cutout and TrivialAugment included), and its three seeds are scored on the same [validation images](c0-1-learning.qmd#splits) with and without the mirror average. The network diagram is identical to the one before:
 
 ```{python}
 #| fig-alt: "Diagram of the final network of the second pass: normalization, four blocks of two convolutions with batch normalization and max pooling, global average pooling, a dense layer and the softmax output. Nothing is highlighted."
@@ -149,9 +157,14 @@ fig.tta_strip(F)
 
 The mirror average raises the validation accuracy by
 `{python} signed('gain_prediction', 'coarse')` points ([coarse](c0-3-data.qmd#cifar100)) and `{python} signed('gain_prediction', 'fine')` points (fine).
-Both are above the run-to-run [noise threshold](c0-4-rule.qmd#rule), so the tool is **kept**. That is more than the augmentation tools of section 1.8 gave
+Both are above the run-to-run [noise threshold](c0-4-rule.qmd#rule). That is more than the augmentation tools of section 1.8 gave
 (`{python} pp(S, 'cutout', 'coarse')` and `{python} pp(S, 'trivial_augment', 'coarse')` points on the coarse labels), and it costs no training at all.
 The price is prediction time: every prediction takes two passes through the network instead of one.
+
+::: {.in-example .used}
+**In this example.** The mirror average is used for the final network, because both label sets improved above the noise with no
+training at all. Its cost is a second pass through the network for every prediction.
+:::
 
 How it looks on one image of the validation set, with the saved final network of the second pass (one seed, fine labels). The image was **chosen** because the mirror image helps here; it is not a typical case:
 
@@ -195,7 +208,7 @@ See [Notebook 01b, section "Test-time augmentation"](../lab/01b_training_toolkit
 :::
 :::
 
-## Step 27 · ensemble of the seeds <span class="verdict verdict-start">Extra</span> {#step-ensemble}
+## Step 27 · ensemble of the seeds {#step-ensemble}
 
 **What it is.** An **ensemble** averages the predictions of several networks. Networks trained from different
 random starts make different mistakes; averaging lets part of them cancel. Here the networks are the three
@@ -207,7 +220,7 @@ seeds of the final model, each also used with the mirror average: three copies o
 **Why this and not something else.** The price is three times the training and three times the prediction
 time (six passes per image with the mirror average), against two passes for TTA alone. It is also not one
 network any more, which is what the second pass set out to build. Distilling the ensemble into a single network [@hinton2015distilling] is a way to keep much of the gain at the cost of one network; it was not tested. The result is one number per label set, with no spread over seeds, so
-the keep/drop [rule](c0-4-rule.qmd#rule) cannot judge it. It is reported as an **extra**, a reference for what averaging
+the [rule](c0-4-rule.qmd#rule) cannot judge it. It is reported as an **extra**, a reference for what averaging
 can add, and the single network stays the headline result.
 
 **What it did here.**
@@ -223,6 +236,11 @@ fig.prediction_ladder(F)
 
 Each bar in the figure adds one cost (the vertical axes do not start at zero, which makes the steps look larger than they are). The ensemble is better than a single network by
 `{python} signed('ensemble_gain_over_single_validation', 'coarse')` and `{python} signed('ensemble_gain_over_single_validation', 'fine')` points, more than any tool after weight decay, but for three trained networks.
+
+::: {.in-example}
+**In this example.** The ensemble is a reference for what averaging can add, not a result decided by the rule. The single network
+stays the headline result, because three trained networks are not one network.
+:::
 
 ::: {.callout-note collapse="true" title="Go deeper: the ensemble"}
 ::: {.panel-tabset}
@@ -244,8 +262,8 @@ See [Notebook 01b, section "Ensemble of the seeds (an extra)"](../lab/01b_traini
 
 ## Key points {.unnumbered}
 
-- The moving average of the weights (step 25) was dropped: with a cosine schedule that ends at zero, the weights are quiet at the end and the average adds nothing, as expected before the run, and it costs time.
-- The mirror average (step 26) was kept: `{python} signed('gain_prediction', 'coarse')` points (coarse) and `{python} signed('gain_prediction', 'fine')` points (fine) with no training, at the price of a second pass through the network for every prediction.
+- The moving average of the weights (step 25) did not improve the result: with a cosine schedule that ends at zero, the weights are quiet at the end and the average adds nothing, as expected before the run, and it costs time.
+- The mirror average (step 26) is used in the example: `{python} signed('gain_prediction', 'coarse')` points (coarse) and `{python} signed('gain_prediction', 'fine')` points (fine) with no training, at the price of a second pass through the network for every prediction.
 - The ensemble of three seeds (step 27) adds `{python} signed('ensemble_gain_over_single_validation', 'coarse')` and `{python} signed('ensemble_gain_over_single_validation', 'fine')` points more, for three trained networks; it is reported as an extra because it gives one number per label set, with no spread over seeds for the rule to judge.
 - The cheapest gain of the second pass is therefore the one that comes after training.
 

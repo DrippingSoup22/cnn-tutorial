@@ -15,23 +15,23 @@ S15 = bk.read_steps("ch15")
 Appendix A · a lookup page, to be read in any order · about 9 minutes
 :::
 
-Every tool tested with the rule in the book is listed here once, with its verdict in each pass where it was tested, so a tool can be
+Every tool tested with the rule in the book is listed here once, with its result in each pass where it was tested, so a tool can be
 found again without searching the chapters. A second list names a few well-known tools that were **not** tested, with a short
 explanation of each.
 
-## How to read the verdicts {#how-to-read}
+## How to read the labels {#how-to-read}
 
-- <span class="verdict verdict-kept">Kept</span> means the change helped by more than the run-to-run noise on at least one
-  label set and hurt on none.
-- <span class="verdict verdict-dropped">Dropped</span> means the change was **not shown to help here**. It does not mean
-  that the tool does not work: it says that in this network, with this budget, three seeds could not tell it apart from
-  noise, or showed it to be worse.
+- <span class="verdict verdict-used">Used</span> means the change improved the result by more than the run-to-run noise on at least one
+  label set and hurt on none, so it is used in the example from there on.
+- <span class="verdict verdict-notused">Not used here</span> means the change did **not improve the result** of this example. It does not mean
+  that the tool is bad or that it does not work: it says that in this network, with this budget, three seeds could not tell it apart from
+  noise, or showed it to be worse. The tool is still one to consider in another setting.
 - <span class="verdict verdict-nottested">Not tested</span> means that the tool is described but was never run in the book.
-- <span class="verdict verdict-start">Extra</span> marks a result that is reported but has no verdict, because the rule
+- <span class="verdict verdict-start">Extra</span> marks a result that is reported but not decided by the rule, because the rule
   does not apply to it.
 
-The rule behind Kept and Dropped is explained in [section 0.4](c0-4-rule.qmd#rule). The same tool can receive different
-verdicts in the first and the second pass of chapter 1, because it is judged against a different starting network each time.
+The rule behind Used and Not used here is explained in [section 0.4](c0-4-rule.qmd#rule). The same tool can have different
+results in the first and the second pass of chapter 1, because it is judged against a different starting network each time.
 
 ## All tested tools {#table}
 
@@ -45,19 +45,19 @@ tf.tools_table()
 
 :::
 
-**Legend of the columns.** *First pass* is the verdict of sections 1.1 to 1.4, where each tool is tested on a small network that is still
-being built. *Second pass* is the verdict of sections 1.5 to 1.10, which start again from the final network of the first pass and train it
+**Legend of the columns.** *First pass* is the result of sections 1.1 to 1.4, where each tool is tested on a small network that is still
+being built. *Second pass* is the result of sections 1.5 to 1.10, which start again from the final network of the first pass and train it
 with a larger budget. *Chapter 2* gives the label that chapter 2 itself puts on the tool: the first group of residual connections is a
-*Demonstration*, not a tested change, so it has no Kept or Dropped. *Applied* means that the tool was used in chapter 2 without a test of
-its own (test-time augmentation and the ensemble of the seeds). *Final* is the verdict of the last place that tested the tool: the chapter 2
+*Demo* (a demonstration of a published result), not a tested change, so it has neither of the two labels. *Applied* means that the tool was used in chapter 2 without a test of
+its own (test-time augmentation and the ensemble of the seeds). *Final* is the result of the last place that tested the tool: the chapter 2
 comparison when there is one, then the second pass, then the first pass. *Protocol* marks the number of epochs, which is a change of
-the protocol that was kept whatever the comparison said, and not a result of the rule. *Extra* marks a result that is reported without a
-verdict.
+the protocol that is used whatever the comparison said, and not a result of the rule. *Extra* marks a result that is reported without a
+decision by the rule.
 
 ### Reading the table {.unnumbered}
 
-Four tools changed their verdict between the first and the second pass: batch normalization, the learning rate, the cosine
-schedule and weight decay were all Dropped in the first pass and Kept in the second. Several things differ
+Four tools changed their result between the first and the second pass: batch normalization, the learning rate, the cosine
+schedule and weight decay were not used in the first pass and are used in the second. Several things differ
 between the two passes: the starting network (the first pass judged each tool on a small network that was still being built,
 the second on the network that the first pass ended with), the training budget (40 epochs against 100) and the tuned settings
 (for example a learning rate of 0.003 in the first pass against 0.002 chosen by a pilot in the second, and a weight decay that
@@ -65,17 +65,17 @@ the second pass set by a pilot). The data cannot separate these causes. The star
 none is proven.
 
 The literature column describes what papers report, usually on larger networks and on longer training than the ones
-here, so a Dropped verdict is not a contradiction. MixUp is the clearest case. Papers report gains on CIFAR-100 for large
+here, so a tool that is not used here does not contradict those papers. MixUp is the clearest case. Papers report gains on CIFAR-100 for large
 networks trained for 200 to 300 epochs, and note that a strong mix can underfit. Here it changed the accuracy by
-`{python} tf.mixup_note(S15)` and was dropped. That is a result for one small network, one budget and one setting of
-the mixing strength, not a verdict on the method.
+`{python} tf.mixup_note(S15)` and is not used in the example. That is a result for one small network, one budget and one setting of
+the mixing strength, not a judgement of the method.
 
 ## Other tools worth knowing {#other-tools}
 
 The tools below are widely used but were **not tested** in this book. Each paragraph says in plain words what the tool is
 for. Only one of them, mixed precision, comes with a measured result here, a timing check, and none should be read as recommended or rejected.
 
-### Warm restarts of the learning rate <span class="verdict verdict-nottested">Not tested</span> {#other-restarts}
+### Warm restarts of the learning rate {#other-restarts}
 
 The cosine schedule of section 1.6 lowers the learning rate once, from the start of the run to its end. **Warm restarts**
 lower it, jump back up to a high value, and lower it again, several times in a row. The authors report that
@@ -83,27 +83,27 @@ the restarts mainly improve the performance of a run that can be stopped at any 
 times faster than a usual schedule on CIFAR-10 and CIFAR-100, and they do not claim any effect of the restarts on
 finding a better region of the loss surface [@loshchilov2017sgdr].
 
-### Stochastic depth <span class="verdict verdict-nottested">Not tested</span> {#other-stochastic-depth}
+### Stochastic depth {#other-stochastic-depth}
 
 In a residual network (chapter 2), each block can be skipped, because its input also travels past it. **Stochastic depth**
 skips a random subset of blocks for each mini-batch during training, so the network is shorter while it learns and
 complete when it is used. The authors report shorter training and a lower test error on almost all datasets tried
 [@huang2016stochastic].
 
-### Squeeze-and-excitation <span class="verdict verdict-nottested">Not tested</span> {#other-se}
+### Squeeze-and-excitation {#other-se}
 
 The channel relationships that a convolution learns are implicit and local. A **squeeze-and-excitation** block first summarizes each channel with
 one number (the squeeze), then learns how much each channel should count (the excitation), and rescales the channels by
 those weights. It adds little computation, and a network built from such blocks won the ImageNet classification
 challenge of 2017 [@hu2018squeeze].
 
-### Depthwise separable convolutions <span class="verdict verdict-nottested">Not tested</span> {#other-depthwise}
+### Depthwise separable convolutions {#other-depthwise}
 
 A normal convolution filter looks at all input channels and a small patch at once. A **depthwise separable** convolution
 splits the work in two: one small filter per channel, then a 1 x 1 convolution that mixes the channels. The result
 needs far fewer weights and operations, which is why it is used in networks built for phones [@howard2017mobilenets].
 
-### Mixed-precision training <span class="verdict verdict-nottested">Not tested</span> {#other-mixed-precision}
+### Mixed-precision training {#other-mixed-precision}
 
 Numbers in a network are normally stored with 32 bits. **Mixed precision** keeps most of them in a 16-bit format, which
 halves the memory they need and can speed up training on suitable hardware, while a 32-bit master copy of the weights and
@@ -112,21 +112,21 @@ accuracy; a timing check on a larger network of the size pilot of section 1.6 ga
 `{python} tf.mixed_precision_note()`, so there was no speed-up, which is why it was left out. The check is recorded in the
 tool catalog of [notebook 01b](../lab/01b_training_toolkit.html).
 
-### Gradient clipping <span class="verdict verdict-nottested">Not tested</span> {#other-clipping}
+### Gradient clipping {#other-clipping}
 
 Sometimes one update is far too large, and the training jumps away from everything it learned. **Gradient clipping**
 caps the norm of the gradient: if the gradient is longer than a chosen limit, it is shrunk to that limit before the step is
 taken. Clipping of this kind was used earlier in language models, and the norm version was proposed and analysed for
 recurrent networks, where such jumps are common [@pascanu2013difficulty]. The networks of this book trained without any.
 
-### Stochastic weight averaging <span class="verdict verdict-nottested">Not tested</span> {#other-swa}
+### Stochastic weight averaging {#other-swa}
 
 The average of the weights tested in section 1.9 is a running average with more weight on recent values. **Stochastic
 weight averaging** instead takes an equal average of the weights at several points near the end of training, with a
 learning rate that stays high or cycles, and the averaged network is the one used. The authors report better
 generalization than ordinary training on several CIFAR networks, at almost no extra cost [@izmailov2018averaging].
 
-### Knowledge distillation <span class="verdict verdict-nottested">Not tested</span> {#other-distillation}
+### Knowledge distillation {#other-distillation}
 
 A large network, or an ensemble of networks, can be expensive to use. **Distillation** trains a small network to copy the
 predictions of the large one (the teacher), which carry more information than the plain labels because they also say which

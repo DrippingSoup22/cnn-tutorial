@@ -94,12 +94,12 @@ def seed_curves(experiment: str = "01_baseline", label_type: str = "coarse") -> 
     return finals
 
 
-def rule_picture(steps: pd.DataFrame, kept: str, dropped: str, reference_kept: str, reference_dropped: str,
+def rule_picture(steps: pd.DataFrame, used: str, not_used: str, reference_used: str, reference_not_used: str,
                  label_type: str = "coarse") -> None:
     """Two panels with the noise bands of two experiments (mean and standard deviation) and the threshold."""
     figure, axes = plt.subplots(1, 2, figsize=(8, 3.2))
-    for axis, step, reference, verdict in ((axes[0], kept, reference_kept, "kept"),
-                                           (axes[1], dropped, reference_dropped, "dropped")):
+    for axis, step, reference, verdict in ((axes[0], used, reference_used, "used"),
+                                           (axes[1], not_used, reference_not_used, "not used here")):
         new, old = steps.loc[step], steps.loc[reference]
         spread = 1.2 * max(new[f"{label_type}_std"], old[f"{label_type}_std"])
         centre = new[f"{label_type}_mean"], old[f"{label_type}_mean"]

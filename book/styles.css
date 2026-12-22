@@ -1,5 +1,5 @@
 /* Colour rules of the book: orange = "new in this step" (figures only), blue = the network under test, teal / blue-grey =
-   notes and asides, green / red = Kept / Dropped. Dark is the default theme; the light values are the base. */
+   notes and asides, green / grey-blue = used / not used here. Dark is the default theme; the light values are the base. */
 :root {
   --bk-blue: #1f6f9f; --bk-teal: #1f7a7a; --bk-muted: #5b6470; --bk-rule: #dfe3e8;
   --bk-box: #f4f7fa; --bk-note: #eaf4f4; --bk-sub: #6b7280;
@@ -39,11 +39,11 @@ body.quarto-dark .theme-opt[data-mode="dark"] { color: #10161c; }
 h1.title { font-size: 2.35rem; line-height: 1.2; margin-bottom: .35rem; }
 main h2 { font-size: 1.5rem; margin-top: 3rem; padding-top: 0; border-bottom: 0; }
 main h3 { font-size: 1.18rem; margin-top: 2rem; }
-/* verdict labels: Kept / Dropped / Not tested */
+/* result labels (appendix A only): used / not used here / not tested */
 .verdict { display: inline-block; font-size: 0.6em; font-weight: 700; letter-spacing: .04em;
   text-transform: uppercase; padding: .15em .65em; border-radius: 1em; vertical-align: .12em; margin-left: .6em; white-space: nowrap; }
-.verdict-kept { background: #dff3e4; color: #1b6b35; }
-.verdict-dropped { background: #f6e1e1; color: #8c2b2b; }
+.verdict-used { background: #dff3e4; color: #1b6b35; }
+.verdict-notused { background: #e3e9f0; color: #3f5670; }
 .verdict-nottested { background: #e8eaee; color: #4b5563; }
 .verdict-start { background: #e0ecf6; color: #1f5f8b; }
 /* the one line under the title: where the page sits, how long it is */
@@ -66,9 +66,6 @@ nav.page-navigation a:hover .nav-page-text { text-decoration: underline; }
 .result-strip { display: flex; flex-wrap: wrap; gap: .45rem 1.4rem; align-items: baseline;
   background: var(--bk-box); border-left: 4px solid var(--bk-blue); border-radius: 4px; padding: .6rem .9rem; margin: .8rem 0 1.2rem 0;
   font-size: .96rem; }
-.result-strip .strip-verdict { flex: 0 0 100%; font-weight: 650; }
-.result-strip .strip-label { font-size: .78rem; text-transform: uppercase; letter-spacing: .07em; color: var(--bk-muted); font-weight: 600; }
-.result-strip .strip-verdict .verdict { font-size: .78rem; margin-left: .5rem; }
 .result-strip .metric b { font-variant-numeric: tabular-nums; }
 .result-strip .gain-up { color: #1b6b35; font-weight: 650; }
 .result-strip .gain-down { color: #8c2b2b; font-weight: 650; }
@@ -94,6 +91,9 @@ p.lead-in-why { margin-top: .4rem; }
 .callout pre.sourceCode, .callout div.sourceCode pre { max-height: 26rem; overflow: auto; }
 .forward-note { border-left: 4px solid var(--bk-teal); background: var(--bk-note); padding: .5rem .9rem; border-radius: 4px; font-size: .95rem; }
 .forward-note > :last-child { margin-bottom: 0; }
+/* the small paragraph that closes each step: what happened to it in this example */
+.in-example { border-left: 3px solid var(--bk-rule); padding: .1rem 0 .1rem .9rem; margin: 1.1rem 0; font-size: .95rem; }
+.in-example > :last-child { margin-bottom: 0; }
 
 /* the legend of the colours and diagrams of the book (bk.legend_html()) */
 .legend { border: 1px solid var(--bk-rule); border-radius: .5rem; padding: .8rem 1rem; margin: 1.2rem 0; font-size: .92rem; background: var(--bk-box); }
@@ -107,7 +107,6 @@ p.lead-in-why { margin-top: .4rem; }
 .legend .swatch-pair i { display: inline-block; background: #c9d9e8; border: 1.5px solid #5b7c99; border-radius: 2px; }
 .legend .swatch-pair i.tall { width: .5rem; height: 1.4rem; }
 .legend .swatch-pair i.wide { width: 1.4rem; height: .6rem; }
-.legend .verdict { margin-left: 0; font-size: .7rem; }
 
 /* ------------------------------------------------------------------ figures, tables, code */
 .step-banner { font-size: .82rem; text-transform: uppercase; letter-spacing: .08em; color: var(--bk-sub); margin-bottom: -.4rem; }
@@ -156,7 +155,6 @@ main a:hover .verdict { text-decoration: underline solid; filter: brightness(.94
 #quarto-sidebar .sidebar-item-text, #quarto-sidebar .sidebar-link { white-space: normal; }
 #quarto-sidebar .sidebar-item-text { line-height: 1.3; }
 #quarto-sidebar .sidebar-item { margin-top: .15rem; }
-#TOC .verdict { display: none; }
 #TOC ul li a { white-space: normal; }
 .breadcrumb { flex-wrap: nowrap; overflow: hidden; }
 /* the breadcrumb above the title is a plain line of links in both themes, not a filled bar */
@@ -187,8 +185,8 @@ body.quarto-dark figure img { filter: invert(0.91) hue-rotate(180deg); }
 body.quarto-dark .no-invert img { filter: none; }
 body.quarto-dark .gslide-image img { filter: invert(0.91) hue-rotate(180deg); }
 
-body.quarto-dark .verdict-kept { background: #1d3a2a; color: #8fdcab; }
-body.quarto-dark .verdict-dropped { background: #402124; color: #f0a3a3; }
+body.quarto-dark .verdict-used { background: #1d3a2a; color: #8fdcab; }
+body.quarto-dark .verdict-notused { background: #26303d; color: #a9bdd3; }
 body.quarto-dark .verdict-nottested { background: #2c3038; color: #b4bcc8; }
 body.quarto-dark .verdict-start { background: #1e3347; color: #9ccbee; }
 
@@ -215,8 +213,8 @@ body.quarto-dark .aa-Panel { background: #1d2027; color: #d3d8e0; }
 #tools-table th, #tools-table td { padding: .35rem .6rem; vertical-align: top; }
 #tools-table thead th { vertical-align: bottom; border-bottom: 2px solid var(--bk-rule); }
 #tools-table thead small { font-weight: 400; color: var(--bk-muted); }
-#tools-table td.verdict-cell { white-space: nowrap; text-align: center; }
-#tools-table td.verdict-cell .verdict { margin-left: 0; }
+#tools-table td.verdict-cell { text-align: center; padding-left: .2rem; padding-right: .2rem; }
+#tools-table td.verdict-cell .verdict { margin-left: 0; white-space: normal; line-height: 1.35; letter-spacing: 0; padding: .15em .4em; }
 #tools-table td small { color: var(--bk-muted); }
 #tools-table { table-layout: fixed; }
 #tools-table { display: table; min-width: 46rem; }

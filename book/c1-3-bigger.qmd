@@ -26,7 +26,7 @@ copies of the training images. Capacity and regularization come as a pair here, 
 (`{python} pp(S, 'augmentation', 'fine')` points on the fine labels) comes from the second member of the pair.
 
 
-## Step 6 · two convolutions per block <span class="verdict verdict-kept">Kept</span> {#step-double-conv}
+## Step 6 · two convolutions per block {#step-double-conv}
 
 **What it is.** Three steps about *how* the network trains failed, so the network itself changes: it is probably held back by how
 little it can compute. Each block gets two 3 × 3 convolutions in a row, with a ReLU between them. Two small
@@ -55,7 +55,11 @@ bk.show_step(S, C, "double_conv", "Step 6 · two convolutions per block", previo
 bk.result_strip(S, "double_conv")
 ```
 
-Both label sets improve beyond the noise threshold, so it is **kept**; a gap between training and validation accuracy starts to open again, but validation is still higher at the end.
+Both label sets improve beyond the noise threshold; a gap between training and validation accuracy starts to open again, but validation is still higher at the end.
+
+::: {.in-example .used}
+**In this example.** The second convolution stays in every block from here on, because both label sets improved beyond the noise.
+:::
 
 ::: {.callout-note collapse="true" title="Go deeper: stacked small filters"}
 ::: {.panel-tabset}
@@ -77,7 +81,7 @@ See [Notebook 01, section "Double convolutions"](../lab/01_cnn_from_scratch.html
 :::
 :::
 
-## Step 7 · wider layers <span class="verdict verdict-kept">Kept</span> {#step-width}
+## Step 7 · wider layers {#step-width}
 
 **What it is.** The second way to make a network bigger. Each convolution has more **filters** (its "width"), so
 it looks for more kinds of patterns at the same time. All the widths double, from 16, 32, 64 to 32, 64, 128.
@@ -105,8 +109,13 @@ bk.show_step(S, C, "width", "Step 7 · wider layers", previous_name="double conv
 bk.result_strip(S, "width")
 ```
 
-Width helps again and is **kept**, but the curves show a problem seen before: the network now memorizes the training set, and
+Width helps again, but the curves show a problem seen before: the network now memorizes the training set, and
 validation accuracy slides back after its peak, so the next problem is overfitting.
+
+::: {.in-example .used}
+**In this example.** The wider layers stay from here on, because both label sets improved beyond the noise. The memorizing that
+comes with them is answered by the next step.
+:::
 
 ::: {.callout-note collapse="true" title="Go deeper: width"}
 ::: {.panel-tabset}
@@ -128,7 +137,7 @@ See [Notebook 01, section "Width"](../lab/01_cnn_from_scratch.html#step-7-width)
 :::
 :::
 
-## Step 8 · data augmentation <span class="verdict verdict-kept">Kept</span> {#step-augmentation}
+## Step 8 · data augmentation {#step-augmentation}
 
 **What it is.** More photos are not available, but more can be made out of the ones that exist. **Data augmentation**
 shows the network a randomly altered copy of each training image every time it is used. Two alterations are used:
@@ -160,12 +169,12 @@ bk.show_step(S, C, "augmentation", "Step 8 · data augmentation", previous_name=
 bk.result_strip(S, "augmentation")
 ```
 
-Validation accuracy rises to `{python} acc(S, 'augmentation', 'coarse')`% and `{python} acc(S, 'augmentation', 'fine')`%, training and validation curves are close again, and augmentation is **kept**.
+Validation accuracy rises to `{python} acc(S, 'augmentation', 'coarse')`% and `{python} acc(S, 'augmentation', 'fine')`%, training and validation curves are close again.
 
-::: {.forward-note}
-**Forward note.** Stronger alterations than these two are tested in [section 1.8](c1-8-data.qmd#step-cutout) (steps 22 to 24):
-Cutout is `{python} S15.loc['cutout', 'verdict']`, TrivialAugment is `{python} S15.loc['trivial_augment', 'verdict']`
-and MixUp is `{python} S15.loc['mixing', 'verdict']`.
+::: {.in-example .used}
+**In this example.** Crop and flip stay in the training from here on, because they gave the largest gain of the first pass.
+Stronger alterations are tried in [section 1.8](c1-8-data.qmd#step-cutout) (steps 22 to 24): Cutout and TrivialAugment are
+used there, and MixUp is not.
 :::
 
 ::: {.callout-note collapse="true" title="Go deeper: augmentation"}
@@ -197,7 +206,7 @@ cannot memorize learns more slowly. See
 
 ## Key points {.unnumbered}
 
-- Two convolutions per block and wider layers were kept: each added capacity and a clear gain.
+- Two convolutions per block and wider layers are used in the example: each added capacity and a clear gain.
 - More capacity brought overfitting back; augmentation removed it, with no new parameters.
 - Random crops and flips are the mildest form of augmentation. Stronger forms are tested in the second pass (section 1.8).
 

@@ -63,14 +63,8 @@ def points(value: float) -> str:
 VERDICT_WORDS = {"better": "better", "worse": "worse", "same": "same"}
 
 
-def verdict_label(kept: bool) -> str:
-    """The HTML label for a heading: Kept or Dropped."""
-    return ('<span class="verdict verdict-kept">Kept</span>' if kept
-            else '<span class="verdict verdict-dropped">Dropped</span>')
-
-
 def result_strip(steps: pd.DataFrame, step: str, note: str = "") -> None:
-    """Show the result of a step: the verdict first, then both label sets with the change vs the previous step."""
+    """Show the result of a step: both label sets with the change vs the previous step."""
     row = steps.loc[step]
     parts = []
     for label_type in ("coarse", "fine"):
@@ -86,10 +80,7 @@ def result_strip(steps: pd.DataFrame, step: str, note: str = "") -> None:
             f'<span class="metric">{label_type} labels: <b>{row[f"{label_type}_mean"]:.1f}%</b> '
             f'(<span class="{css}">{points(difference)} points, {verdict}</span>; '
             f'a change counts above ±{threshold:.1f})</span>')
-    first = ""
-    if row["coarse_verdict"] != "":
-        first = f'<span class="strip-verdict"><span class="strip-label">Verdict</span>{verdict_label(bool(row["kept"]))}</span>'
-    display(HTML('<div class="result-strip">' + first + "".join(parts) + (f" {note}" if note else "") + "</div>"))
+    display(HTML('<div class="result-strip">' + "".join(parts) + (f" {note}" if note else "") + "</div>"))
 
 
 LEGEND_ITEMS = (
@@ -98,13 +89,6 @@ LEGEND_ITEMS = (
     ('<span class="swatch swatch-prev"></span>', "dashed grey: the previous network or curve"),
     ('<span class="swatch swatch-pair"><i class="tall"></i><i class="wide"></i></span>',
      "tall slab = big image; wide slab = many filters"),
-    ('<span class="verdict verdict-kept">Kept</span>', "green: the change helped beyond the noise"),
-    ('<span class="verdict verdict-dropped">Dropped</span>', "red: not shown to help"),
-    ('<span class="verdict verdict-start">Start</span>', "blue: a reference point, not a tested change"),
-    ('<span class="verdict verdict-start">Extra</span>', "blue: a result reported without a verdict"),
-    ('<span class="verdict verdict-start">Demonstration</span>', "blue: a published result repeated here"),
-    ('<span class="verdict verdict-start">Comparison</span>', "blue: a measurement with no keep or drop"),
-    ('<span class="verdict verdict-start">Protocol</span>', "blue: a setting kept whatever the test said (epochs)"),
 )
 
 
@@ -355,7 +339,7 @@ def parameters(steps: pd.DataFrame, step: str, label_type: str = "fine") -> str:
 
 
 def summary_plot(steps: pd.DataFrame) -> None:
-    """Validation accuracy of every step, coarse and fine: filled marker = kept, hollow marker = dropped."""
+    """Validation accuracy of every step, coarse and fine: filled marker = used, hollow marker = not used here."""
     figure, axes = plt.subplots(2, 1, figsize=(8.6, 5.4), sharex=True)
     x = np.arange(len(steps))
     for axis, label_type in zip(axes, ("coarse", "fine")):
@@ -366,8 +350,8 @@ def summary_plot(steps: pd.DataFrame) -> None:
                       markerfacecolor=BLUE if kept else "white", zorder=3)
         axis.set(ylabel=f"{label_type} validation\naccuracy (%)")
     axes[1].set_xticks(x, [name.replace("_", "\n") for name in steps["step"]], fontsize=8)
-    axes[0].plot([], [], "o", color=BLUE, label="kept")
-    axes[0].plot([], [], "o", markerfacecolor="white", markeredgecolor=BLUE, markeredgewidth=2, label="dropped")
+    axes[0].plot([], [], "o", color=BLUE, label="used")
+    axes[0].plot([], [], "o", markerfacecolor="white", markeredgecolor=BLUE, markeredgewidth=2, label="not used here")
     axes[0].legend(loc="lower right", frameon=False)
     figure.tight_layout()
     plt.show()

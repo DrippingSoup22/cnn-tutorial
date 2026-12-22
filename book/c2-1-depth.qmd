@@ -9,7 +9,7 @@ Chapter 2 · section 1 of 3 · questions 1 and 2 · about 9 minutes
 Chapter 1 ended with a network that was already at the size cap, so the next gain is expected from depth. This section asks
 whether depth helps a plain network (it does not, and the loss is large) and whether a shortcut between the layers of a block
 removes the problem (it does). Both questions repeat results of the residual-network paper [@he2016deep] with the recipe
-of this book; neither ends in a keep or drop decision, so both are labelled **Demonstration**. The next section builds on the
+of this book; neither is a decision about a tool, so both are demonstrations. The next section builds on the
 56-layer residual network found here.
 
 Differences are computed from unrounded means, so one can differ by 0.1 from the subtraction of two printed accuracies. Each question
@@ -33,7 +33,7 @@ N = fig.read_networks()
 CMP = fig.read_comparisons()
 ```
 
-## Question 1 · Does depth hurt a plain network? <span class="verdict verdict-start">Demonstration</span> {#step-plain-depth}
+## Question 1 · Does depth hurt a plain network? {#step-plain-depth}
 
 **What it is.** A **plain network** has nothing between its input and its output except layers: the signal
 crosses every layer in turn. The layout is the CIFAR layout of the residual-network paper:
@@ -67,7 +67,7 @@ fig.show_resnet_step("Plain network, 56 layers: 9 blocks per stage", fig.PLAIN56
 ```
 
 ```{python}
-fig.comparison_strip(CMP, "A1", note="(the demonstration of the paper, no step is kept or dropped)")
+fig.comparison_strip(CMP, "A1", note="(the demonstration of the paper, not a tested change)")
 ```
 
 On the training images as they are, without augmentation, the 56-layer network reaches
@@ -76,6 +76,11 @@ On the training images as they are, without augmentation, the 56-layer network r
 (`{python} val(N, 'plain56', 'coarse')`% and `{python} val(N, 'plain56', 'fine')`%) is only a little below that. It has not learned the training set, let
 alone memorized it. This is the **degradation problem**: a deeper plain network is worse even where overfitting cannot
 be the reason. It has three times the parameters (`{python} params(N, 'plain56')` against `{python} params(N, 'plain20')`).
+
+::: {.in-example}
+**In this example.** This question repeats a published result, so no tool is added to the network yet. The
+plain 56-layer network is the problem that the shortcuts of the next question are meant to repair.
+:::
 
 ::: {.callout-note collapse="true" title="Go deeper: the degradation problem"}
 ::: {.panel-tabset}
@@ -112,7 +117,7 @@ Notebook sections: [the four comparisons](../lab/02_resnet.html#the-four-compari
 :::
 :::
 
-## Question 2 · Do shortcuts fix it? <span class="verdict verdict-start">Demonstration</span> {#step-shortcuts}
+## Question 2 · Do shortcuts fix it? {#step-shortcuts}
 
 **What it is.** A **residual connection**, or **shortcut**, adds the input of a block to the output of its two
 convolutions. A plain block computes `F(x)`, the result of its layers. A residual block computes `x + F(x)`: the layers
@@ -152,7 +157,7 @@ fig.show_resnet_step("Residual network, 56 layers: shortcuts added", fig.RESNET5
 ```
 
 ```{python}
-fig.comparison_strip(CMP, "A3", note="(a demonstration, no step is kept or dropped)")
+fig.comparison_strip(CMP, "A3", note="(a demonstration, not a tested change)")
 ```
 
 Same layers, same parameters, and the validation accuracy rises by `{python} change(CMP, 'A3', 'coarse')` points
@@ -184,9 +189,11 @@ fig.square_curves()
 The residual 56-layer curve pulls clear of the 20-layer one only in the last third of the run, while on the training
 images it is ahead much earlier. The next section starts from the 56-layer residual network.
 
-::: {.forward-note}
-**Forward note.** Shortcuts help most where plain networks fail. In the final network of this chapter, with 20 layers
-and wider blocks, their share is smaller; [question 5](c2-3-compare.qmd#step-final) measures it.
+::: {.in-example}
+**In this example.** This question repeats a published result, so it is a demonstration and not a decision about a tool. The
+shortcuts are what the rest of the chapter builds on, because the networks that follow are residual. Shortcuts help most where
+plain networks fail; in the final network of this chapter, with 20 layers and wider blocks, their share is smaller, and
+[question 5](c2-3-compare.qmd#step-final) measures it.
 :::
 
 ::: {.callout-note collapse="true" title="Go deeper: shortcuts and option A"}

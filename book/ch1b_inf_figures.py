@@ -15,7 +15,7 @@ import bookkit as bk
 from bookkit import BLUE, GREY, ORANGE
 
 TTA_IMAGE_INDEX = 571  # a CHOSEN validation image: the network is wrong on the original and right on the mirror image and the average
-FINAL_RUN = "15_trivial_augment"  # the last kept configuration: the final network of the second pass of chapter 1
+FINAL_RUN = "15_trivial_augment"  # the last configuration that was used: the final network of the second pass of chapter 1
 
 
 # ----------------------------------------------------------------------------------- the final network, on one image
@@ -124,7 +124,7 @@ def tta_strip(final: pd.DataFrame) -> None:
         gain = after["validation_mean"] - before["validation_mean"]
         parts.append(f'<span class="metric">{label_type} labels: <b>{after["validation_mean"]:.1f}%</b> '
                      f'(<span class="gain-up">{bk.points(gain)} points</span> from {before["validation_mean"]:.1f}%)</span>')
-    display(HTML('<div class="result-strip">' + "".join(parts) + bk.verdict_label(True) + "</div>"))
+    display(HTML('<div class="result-strip">' + "".join(parts) + "</div>"))
 
 
 def ensemble_strip(final: pd.DataFrame) -> None:
@@ -135,8 +135,7 @@ def ensemble_strip(final: pd.DataFrame) -> None:
         gain = ensemble["validation_mean"] - single["validation_mean"]
         parts.append(f'<span class="metric">{label_type} labels: <b>{ensemble["validation_mean"]:.1f}%</b> '
                      f'(<span class="gain-up">{bk.points(gain)} points</span> over a single network)</span>')
-    display(HTML('<div class="result-strip">' + "".join(parts) +
-                 '<span class="metric"><span class="verdict verdict-start">Extra</span></span></div>'))
+    display(HTML('<div class="result-strip">' + "".join(parts) + "</div>"))
 
 
 def prediction_ladder(final: pd.DataFrame) -> None:
@@ -182,7 +181,7 @@ def final_scores_table(final: pd.DataFrame) -> None:
 
 
 def gains_by_part(summary: pd.DataFrame) -> None:
-    """Validation gain of each part of the pipeline, summed over the kept steps, for both label sets."""
+    """Validation gain of each part of the pipeline, summed over the steps that are used, for both label sets."""
     parts = [("gain_network", "network"), ("gain_optimization", "optimization"), ("gain_data", "input data"),
              ("gain_prediction", "prediction")]
     figure, axes = plt.subplots(1, 2, figsize=(8.4, 3.0), sharey=True)

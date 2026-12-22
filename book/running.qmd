@@ -21,7 +21,7 @@ The scripts share a small package, `cnn_tutorial/`:
 | `data.py` | download, splits, statistics, transforms, datasets and data loaders |
 | `training.py` | seeds, the training harness with its on-disk cache, result tables |
 | `plotting.py` | image grids, training curves, comparison of experiments |
-| `evaluation.py` | the keep/drop rule, the starting loss, the accuracy of saved models on any split |
+| `evaluation.py` | the rule that decides whether a change is used, the starting loss, the accuracy of saved models on any split |
 
 Every training run is saved. A run that already exists on disk is **not trained again**: the harness loads it instead.
 This is why executing a finished script again takes seconds or minutes and not hours, and why the book can be built

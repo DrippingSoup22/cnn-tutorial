@@ -41,7 +41,7 @@ and the lessons that hold beyond this network. And it explains why the next chap
 
 ## The final test {#final-test}
 
-The final network is the last configuration that was kept: four blocks of two convolutions with widths 64, 128,
+The final network is the last configuration that is used: four blocks of two convolutions with widths 64, 128,
 256 and 512 (`{python} f"{M.loc['final_parameters', 'fine'] / 1e6:.2f}"` million parameters), [batch normalization](c1-5-start.qmd#step-batch-norm) (step 14) after each, trained for 100 epochs with
 Adam ([learning rate](c1-5-start.qmd#step-learning-rate)), a [cosine schedule](c1-6-budget.qmd#step-schedule) with warmup,
 [weight decay](c1-7-weights.qmd#step-weight-decay), [label smoothing](c1-4-finish.qmd#step-label-smoothing), crop, flip,
@@ -49,7 +49,7 @@ Adam ([learning rate](c1-5-start.qmd#step-learning-rate)), a [cosine schedule](c
 predicting with the mirror average. Sections 1.5 to 1.9 describe each part.
 
 The validation images were used many times during the second pass, to pick tools and values, so a validation score is a little
-optimistic. The **test set** (10,000 images) was kept aside and used **once**, here, for the three seeds and their
+optimistic. The **test set** (10,000 images) was held back and used **once**, here, for the three seeds and their
 ensemble. It is the clean number.
 
 ```{python}
@@ -75,8 +75,8 @@ Three remarks.
 
 The network started the second pass (step 12) at `{python} m('start_validation')`% (coarse) and `{python} m('start_validation', 'fine')`% (fine) on the validation images. It ended
 at `{python} m('end_validation_without_tta')`% and `{python} m('end_validation_without_tta', 'fine')`%, or `{python} m('end_validation_with_tta')`% and `{python} m('end_validation_with_tta', 'fine')`% with the mirror average.
-Of the `{python} int(M.loc['steps_judged_kept', 'coarse'] + M.loc['steps_judged_dropped', 'coarse'])` steps judged by the rule, `{python} int(M.loc['steps_judged_kept', 'coarse'])` were kept and
-`{python} int(M.loc['steps_judged_dropped', 'coarse'])` dropped. Two more changes were kept without that judgement: the longer training budget (step 16, a change of protocol) and the mirror average (step 26).
+Of the `{python} int(M.loc['steps_judged_kept', 'coarse'] + M.loc['steps_judged_dropped', 'coarse'])` steps judged by the rule, `{python} int(M.loc['steps_judged_kept', 'coarse'])` are used in the example and
+`{python} int(M.loc['steps_judged_dropped', 'coarse'])` are not. Two more changes are used without that judgement: the longer training budget (step 16, a change of protocol) and the mirror average (step 26).
 
 The gain from the start, split by the part of the pipeline that changed:
 
@@ -88,18 +88,19 @@ fig.gains_by_part(M)
 The network and the optimization give nearly all of it. The input-data tools (Cutout, TrivialAugment) together add
 about one point and the prediction (the mirror average) another.
 
-The accuracy of every step, with kept changes as filled dots and dropped ones as hollow dots:
+The accuracy of every step, with the changes that are used as filled dots and the ones not used here as hollow dots:
 
 ```{python}
-#| fig-alt: "Validation accuracy of every step of the second pass, coarse labels above and fine labels below; kept steps are filled dots, dropped steps hollow dots. Accuracy rises with the optimization steps and the bigger network, then stays almost flat."
+#| fig-alt: "Validation accuracy of every step of the second pass, coarse labels above and fine labels below; steps that are used are filled dots, steps not used here hollow dots. Accuracy rises with the optimization steps and the bigger network, then stays almost flat."
 bk.summary_plot(S)
 ```
 
 What to take away:
 
-1. **Verdicts are not permanent.** Batch normalization (step 14), the learning rate (15), the cosine schedule (17) and weight
-   decay (19) were dropped in the first pass and kept in the second, after the budget, the network and the tuning had all changed; the
-   data cannot say which change mattered. Dropout stayed dropped. A "dropped" verdict means *not shown to help in that setting*.
+1. **A result belongs to its setup.** Batch normalization (step 14), the learning rate (15), the cosine schedule (17) and weight
+   decay (19) did not improve the result in the first pass and do in the second, after the budget, the network and the tuning had all
+   changed; the data cannot say which change mattered. Dropout did not improve the result in either pass. "Not used" describes the
+   example, not the tool: each of them is still worth considering in another setting.
 2. **Size gave the biggest step, and brought memorizing back.** More room is the first thing to try, and the regularizers have work only after it.
 3. **Late tools give little.** After the size, the schedule and weight decay, tools such as SGD, dropout and the
    weight average gave nothing, Cutout and TrivialAugment a little, and MixUp lost. He initialization changed nothing measurable either: a plain Keras
@@ -125,13 +126,13 @@ them with the same rule.
 
 ## Every tool of the second pass
 
-The catalog lists each tool considered, where it was tested and the verdict; the tools that were not tested carry the reason.
+The catalog lists each tool considered, where it was tested and its result; the tools that were not tested carry the reason.
 
 ::: {.callout-note collapse="true" title="The full catalog"}
 ```{python}
 #| echo: false
 from IPython.display import Markdown, display
-lines = ["| tool | category | where tested | verdict |", "|---|---|---|---|"]
+lines = ["| tool | category | where tested | result |", "|---|---|---|---|"]
 # the catalog is a lab record; its notebook step numbers and old unit names become book steps
 import re
 FIXES = {"made for small batches; ours is 128": "made for small batches, and the batches here have 128 images",
@@ -157,6 +158,7 @@ def where(tool, text):
 for _, row in T.iterrows():
     cells = [str(row[c]) for c in ("tool", "category", "where tested", "verdict")]
     cells[2] = where(row["tool"], cells[2])
+    cells[3] = re.sub(r"^dropped", "not used here", re.sub(r"^kept", "used", cells[3]))
     for old, new in FIXES.items():
         cells = [cell.replace(old, new) for cell in cells]
     lines.append("| " + " | ".join(cells) + " |")
@@ -168,7 +170,7 @@ display(Markdown("\n".join(lines)))
 
 - The final network of the second pass reaches `{python} f('coarse', 'test_mean')`% (coarse) and `{python} f('fine', 'test_mean')`% (fine) on the test set, `{python} signed('test_gain_over_chapter1', 'coarse')` and `{python} signed('test_gain_over_chapter1', 'fine')` points over the network of section 1.4; the test score agrees with the validation score.
 - Most of the gain came from the network size and the optimization; the data tools and the prediction added about one point each.
-- Verdicts belong to their setup: several tools dropped in the first pass were kept in the second.
+- A result belongs to its setup: several tools that did not improve the result in the first pass do in the second.
 - The size cap now binds and plain stacks of convolutions get harder to train as they deepen, so chapter 2 changes the network with residual connections.
 
 ::: {.next-section}

@@ -263,7 +263,7 @@ def pilot_bars(tools: list[str], title_of: dict | None = None) -> None:
 
 
 def summary_changes(steps: pd.DataFrame, names: list[str]) -> None:
-    """Change of each step against its reference, coarse and fine, with the threshold band; kept = filled, dropped = hollow."""
+    """Change of each step against its reference, coarse and fine, with the threshold band; used = filled, not used here = hollow."""
     figure, axes = plt.subplots(1, 2, figsize=(8.6, 3.4), sharey=True)
     y = np.arange(len(names))[::-1]
     for axis, label_type in zip(axes, ("coarse", "fine")):
@@ -277,8 +277,8 @@ def summary_changes(steps: pd.DataFrame, names: list[str]) -> None:
         axis.set(title=f"{label_type} labels", xlabel="change vs the reference (points)")
         axis.title.set_fontsize(10)
     axes[0].set_yticks(y, [name.replace("_", " ") for name in names])
-    axes[0].plot([], [], "o", color=BLUE, label="kept")
-    axes[0].plot([], [], "o", markerfacecolor="white", markeredgecolor=BLUE, markeredgewidth=2, label="dropped")
+    axes[0].plot([], [], "o", color=BLUE, label="used")
+    axes[0].plot([], [], "o", markerfacecolor="white", markeredgecolor=BLUE, markeredgewidth=2, label="not used here")
     axes[0].plot([], [], "s", color="#e4e7ec", markersize=10, label="noise band (the threshold)")
     axes[0].legend(loc="upper left", frameon=False, fontsize=8)
     figure.tight_layout()

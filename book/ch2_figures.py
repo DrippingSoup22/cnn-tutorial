@@ -113,10 +113,8 @@ def generalization_gap(networks: pd.DataFrame, name: str, label_type: str) -> fl
     return float(networks.loc[name, f"{label_type}_train_mean"] - networks.loc[name, f"{label_type}_validation_mean"])
 
 
-def comparison_strip(comparisons: pd.DataFrame, comparison: str, badge: str = "", note: str = "") -> None:
+def comparison_strip(comparisons: pd.DataFrame, comparison: str, note: str = "") -> None:
     """The one-line result of a comparison in the style of `bk.result_strip`, built from `ch2_comparisons.csv`.
-
-    `badge` is "Kept" or "Dropped" for a step of the chain, empty for a demonstration or a diagnosis.
     """
     row = comparisons.loc[comparison]
     parts = []
@@ -127,8 +125,6 @@ def comparison_strip(comparisons: pd.DataFrame, comparison: str, badge: str = ""
             f'<span class="metric">{label_type} labels: <b>{one_decimal(row[f"{label_type}_mean"])}%</b> '
             f'(<span class="{css}">{bk.points(row[f"{label_type}_difference"])} points, {verdict}</span> '
             f'against {one_decimal(row[f"{label_type}_reference_mean"])}%; a change counts above ±{one_decimal(row[f"{label_type}_threshold"])})</span>')
-    if badge:
-        parts.append(f'<span class="metric">{bk.verdict_label(badge == "Kept")}</span>')
     display(HTML('<div class="result-strip">' + "".join(parts) + (f" {note}" if note else "") + "</div>"))
 
 
@@ -535,7 +531,7 @@ def size_pilot_bars(pilots: pd.DataFrame) -> None:
 
 
 def summary_networks(networks: pd.DataFrame) -> None:
-    """Validation accuracy of every network, coarse and fine, with the seed spread; the filled dot is the chain's kept step."""
+    """Validation accuracy of every network, coarse and fine, with the seed spread; the filled dot is the step used in the chain."""
     order = ["chapter 1.5 final", "plain20", "plain56", "resnet20", "resnet56", "preactivation", "size", "final plain twin"]
     names = {"chapter 1.5 final": "chapter 1\nfinal", "plain20": "plain 20", "plain56": "plain 56", "resnet20": "residual\n20",
              "resnet56": "residual\n56", "preactivation": "pre-\nactivation\n56", "size": "residual\n3 × 64\n(final)", "final plain twin": "plain twin\n3 × 64"}
@@ -550,9 +546,9 @@ def summary_networks(networks: pd.DataFrame) -> None:
                       markerfacecolor=BLUE if kept else "white", zorder=3)
         axis.set(ylabel=f"{label_type} validation\naccuracy (%)")
     axes[1].set_xticks(range(len(order)), [names[name] for name in order], fontsize=8)
-    axes[0].plot([], [], "o", color=BLUE, label="kept step of the chapter")
+    axes[0].plot([], [], "o", color=BLUE, label="step used in the chapter")
     axes[0].plot([], [], "o", markerfacecolor="white", markeredgecolor=BLUE, markeredgewidth=2,
-                 label="demonstration, dropped step, reference or diagnosis")
+                 label="demonstration, step not used here, reference or diagnosis")
     axes[0].legend(loc="lower right", frameon=False, fontsize=8)
     figure.tight_layout()
     plt.show()

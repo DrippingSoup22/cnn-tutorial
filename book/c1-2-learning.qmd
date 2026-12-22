@@ -16,8 +16,8 @@ C = bk.chain(S)
 S15 = bk.read_steps("ch15")
 
 
-def kept_words(step):
-    """Verdict words of a second-pass step on both label sets, for forward notes."""
+def second_pass_result(step):
+    """The result of a second-pass step on both label sets, in words."""
     row = S15.loc[step]
     return f"{row.coarse_verdict} on the coarse labels, {row.fine_verdict} on the fine ones"
 ```
@@ -28,12 +28,12 @@ Chapter 1 · section 2 of 10 · steps 3 to 5 · about 9 minutes
 
 After step 2 the network no longer memorizes, but it learns slowly. This section tries three standard ways to speed up or
 steady the training: batch normalization (step 3), a higher learning rate (step 4) and a cosine schedule (step 5). Each is
-judged by the same rule as before. The answer is useful because it is negative: all three are dropped here, and the
-section says why that does not make them bad ideas. Each returns in the second pass of chapter 1, on a larger network,
-with a different verdict.
+measured with the same rule as before. None of them improves this small network in 40 epochs, so the example goes on without
+them for now. All three are standard tools and worth trying in any project: each returns in the second pass of chapter 1, on a
+larger network, and is used there.
 
 
-## Step 3 · batch normalization <span class="verdict verdict-dropped">Dropped</span> {#step-batch-norm}
+## Step 3 · batch normalization {#step-batch-norm}
 
 **What it is.** Numbers passing through a deep
 network can drift to very large or very small values, which makes the learning steps awkward.
@@ -54,7 +54,7 @@ which are fragile or slow. Layer and group normalization work per image, so they
 batches of 128 the batch version is the standard choice. The honest alternative is to add nothing, and that is
 the comparison.
 
-**What it did here.** It does not help.
+**What it did here.** Faster learning at first, but no gain at the end.
 
 ```{python}
 #| fig-alt: "Diagram of the network with convolution plus normalization layers in orange, followed by the validation accuracy of this step against the previous one."
@@ -65,14 +65,16 @@ bk.show_step(S, C, "batch_norm", "Step 3 · batch normalization", previous_name=
 bk.result_strip(S, "batch_norm")
 ```
 
-The network does learn faster at first, but it ends at `{python} acc(S, 'batch_norm', 'coarse')`% and
-`{python} acc(S, 'batch_norm', 'fine')`% (coarse, fine), not above the previous step, so it is **dropped**: "dropped" means not shown to help here.
+The network learns faster in the first epochs, but it ends at `{python} acc(S, 'batch_norm', 'coarse')`% and
+`{python} acc(S, 'batch_norm', 'fine')`% (coarse, fine), not above the previous step.
 
-::: {.forward-note}
-**Forward note.** Batch normalization is not a bad idea, only one that did not help on this small network and
-this short budget. It comes back in the second pass, [section 1.5](c1-5-start.qmd#step-batch-norm) (step 14), on the final
-network of the first pass, about `{python} f"{S15.loc['start', 'parameters_fine'] / S.loc['gap', 'parameters_fine']:.0f}"` times larger,
-at the same 40 epochs, and is kept there: `{python} kept_words('batch_norm')`.
+::: {.in-example .not-used}
+**In this example.** Batch normalization is not used at this point, because it did not improve the result of this small network
+in 40 epochs. A possible reason, not tested, is that a network that learns faster also starts to memorize sooner. It is still
+one of the first tools to consider, above all for deeper networks. It is tried again in
+[section 1.5](c1-5-start.qmd#step-batch-norm) (step 14), on a network about
+`{python} f"{S15.loc['start', 'parameters_fine'] / S.loc['gap', 'parameters_fine']:.0f}"` times larger, and is used from there on
+(`{python} second_pass_result('batch_norm')`).
 :::
 
 ::: {.callout-note collapse="true" title="Go deeper: batch normalization"}
@@ -92,13 +94,12 @@ image width, so the notebook passes `axis=1` and asserts it.
 
 {{< embed /chapters/01_cnn_from_scratch.ipynb#ch1-step-batch-norm echo=true >}}
 
-The notebook's guess, not a tested fact: a network that learns faster also starts to memorize sooner. The curve
-zigzags from epoch to epoch and the previous step catches up. See
+The curve zigzags from epoch to epoch and the previous step catches up. See
 [Notebook 01, section "Batch normalization"](../lab/01_cnn_from_scratch.html#step-3-batch-normalization) (the notebook's own step 3).
 :::
 :::
 
-## Step 4 · a higher learning rate <span class="verdict verdict-dropped">Dropped</span> {#step-learning-rate}
+## Step 4 · a higher learning rate {#step-learning-rate}
 
 **What it is.** The [learning rate](c0-1-learning.qmd#learning-rate) is the size of the step the optimizer takes at
 every update. It has been 0.001, the Keras default for Adam, since step 0. Batch normalization made learning faster
@@ -129,11 +130,13 @@ bk.show_step(S, C, "learning_rate", "Step 4 · learning rate 0.003", previous_na
 bk.result_strip(S, "learning_rate")
 ```
 
-With three seeds the network ends at `{python} acc(S, 'learning_rate', 'coarse')`% and `{python} acc(S, 'learning_rate', 'fine')`%, no better than before (fine labels are worse), so the rate is **dropped**.
+With three seeds the network ends at `{python} acc(S, 'learning_rate', 'coarse')`% and `{python} acc(S, 'learning_rate', 'fine')`%, no better than before (the fine labels are worse).
 
-::: {.forward-note}
-**Forward note.** A higher rate, with a better setup around it (0.002 there, after batch normalization), returns in
-[section 1.5](c1-5-start.qmd#step-learning-rate) (step 15), where it is kept. In this run the network overfit sooner.
+::: {.in-example .not-used}
+**In this example.** The network stays at 0.001, because the higher rate made it overfit sooner and gave no better result.
+The learning rate is still one of the most important values to tune in any training, and the best one changes with the
+network: in [section 1.5](c1-5-start.qmd#step-learning-rate) (step 15), once batch normalization is in place, a rate of 0.002
+improves the result and is used.
 :::
 
 ::: {.callout-note collapse="true" title="Go deeper: learning rate"}
@@ -161,7 +164,7 @@ Caveat: the value came from a one-seed pilot and another seed might have picked 
 :::
 :::
 
-## Step 5 · the cosine schedule <span class="verdict verdict-dropped">Dropped</span> {#step-cosine}
+## Step 5 · the cosine schedule {#step-cosine}
 
 **What it is.** With a constant learning rate the steps stay the same size to the very end, when small, careful
 ones would be better. A **schedule** lowers the rate as training goes on. The **cosine schedule** follows half
@@ -178,9 +181,9 @@ good spot instead of bouncing around it.
 **Why this and not something else.** The older recipe, step decay, divides the rate by 10 at a few chosen epochs:
 abrupt, and the epochs must be chosen. A linear decay is similar but needs a choice of end value. Cosine has no extra
 knob: the start rate and the length of the training define everything. It starts from the baseline rate of 0.001,
-since 0.003 was dropped.
+which step 4 left unchanged.
 
-**What it did here.** It adds no parameters, and no gain.
+**What it did here.** It adds no parameters, and in 40 epochs it brings no gain.
 
 ```{python}
 #| fig-alt: "Diagram of the unchanged network followed by the validation accuracy with the cosine schedule against the previous step."
@@ -191,11 +194,13 @@ bk.show_step(S, C, "cosine", "Step 5 · cosine schedule", previous_name="constan
 bk.result_strip(S, "cosine")
 ```
 
-The curves follow the constant-rate run for about 20 epochs and then flatten, ending at `{python} acc(S, 'cosine', 'coarse')`% and `{python} acc(S, 'cosine', 'fine')`%: a schedule that cuts the rate early may have cost this slow learner a little (worse on the coarse labels, the same on the fine ones), so it is **dropped**.
+The curves follow the constant-rate run for about 20 epochs and then flatten, ending at `{python} acc(S, 'cosine', 'coarse')`% and `{python} acc(S, 'cosine', 'fine')`% (worse on the coarse labels, the same on the fine ones).
 
-::: {.forward-note}
-**Forward note.** The guess is that a schedule pays off when the network has already stopped improving or the training is
-long, and this one had neither. The cosine schedule is kept in [section 1.6](c1-6-budget.qmd#step-schedule) (step 17), where both hold.
+::: {.in-example .not-used}
+**In this example.** The schedule is not used at this point, because it did not improve the result. A likely reason, not tested,
+is that this network is still improving when the short training ends, so lowering the rate slows it down too early. A schedule
+is well worth considering for longer trainings: in [section 1.6](c1-6-budget.qmd#step-schedule) (step 17), with 100 epochs, the
+same cosine schedule gives a clear gain and is used.
 :::
 
 ::: {.callout-note collapse="true" title="Go deeper: cosine schedule"}
@@ -225,8 +230,8 @@ See [Notebook 01, section "Cosine schedule"](../lab/01_cnn_from_scratch.html#ste
 
 ## Key points {.unnumbered}
 
-- All three speed-ups were dropped: none beat the run-to-run noise on this small network with 40 epochs.
-- "Dropped" means not shown to help here. The same tools are kept in the second pass (sections 1.5 and 1.6), where the network and the budget are different.
+- None of the three speed-ups improved this small network in 40 epochs, so the example goes on without them for now.
+- All three are standard tools worth considering: the second pass (sections 1.5 and 1.6), with a different network and setup, uses every one of them.
 - A pilot (a quick one-seed trial) chose the learning rate before the three-seed test; see [section 0.4](c0-4-rule.qmd#pilots).
 
 ::: {.next-section}

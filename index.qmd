@@ -32,7 +32,7 @@ at [chapter 1](book/c1.qmd), which builds the first network, and return to chapt
 | [**Chapter 0** · Before the first network](book/c0.qmd) | 4 sections. The theory first (how a network learns, how a CNN sees), then the data and the rule that judges a change. | 35 |
 | [**Chapter 1** · A CNN from scratch](book/c1.qmd) | 10 sections in two passes: a small network, one tool at a time (1.1-1.4), then a bigger one trained better (1.5-1.10). | 100 |
 | [**Chapter 2** · Residual networks](book/c2.qmd) | 3 sections. Why very deep networks fail, the shortcut that fixes it, and the final network. | 26 |
-| **Appendices A, B** · look-ups | [A · Tools at a glance](book/appendix-tools.qmd): every tool with its verdict. [B · Glossary](book/glossary.qmd): a term and where it is explained. | 9 |
+| **Appendices A, B** · look-ups | [A · Tools at a glance](book/appendix-tools.qmd): every tool with its result. [B · Glossary](book/glossary.qmd): a term and where it is explained. | 9 |
 | **Appendices C, D, E** · reproduce and check | [C · Running the code](book/running.qmd), [D · Lab notebooks](lab/00_data.ipynb) (the raw records), [E · References](book/references.qmd). | 6 |
 
 :::
@@ -55,10 +55,9 @@ Every page has two levels.
   to the papers. A box opens with a click. Inside, two tabs, "How it works" and "Experiment",
   show how the idea works, the few lines of code and the curves of the runs.
 
-Each change gets a label: <span class="verdict verdict-kept">Kept</span> if it helped
-enough to stay in the network, <span class="verdict verdict-dropped">Dropped</span> if it did not.
-"Dropped" means *not shown to help here*, not "never useful". The other labels, such as Start and Extra,
-are explained where they first appear.
+Each step ends with a short paragraph, *In this example*, that says whether the change is used in the network from then on
+(it helped enough) or is not used (it did not improve the result here). "Not used" describes this example, not the tool: a tool that did not help here
+is still worth considering elsewhere. The paragraph says why when the book can support a reason.
 
 ## The data
 
@@ -94,5 +93,5 @@ and of chapter 2 also average each test image with its mirror image (the mirror 
 
 Everything here comes from one small family of networks, trained on one GPU, with three random
 seeds per experiment. Small differences can be noise, which is why a threshold is set before a
-change is called better. A result of "Dropped" says only that a tool did not help in this setting. It may help in
+change is called better. A change that is "not used" in the example says only that the tool did not improve the result in this setting. It may help in
 a bigger network, a different dataset or a different recipe.

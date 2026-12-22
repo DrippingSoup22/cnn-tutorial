@@ -65,7 +65,7 @@ Each term is explained in one sentence, with a link to the section where it is i
 
 **Epoch.** One pass through all the training images. Explained in [section 0.1, how a network learns](c0-1-learning.qmd#batch-epoch).
 
-**Experiment.** One setup trained with three seeds on both label sets, so six runs; the unit that the keep/drop rule compares. Explained in [section 0.3, how a run is stored](c0-3-data.qmd#run-cache).
+**Experiment.** One setup trained with three seeds on both label sets, so six runs; the unit that the rule compares. Explained in [section 0.3, how a run is stored](c0-3-data.qmd#run-cache).
 
 **Exponential moving average (EMA) of the weights.** A running average of the weights along the training, with more weight on recent values. Explained in [section 1.9, step 25](c1-9-after.qmd#step-ema).
 
@@ -102,8 +102,6 @@ Each term is explained in one sentence, with a link to the section where it is i
 
 
 ## K {.unnumbered}
-
-**Keep/drop rule.** The rule that keeps a change only when its gain is larger than the run-to-run noise and drops it otherwise. Explained in [section 0.4, how a change is judged](c0-4-rule.qmd#rule).
 
 **Keras.** The library the code of the book uses to build and train networks; it runs on top of PyTorch. Explained in [section 0.1](c0-1-learning.qmd).
 
@@ -172,6 +170,8 @@ Each term is explained in one sentence, with a link to the section where it is i
 **Regularization.** Anything that makes memorizing harder, or gives the network more varied images to learn from, such as dropout, weight decay or augmentation. Explained in [section 0.1, how a network learns](c0-1-learning.qmd#overfitting).
 
 **Residual connection.** A shortcut that adds the input of a block to its output, so that the block only has to learn a correction. Explained in [section 2.1](c2-1-depth.qmd#step-shortcuts).
+
+**Rule (when a change is used).** The rule that uses a change in the example only when its gain is larger than the run-to-run noise. A change that does not pass is not used in the example, which says nothing against the tool itself. Explained in [section 0.4, how a change is judged](c0-4-rule.qmd#rule).
 
 **Run.** One network trained on one label set with one seed. Explained in [section 0.3, how a run is stored](c0-3-data.qmd#run-cache).
 

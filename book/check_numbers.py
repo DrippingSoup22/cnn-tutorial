@@ -11,8 +11,8 @@ thousands separators. Such a number must be one of
 - a token listed for that page in `book/check_allowed.txt` (typed facts: constants of the setup, arithmetic,
   numbers from papers; every line says why).
 
-It also checks the Kept/Dropped labels of headings that carry an explicit id `{#step-<name>}` against the
-`kept` column of the step tables. Exit status 1 if anything is unexplained.
+It also checks that the section of each heading with an explicit id `{#step-<name>}` holds one `In this example`
+paragraph whose class agrees with the `kept` column of the step tables. Exit status 1 if anything is unexplained.
 """
 import json
 import re
@@ -121,24 +121,39 @@ def allowed_for(allowed: dict, name: str) -> set:
     return set().union(*(allowed.get(source, set()) for source in sources))
 
 
+# steps that decide nothing: they carry a plain "In this example" paragraph
+UNDECIDED = {"baseline", "start", "epochs", "ensemble"}
+
+
 def verdict_problems(path: Path, text: str, step_tables: dict[str, pd.DataFrame]) -> list[str]:
-    """Headings with an id `step-<name>` must carry the Kept/Dropped label the CSV says."""
+    """The section of a heading `{#step-<name>}` holds exactly one `.in-example` paragraph, whose class agrees with the CSV.
+
+    A result label in a heading is a problem.
+    """
     problems = []
     chapter = step_table_key(path.stem)
-    for heading in re.finditer(r"^#{2,4} .*\{#step-([\w-]+)\}\s*$", text, flags=re.M):
-        name = heading.group(1).replace("-", "_")
+    headings = list(re.finditer(r"^(#{2,4}) .*$", text, flags=re.M))
+    for number, heading in enumerate(headings):
+        if re.search(r'class="verdict', heading.group(0)):
+            problems.append(f"{path.name}: a heading carries a result label: {heading.group(0)[:60]}")
+        found = re.search(r"\{#step-([\w-]+)\}\s*$", heading.group(0))
+        if not found:
+            continue
+        name = found.group(1).replace("-", "_")
         keys = [key for key in step_tables if chapter.startswith(key)]
         table = step_tables[max(keys, key=len)] if keys else None
         if table is None or name not in table.index:
             continue
-        kept = bool(table.loc[name, "kept"])
-        label = "verdict-kept" if kept else "verdict-dropped"
-        wrong = "verdict-dropped" if kept else "verdict-kept"
-        line = heading.group(0)
-        if "verdict-start" in line:
+        end = next((h.start() for h in headings[number + 1:] if len(h.group(1)) <= len(heading.group(1))), len(text))
+        classes = re.findall(r"^::: \{\.in-example((?: \.[\w-]+)*)\}", text[heading.end():end], flags=re.M)
+        if len(classes) != 1:
+            problems.append(f"{path.name}: section '{name}' has {len(classes)} 'In this example' paragraphs, it needs exactly one")
             continue
-        if label not in line or wrong in line:
-            problems.append(f"{path.name}: heading '{name}' should be {'Kept' if kept else 'Dropped'} (CSV says kept={kept})")
+        expected = "" if name in UNDECIDED \
+            else " .used" if bool(table.loc[name, "kept"]) else " .not-used"
+        if classes[0] != expected:
+            problems.append(f"{path.name}: section '{name}' paragraph is '{classes[0].strip() or 'plain'}', "
+                            f"expected '{expected.strip() or 'plain'}' (CSV says kept={bool(table.loc[name, 'kept'])})")
     return problems
 
 

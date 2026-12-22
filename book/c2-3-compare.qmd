@@ -24,7 +24,7 @@ SPD = fig.read_speed()
 FIN = fig.read_final_table()
 ```
 
-## Question 5 · Is the final network better than chapter 1's final network, and why? <span class="verdict verdict-start">Comparison</span> {#step-final}
+## Question 5 · Is the final network better than chapter 1's final network, and why? {#step-final}
 
 **What it is.** The final network is the residual network of the last step: three stages of 3 blocks, base width 64,
 option A shortcuts, 19 convolutions and one dense layer. The parameter cap of chapter 1 holds, but its limit of 9 convolutions does not (see
@@ -76,7 +76,7 @@ fig.show_resnet_step("The final network against its plain twin: shortcuts added"
 ```
 
 ```{python}
-fig.comparison_strip(CMP, "E", note="(a diagnosis, no step is kept or dropped)")
+fig.comparison_strip(CMP, "E", note="(a diagnosis, not a tested change)")
 ```
 
 The shortcuts help at the final size too, but much less than at 56 layers (`{python} change(CMP, 'A3', 'coarse')` and `{python} change(CMP, 'A3', 'fine')` points):
@@ -98,6 +98,11 @@ the gap between training and validation accuracy is
 `{python} fig.one_decimal(fig.generalization_gap(N, 'size', 'coarse'))` for the final network and
 `{python} fig.one_decimal(fig.generalization_gap(N, 'final plain twin', 'coarse'))` for the twin, and about 15 points on the fine labels for all three.
 The better networks fit the training images better, and the validation accuracy rose by about as much.
+
+::: {.in-example}
+**In this example.** This question measures the final network and decides nothing about a tool: the final residual network is
+the result of the chapter, and its comparison with chapter 1 and with its plain twin says how much each part contributed.
+:::
 
 ::: {.callout-note collapse="true" title="Go deeper: the mirror average, speed and the plain twin"}
 ::: {.panel-tabset}
@@ -183,5 +188,5 @@ that the decisions of the chapter inflated the validation numbers.
 - The test set was touched once, and it agrees with validation, so the decisions of the chapter did not inflate the numbers.
 
 ::: {.next-section}
-Next: [A · Tools at a glance](appendix-tools.qmd). The appendix lists every tool of chapter 1 with its verdict in one table.
+Next: [A · Tools at a glance](appendix-tools.qmd). The appendix lists every tool of chapter 1 with its result in one table.
 :::

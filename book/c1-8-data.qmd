@@ -30,7 +30,7 @@ Chapter 1 · section 8 of 10 · steps 22 to 24 · about 13 minutes
 
 The network of section 1.7 still memorizes. This section changes what the network is shown: a part of each training image is erased (Cutout), each image gets one random alteration (TrivialAugment), or two images are blended (MixUp and CutMix). These are stronger kinds of the **data augmentation** of [section 1.3](c1-3-bigger.qmd#step-augmentation). The question is whether they close more of the gap between the images the network trains on and new ones. The network at the start is the one of [weight decay](c1-7-weights.qmd#step-weight-decay) with
 `{python} parameters(S, 'weight_decay')` parameters, at `{python} acc(S, 'weight_decay', 'coarse')`% (coarse) and
-`{python} acc(S, 'weight_decay', 'fine')`% (fine) on the validation images; dropout (step 21) was dropped, so it is not part of it.
+`{python} acc(S, 'weight_decay', 'fine')`% (fine) on the validation images; dropout (step 21) is not used in the example, so it is not part of it.
 
 | Step | Tool | Where it acts |
 |---|---|---|
@@ -40,7 +40,7 @@ The network of section 1.7 still memorizes. This section changes what the networ
 
 Pilots and the rule: [section 0.4](c0-4-rule.qmd#pilots).
 
-## Step 22 · Cutout <span class="verdict verdict-kept">Kept</span> {#step-cutout}
+## Step 22 · Cutout {#step-cutout}
 
 **What it is.** **Cutout** erases a random square of every training image and fills it with a flat grey (the mean
 colour of the data). The network sees a different hole each time an image is used, so it cannot rely on one telltale
@@ -76,9 +76,14 @@ bk.show_step(S, C, "cutout", "Step 22 · Cutout of 16 pixels", previous_name="we
 bk.result_strip(S, "cutout")
 ```
 
-Both gains are above the noise threshold, narrowly, so Cutout is **kept**. The training accuracy now ends at
+Both gains are above the noise threshold, narrowly. The training accuracy now ends at
 `{python} fig.end_accuracy('15_cutout', 'coarse', 'accuracy')`% (coarse) and `{python} fig.end_accuracy('15_cutout', 'fine', 'accuracy')`%
 (fine) instead of about 100%: the network can no longer recite every training image (the training images are measured with their holes, which makes them harder than the clean ones).
+
+::: {.in-example .used}
+**In this example.** Cutout is used from here on, because both label sets improved above the noise, narrowly. It adds no layer and
+almost no time.
+:::
 
 ::: {.callout-note collapse="true" title="Go deeper: Cutout"}
 ::: {.panel-tabset}
@@ -112,7 +117,7 @@ See [Notebook 01b, section "Cutout"](../lab/01b_training_toolkit.html#step-10-cu
 :::
 :::
 
-## Step 23 · TrivialAugment <span class="verdict verdict-kept">Kept</span> {#step-trivial-augment}
+## Step 23 · TrivialAugment {#step-trivial-augment}
 
 **What it is.** A whole family of alterations exists: tilt the picture (shear, rotate), push it sideways (translate),
 change the light and the colours (brightness, contrast, colour, sharpness), reduce the colour levels (posterize), flip
@@ -147,11 +152,16 @@ bk.show_step(S, C, "trivial_augment", "Step 23 · TrivialAugment", previous_name
 bk.result_strip(S, "trivial_augment")
 ```
 
-TrivialAugment is **kept** by the narrowest margin: the coarse gain is just above the threshold and the fine labels
-show no change. With three seeds this is about as weak a keep as the rule can give. The training accuracy falls to
+The margin is the narrowest: the coarse gain is just above the threshold and the fine labels
+show no change. With three seeds this is about as weak a gain as the rule can accept. The training accuracy falls to
 `{python} fig.end_accuracy('15_trivial_augment', 'coarse', 'accuracy')`% (coarse) and
 `{python} fig.end_accuracy('15_trivial_augment', 'fine', 'accuracy')`% (fine), below the validation accuracy at the end of training, for the first time,
 because the training images are now harder than the clean validation images.
+
+::: {.in-example .used}
+**In this example.** TrivialAugment is used from here on, because the coarse labels improved above the noise and the fine labels
+did not get worse. The margin is narrow, so the evidence for it is weak.
+:::
 
 ::: {.callout-note collapse="true" title="Go deeper: TrivialAugment"}
 ::: {.panel-tabset}
@@ -184,9 +194,9 @@ it back. See [Notebook 01b, section "TrivialAugment"](../lab/01b_training_toolki
 :::
 :::
 
-## Step 24 · MixUp and CutMix <span class="verdict verdict-dropped">Dropped</span> {#step-mixing}
+## Step 24 · MixUp and CutMix {#step-mixing}
 
-*The verdict is about MixUp only, the pick of the pilot; CutMix was tried in the pilot and never judged by the rule.*
+*The result below is about MixUp only, the pick of the pilot; CutMix was tried in the pilot and never judged by the rule.*
 
 **What it is.** Two training images are blended into one, and the label is blended in the same proportion.
 **MixUp** takes a weighted average of the two images, pixel by pixel, and of the two labels; the weight is drawn at
@@ -213,7 +223,7 @@ could equally have been the pick, and on CIFAR-100 its paper reports CutMix ahea
 error, the share of images whose first guess is wrong, with a different and much bigger network, @yun2019cutmix, Table 5). Both were far below the `{python} acc(S, 'trivial_augment', 'fine')`% of the
 step before.
 
-**What it did here.** The one clearly harmful step of the second pass.
+**What it did here.** The one step of the second pass that clearly lowered the result.
 
 ```{python}
 #| fig-alt: "Diagram of the unchanged network followed by the validation accuracy with MixUp against the TrivialAugment step: the new curve lies below for almost the whole run."
@@ -225,13 +235,15 @@ bk.result_strip(S, "mixing")
 ```
 
 The network ends at `{python} acc(S, 'mixing', 'coarse')`% and `{python} acc(S, 'mixing', 'fine')`%, clearly worse on both label
-sets, so MixUp is **dropped**. The verdict is narrow: MixUp is not shown to be useless in general, only worse in this
-setup. The training accuracy of this step cannot be compared with the other steps, because it is measured against mixed
+sets. The training accuracy of this step cannot be compared with the other steps, because it is measured against mixed
 labels.
 
-::: {.forward-note}
-**Forward note.** What the literature usually finds for MixUp and CutMix, and why a setup can reverse it, is collected on
-the [tools overview](appendix-tools.qmd).
+::: {.in-example .not-used}
+**In this example.** MixUp is not used, because it clearly lowered the result of this setup. Likely reasons, not tested, are
+listed in the Experiment tab below: a strong weight decay tuned without MixUp, a budget of 100 epochs shorter than in the papers,
+and two other data tools already in place. MixUp is still worth considering, since its papers report gains on CIFAR-100
+[@zhang2018mixup; @yun2019cutmix]; what the literature usually finds, and why a setup can reverse it, is collected on the
+[tools overview](appendix-tools.qmd).
 :::
 
 ::: {.callout-note collapse="true" title="Go deeper: MixUp and CutMix"}
@@ -278,16 +290,16 @@ See [Notebook 01b, section "Mixing images and labels"](../lab/01b_training_toolk
 
 ## What the data tools gave
 
-The figure shows the change of the five steps of sections 1.7 to 1.9 against their references (dropout, step 21, belongs to section 1.7; the moving average, step 25, to section 1.9), with the [noise band](c0-4-rule.qmd#rule) around zero: a step counts only when its marker leaves the band. Of the five steps, two were kept (Cutout and TrivialAugment) and three dropped (dropout, MixUp and the moving average).
+The figure shows the change of the five steps of sections 1.7 to 1.9 against their references (dropout, step 21, belongs to section 1.7; the moving average, step 25, to section 1.9), with the [noise band](c0-4-rule.qmd#rule) around zero: a step counts only when its marker leaves the band. Of the five steps, two are used in the example (Cutout and TrivialAugment) and three are not (dropout, MixUp and the moving average).
 
 ```{python}
-#| fig-alt: "For each of the five steps, the change in validation accuracy against its reference for coarse and fine labels, as a marker with a grey noise band around zero. Cutout is kept and above the band on both label sets, TrivialAugment is kept on the coarse labels, and the other three are dropped, MixUp far below the band."
+#| fig-alt: "For each of the five steps, the change in validation accuracy against its reference for coarse and fine labels, as a marker with a grey noise band around zero. Cutout is used and above the band on both label sets, TrivialAugment is used and above the band on the coarse labels, and the other three are not used here, MixUp far below the band."
 fig.summary_changes(S, ["dropout", "cutout", "trivial_augment", "mixing", "ema"])
 ```
 
 ## The training gap after the data tools
 
-On the fine labels, the training accuracy falls with each kept tool while the validation accuracy moves little:
+On the fine labels, the training accuracy falls with each tool that is used while the validation accuracy moves little:
 
 ```{python}
 #| fig-alt: "Bars of training accuracy in orange and validation accuracy in blue at the last epoch on the fine labels, for the network after weight decay, after Cutout and after TrivialAugment. The training bar falls step by step and ends below the validation bar."
@@ -300,8 +312,8 @@ reaches `{python} acc(S, 'trivial_augment', 'coarse')`% and `{python} acc(S, 'tr
 
 ## Key points {.unnumbered}
 
-- Cutout (step 22) and TrivialAugment (step 23) were kept, the latter by the narrowest margin; MixUp (step 24) was dropped because it was clearly worse.
-- Together the kept data tools add `{python} f"{SUMMARY.loc['gain_data', 'coarse']:.1f}"` points (coarse) and `{python} f"{SUMMARY.loc['gain_data', 'fine']:.1f}"` points (fine), much less than the network and the optimization gave in sections 1.5 to 1.7.
+- Cutout (step 22) and TrivialAugment (step 23) are used in the example, the latter by the narrowest margin; MixUp (step 24) is not, because it clearly lowered the result.
+- Together the data tools that are used add `{python} f"{SUMMARY.loc['gain_data', 'coarse']:.1f}"` points (coarse) and `{python} f"{SUMMARY.loc['gain_data', 'fine']:.1f}"` points (fine), much less than the network and the optimization gave in sections 1.5 to 1.7.
 - The training accuracy falls and ends below the validation accuracy because the training images are now harder than clean ones; the figure above shows it.
 - A tool can pay little even where it is meant to help: MixUp, reported to help in its paper, lost points here, and the setup (strong weight decay, label smoothing, 100 epochs) may be the reason; this was not tested.
 

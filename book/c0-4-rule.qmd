@@ -20,7 +20,7 @@ Chapter 0 · section 4 of 4 · about 5 minutes
 
 This section describes the noise that
 blurs every comparison, the rule that decides whether a change to a network helped or only looked as if it did (the rule behind the
-labels Kept and Dropped), and the small pilot used to choose the value of a tool before that rule is applied. Every later chapter relies on it.
+result "used in the example" or "not used in the example"), and the small pilot used to choose the value of a tool before that rule is applied. Every later chapter relies on it.
 
 ## Why a single number is not enough: noise {#noise}
 
@@ -48,23 +48,23 @@ that spread is not enough to credit a change. Every experiment is therefore run 
 The rule below measures only this seed noise, not the sampling noise: a difference of about a point or less is weak evidence
 even when it passes the rule.
 
-## The keep/drop rule {#rule}
+## The rule: when a change is used {#rule}
 
 A change is judged on the mean of its three seeds against the mean of the three seeds before it, on both label sets.
 The **threshold** is twice the pooled standard deviation: the typical seed-to-seed spread of the two experiments, doubled.
 A change is **better** on a label set when the mean difference is above the threshold, **worse** when it is below minus
-the threshold, and the **same** otherwise. It is **Kept** when it is better on at least one label set and worse on none;
-otherwise it is **Dropped**, so a move below minus the threshold drops the change too. "Dropped" means "not shown to help here", not "never works".
+the threshold, and the **same** otherwise. It is **used in the example** when it is better on at least one label set and worse on none;
+otherwise it is **not used in the example**, and a move below minus the threshold is not used either. "Not used" describes this example, not the tool: it means that the change did not improve the result here, with three seeds, one value and the budget of that step. The tool may still work in another network or with another setting.
 
 ```{python}
-#| fig-alt: "Two panels with two bell-shaped bands each, grey for the network before a change and blue for the network after it. For the kept change the bands barely overlap and the difference is larger than the red threshold bar. For the dropped change the bands overlap almost completely and the difference is far smaller than the threshold."
+#| fig-alt: "Two panels with two bell-shaped bands each, grey for the network before a change and blue for the network after it. For the change that is used the bands barely overlap and the difference is larger than the red threshold bar. For the change that is not used the bands overlap almost completely and the difference is far smaller than the threshold."
 mf.rule_picture(S, "depth", "dropout", "baseline", "label_smoothing")
 ```
 
 Each band shows where the validation accuracy of an experiment is likely to fall, given its mean and its standard deviation
-over three seeds. A change that moves the band by more than the red bar is kept. The rule is lenient, not strict: with no
+over three seeds. A change that moves the band by more than the red bar is used. The rule is lenient, not strict: with no
 real effect a change still passes about `{python} f"{mf.simulation(SIM, 'keep_rate', 0):.0f}"`% of the time, and three seeds that
-happen to agree make the threshold small. A real gain of one seed spread on both label sets is kept only
+happen to agree make the threshold small. A real gain of one seed spread on both label sets is used only
 `{python} f"{mf.simulation(SIM, 'keep_rate', 1):.0f}"`% of the time (simulated with independent normal noise). The tables of every step stay visible so that a borderline
 case can be judged directly.
 
@@ -87,7 +87,7 @@ validation set miss the variation caused by training itself, which is why the se
 ## Experiment
 
 A simulation draws many pairs of experiments whose runs are the true accuracy plus normal noise, applies the rule on two label sets
-and counts how often the change is kept. The noise is independent and normal, and the same true gain is added on both label sets. A true gain of zero, one and two seed spreads is kept
+and counts how often the change is used. The noise is independent and normal, and the same true gain is added on both label sets. A true gain of zero, one and two seed spreads is used
 `{python} f"{mf.simulation(SIM, 'keep_rate', 0):.0f}"`%, `{python} f"{mf.simulation(SIM, 'keep_rate', 1):.0f}"`% and
 `{python} f"{mf.simulation(SIM, 'keep_rate', 2):.0f}"`% of the time.
 
@@ -107,7 +107,7 @@ label sets and judged by the rule above. Pilot results are shown as dots, with t
 ## Key points {.unnumbered}
 
 - Two kinds of noise blur a comparison: the sampling of the validation images and the randomness of a training run.
-- Every experiment uses three seeds, and a change is kept only if its mean beats the old mean by twice the pooled spread on at least one label set and loses on none.
+- Every experiment uses three seeds, and a change is used only if its mean beats the old mean by twice the pooled spread on at least one label set and loses on none.
 - The rule is lenient: a change with no real effect still passes some of the time, so a difference of about a point or less is weak evidence.
 - A pilot (one seed, fine labels, values fixed in advance) picks the value of a tool before the rule judges it.
 

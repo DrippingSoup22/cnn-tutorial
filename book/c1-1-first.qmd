@@ -28,11 +28,11 @@ the baseline reaches `{python} acc(S, 'baseline', 'fine')`% on the fine labels, 
 ::: {.callout-tip title="Before starting"}
 If words like *loss*, *epoch* or *overfitting* are new, [how a network learns](c0-1-learning.qmd) and
 [how a CNN sees](c0-2-cnn.qmd) explain them first, in about ten minutes. The conventions of chapter 1 (the step template,
-Kept and Dropped) are on the [chapter 1 page](c1.qmd).
+used and not used) are on the [chapter 1 page](c1.qmd).
 :::
 
 
-## Step 0 · the baseline <span class="verdict verdict-start">Start</span> {#step-baseline}
+## Step 0 · the baseline {#step-baseline}
 
 **What it is.** The simplest CNN that could be written. The image goes in, passes through two
 blocks of [*convolution*](c0-2-cnn.qmd#convolution), [*ReLU*](c0-2-cnn.qmd#relu) and [*max pooling*](c0-2-cnn.qmd#pooling) that find
@@ -70,6 +70,11 @@ chapter is about fighting it.
 ```{python}
 bk.result_strip(S, "baseline")
 ```
+
+::: {.in-example}
+**In this example.** The baseline is the starting point, not a tested change. Every later step is a change to this network, and
+its result is compared with the step before it.
+:::
 
 ::: {.callout-note collapse="true" title="Go deeper: how the baseline is built"}
 ::: {.panel-tabset}
@@ -125,7 +130,7 @@ The notebook prints, for the baseline, `{python} parameters(S, 'baseline', 'coar
 :::
 :::
 
-## Step 1 · depth: a third block <span class="verdict verdict-kept">Kept</span> {#step-depth}
+## Step 1 · depth: a third block {#step-depth}
 
 **What it is.** After each max pooling the picture is half as wide, so a filter in a later block looks at a
 bigger part of the original image. A first block sees small things such as edges and colour patches; the next
@@ -156,7 +161,11 @@ bk.result_strip(S, "depth")
 ```
 
 The network now sees `{python} acc(S, 'depth', 'coarse')`% of the coarse validation images and `{python} acc(S, 'depth', 'fine')`% of the fine ones,
-and both gains are larger than the run-to-run noise, so depth is **kept**.
+and both gains are larger than the run-to-run noise.
+
+::: {.in-example .used}
+**In this example.** The third block stays in the network from here on, because both gains are larger than the noise.
+:::
 
 ::: {.callout-note collapse="true" title="Go deeper: depth"}
 ::: {.panel-tabset}
@@ -179,7 +188,7 @@ See [Notebook 01, section "Depth"](../lab/01_cnn_from_scratch.html#step-1-depth)
 :::
 :::
 
-## Step 2 · global average pooling <span class="verdict verdict-kept">Kept</span> {#step-gap}
+## Step 2 · global average pooling {#step-gap}
 
 **What it is.** After the last block the network holds 64 small maps, one per filter, each 4 × 4. The
 [flatten](c0-2-cnn.qmd#flatten) layer used so far writes all 64 × 16 = 1,024 values in one long list, so
@@ -211,8 +220,13 @@ bk.show_step(S, C, "gap", "Step 2 · global average pooling", previous_name="dep
 bk.result_strip(S, "gap")
 ```
 
-Both gains clear the noise threshold, so the new head is **kept**; in the notebook's curves the validation loss no
+Both gains clear the noise threshold; in the notebook's curves the validation loss no
 longer turns up, which means the overfitting is mostly gone.
+
+::: {.in-example .used}
+**In this example.** The average stays in the network from here on, because both gains clear the noise and the memorizing is
+mostly gone.
+:::
 
 ::: {.callout-note collapse="true" title="Go deeper: global average pooling"}
 ::: {.panel-tabset}
@@ -238,7 +252,7 @@ See [Notebook 01, section "Global average pooling"](../lab/01_cnn_from_scratch.h
 ## Key points {.unnumbered}
 
 - The baseline learns and then memorizes: training accuracy keeps rising while validation accuracy stops.
-- A third block (step 1) and global average pooling (step 2) were kept; most of the weights of the baseline sat in one dense layer after the flatten.
+- A third block (step 1) and global average pooling (step 2) are used in the example; most of the weights of the baseline sat in one dense layer after the flatten.
 - A smaller head memorizes less, which leaves room for the next steps to make the network learn faster.
 
 ::: {.next-section}

@@ -22,12 +22,12 @@ Chapter 1 · section 4 of 10 · steps 9 to 11 · about 11 minutes
 :::
 
 The network is now large and well regularized, and three finishing touches remain: label smoothing (step 9), dropout (step 10)
-and weight decay (step 11). One is kept and two are dropped. The section then sums up what the first pass taught, and ends with the
-moment all the choices have been waiting for: the final network is scored once on the test set, which was kept aside until now.
+and weight decay (step 11). One is used in the example and two are not. The section then sums up what the first pass taught, and ends with the
+moment all the choices have been waiting for: the final network is scored once on the test set, which was held back until now.
 This closes the first pass; the next section starts the second one from this network.
 
 
-## Step 9 · label smoothing <span class="verdict verdict-kept">Kept</span> {#step-label-smoothing}
+## Step 9 · label smoothing {#step-label-smoothing}
 
 **What it is.** Normally the answer given to the network for a training image is a **hard label**: 100% for the right
 class, 0% for all the others. **Label smoothing** asks for a little less: about 90% for the right class, and the
@@ -56,7 +56,12 @@ bk.show_step(S, C, "label_smoothing", "Step 9 · label smoothing", previous_name
 bk.result_strip(S, "label_smoothing")
 ```
 
-The gain is below the threshold on the coarse labels and above it on the fine labels; the rule keeps a change that is better on one label set and worse on none, so it is **kept**, a result the rule can barely see with three seeds.
+The gain is below the threshold on the coarse labels and above it on the fine labels; the rule accepts a change that is better on one label set and worse on none, a result it can barely see with three seeds.
+
+::: {.in-example .used}
+**In this example.** Label smoothing stays in the network from here on, because it is better on the fine labels and worse on none.
+The gain is small, and three seeds can barely resolve it.
+:::
 
 ::: {.callout-note collapse="true" title="Go deeper: label smoothing"}
 ::: {.panel-tabset}
@@ -79,7 +84,7 @@ See [Notebook 01, section "Label smoothing"](../lab/01_cnn_from_scratch.html#ste
 :::
 :::
 
-## Step 10 · dropout <span class="verdict verdict-dropped">Dropped</span> {#step-dropout}
+## Step 10 · dropout {#step-dropout}
 
 **What it is.** At every training update, **dropout** switches off a random 30% of the units of the dense layer;
 each update picks different ones. No unit can lean on a particular partner, so the network has to spread what it
@@ -108,11 +113,14 @@ bk.show_step(S, C, "dropout", "Step 10 · dropout 0.3", previous_name="label smo
 bk.result_strip(S, "dropout")
 ```
 
-The network ends at `{python} acc(S, 'dropout', 'coarse')`% and `{python} acc(S, 'dropout', 'fine')`%, the same as before within the noise, so dropout is **dropped**: not shown to help here, a likely reason being that augmentation and label smoothing already do the regularizing (not tested here).
+The network ends at `{python} acc(S, 'dropout', 'coarse')`% and `{python} acc(S, 'dropout', 'fine')`%, the same as before within the noise.
 
-::: {.forward-note}
-**Forward note.** [Section 1.7](c1-7-weights.qmd#step-dropout) (step 21) retests dropout on a larger network, after weight decay, and drops
-it again (the same on both label sets: `{python} pp(S15, 'dropout', 'coarse')` and `{python} pp(S15, 'dropout', 'fine')` points).
+::: {.in-example .not-used}
+**In this example.** Dropout is not used, because it did not improve the result. A likely reason, not tested, is that
+augmentation and label smoothing already do the regularizing. Dropout is still a standard remedy against memorizing, most often
+in dense layers, and worth considering for any network. It is tried again in [section 1.7](c1-7-weights.qmd#step-dropout)
+(step 21), on a larger network after weight decay, with the same result (`{python} pp(S15, 'dropout', 'coarse')` and
+`{python} pp(S15, 'dropout', 'fine')` points).
 :::
 
 ::: {.callout-note collapse="true" title="Go deeper: dropout"}
@@ -136,7 +144,7 @@ previous step but not passed it. A longer budget might tell a different story; i
 :::
 :::
 
-## Step 11 · weight decay <span class="verdict verdict-dropped">Dropped</span> {#step-weight-decay}
+## Step 11 · weight decay {#step-weight-decay}
 
 **What it is.** The weights are the numbers the network learns. **Weight decay** shrinks every weight a tiny bit
 at each update, so a large weight survives only if it keeps paying for itself. Networks with small weights tend to
@@ -152,7 +160,7 @@ fig.weight_decay_pull()
 **Why this and not something else.** It acts on the weights everywhere, not only in the head like dropout, and not
 on the data like augmentation. Its strength is chosen by the total shrink over the training: about 0.37 of the
 size if nothing pushed back, as in the picture. The reference of this step is the label smoothing network, because
-dropout was dropped.
+dropout is not used in the example.
 
 **What it did here.** No parameters added, no gain.
 
@@ -165,11 +173,14 @@ bk.show_step(S, C, "weight_decay", "Step 11 · weight decay", previous_name="lab
 bk.result_strip(S, "weight_decay")
 ```
 
-The validation curves lie on top of the reference (`{python} acc(S, 'weight_decay', 'coarse')`% and `{python} acc(S, 'weight_decay', 'fine')`%), so weight decay is **dropped**: a likely reason, not tested here, is that augmentation already regularizes the network, so there is little left for another regularizer to fix at this strength and budget. In [section 1.7](c1-7-weights.qmd#step-weight-decay) (step 19), where the network memorizes the training set, the same tool pays.
+The validation curves lie on top of the reference (`{python} acc(S, 'weight_decay', 'coarse')`% and `{python} acc(S, 'weight_decay', 'fine')`%), .
 
-::: {.forward-note}
-**Forward note.** Weight decay is kept in [section 1.7](c1-7-weights.qmd#step-weight-decay) (step 19), with a strength ten
-times the one used here (a total shrink of 10 instead of 1), on a larger network that memorizes the training set.
+::: {.in-example .not-used}
+**In this example.** Weight decay is not used at this point, because it did not improve the result. A likely reason, not tested,
+is that augmentation already regularizes the network, so there is little left for another regularizer to fix at this strength
+and budget. Weight decay is still a standard tool to consider: in [section 1.7](c1-7-weights.qmd#step-weight-decay) (step 19),
+on a larger network that memorizes the training set and with a strength ten times the one used here (a total shrink of 10
+instead of 1), it improves the result and is used.
 :::
 
 ::: {.callout-note collapse="true" title="Go deeper: weight decay"}
@@ -195,11 +206,11 @@ See [Notebook 01, section "Weight decay"](../lab/01_cnn_from_scratch.html#step-1
 ## What was learned {.unnumbered}
 
 The network started at `{python} acc(S, 'baseline', 'coarse')`% (coarse) and `{python} acc(S, 'baseline', 'fine')`% (fine) on the validation images and
-ended at `{python} acc(S, 'label_smoothing', 'coarse')`% and `{python} acc(S, 'label_smoothing', 'fine')`%. Of eleven changes, `{python} int(S['kept'].iloc[1:].sum())` were kept and
-`{python} int((~S['kept'].iloc[1:]).sum())` dropped. Filled dots in the picture are kept changes, hollow ones dropped.
+ended at `{python} acc(S, 'label_smoothing', 'coarse')`% and `{python} acc(S, 'label_smoothing', 'fine')`%. Of eleven changes, `{python} int(S['kept'].iloc[1:].sum())` are used in the example and
+`{python} int((~S['kept'].iloc[1:]).sum())` are not. Filled dots in the picture are changes that are used, hollow ones changes that are not used here.
 
 ```{python}
-#| fig-alt: "Validation accuracy of every step, coarse labels above and fine labels below; kept steps are filled dots, dropped steps hollow dots. The accuracy rises with depth, pooling, double convolutions, width and augmentation, then stays flat."
+#| fig-alt: "Validation accuracy of every step, coarse labels above and fine labels below; steps that are used are filled dots, steps not used here hollow dots. The accuracy rises with depth, pooling, double convolutions, width and augmentation, then stays flat."
 bk.summary_plot(S)
 ```
 
@@ -211,19 +222,19 @@ bk.summary_plot(S)
    learned (not tested here).
 3. **Capacity and regularization come as a pair.** Width brought the overfitting back and augmentation took it away:
    `{python} pp(S, 'augmentation', 'coarse')` and `{python} pp(S, 'augmentation', 'fine')` points, the largest gain of the first pass.
-4. **"Dropped" means not shown to help here**: with three seeds, one value and 40 epochs. Dropout and weight decay came out the same once
-   augmentation was in place. The other tools came back in the second pass ([sections 1.5, 1.6 and 1.7](c1-5-start.qmd)) under different
+4. **"Not used" describes the example, not the tool**: with three seeds, one value and 40 epochs, dropout and weight decay came out
+   the same once augmentation was in place. The other tools came back in the second pass ([sections 1.5, 1.6 and 1.7](c1-5-start.qmd)) under different
    conditions: batch normalization on the final network (about
    `{python} f"{S15.loc['start', 'parameters_fine'] / S.loc['gap', 'parameters_fine']:.0f}"` times larger, same 40 epochs, with only the size changed)
    and the schedule with a longer budget.
-5. **The budget is part of every verdict**, and the test set gives the honest number.
+5. **The budget is part of every result**, and the test set gives the honest number.
 
 ## The final model on the test set
 
-The final network is the last configuration that was kept: three blocks of two convolutions with widths 32, 64 and 128,
+The final network is the last configuration that was used: three blocks of two convolutions with widths 32, 64 and 128,
 global average pooling, a dense layer of 128 units, augmentation and label smoothing, no batch normalization, dropout
 or weight decay. The validation images were used a dozen times to choose, so their score is a little optimistic. The
-**test set** was kept aside and touched once, here, for the three seeds and both label sets.
+**test set** was held back and touched once, here, for the three seeds and both label sets.
 
 ```{python}
 bk.final_table(F)
@@ -236,10 +247,10 @@ labels, so learning the 100 classes does not cost anything on the 20 that can be
 
 ## Key points {.unnumbered}
 
-- Label smoothing was kept; dropout and weight decay were dropped, most likely because augmentation already regularizes the network (not tested).
+- Label smoothing is used in the example; dropout and weight decay did not improve the result, most likely because augmentation already regularizes the network (not tested). Both remain standard tools to consider.
 - The final network of the first pass reaches `{python} f"{F.loc['coarse', 'test_mean']:.1f}"`% (coarse labels) and `{python} f"{F.loc['fine', 'test_mean']:.1f}"`% (fine labels) on the test set.
 - The test scores match the validation scores within the noise, so the many decisions did not inflate the validation numbers much.
 
 ::: {.next-section}
-Next: [1.5 Starting again, better](c1-5-start.qmd). The second pass asks whether the tools dropped here pay off once the network, the budget and the tuning change.
+Next: [1.5 Starting again, better](c1-5-start.qmd). The second pass asks whether the tools not used here pay off once the network, the budget and the tuning change.
 :::

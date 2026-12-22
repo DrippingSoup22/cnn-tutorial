@@ -8,7 +8,7 @@ Chapter 2 · section 2 of 3 · questions 3 and 4 · about 7 minutes
 
 The 56-layer residual network of [2.1](c2-1-depth.qmd) is the starting point. Two choices remain before the final network is
 fixed. Does a rearranged block (pre-activation) help? And, inside the parameter cap, is a deeper and thinner network better than
-a shallower and wider one? The first is **Dropped**, the second **Kept**, both by the rule of [0.4](c0-4-rule.qmd#rule).
+a shallower and wider one? Both are judged by the rule of [0.4](c0-4-rule.qmd#rule): the first does not improve the result at this depth and is not used in the example, the second is used.
 
 ```{python}
 #| include: false
@@ -23,7 +23,7 @@ CMP = fig.read_comparisons()
 PIL = fig.read_pilots()
 ```
 
-## Question 3 · Does a rearranged block help? <span class="verdict verdict-dropped">Dropped</span> {#step-preactivation}
+## Question 3 · Does a rearranged block help? {#step-preactivation}
 
 **What it is.** In the original block, a ReLU follows the addition, so the signal on the shortcut path crosses a ReLU in
 every block. The **pre-activation** block moves batch normalization and the ReLU *before* each convolution and leaves
@@ -53,11 +53,17 @@ fig.show_resnet_step("Pre-activation blocks, 56 layers", fig.PREACT56, fig.RESNE
 ```
 
 ```{python}
-fig.comparison_strip(CMP, "B1", badge="Dropped")
+fig.comparison_strip(CMP, "B1")
 ```
 
-Both label sets are inside the noise (`{python} change(CMP, 'B1', 'coarse')` and `{python} change(CMP, 'B1', 'fine')` points), so the rearranged block is
-**dropped**: not shown to help at this depth. Pre-activation was not tested again at the final size.
+Both label sets are inside the noise (`{python} change(CMP, 'B1', 'coarse')` and `{python} change(CMP, 'B1', 'fine')` points). Pre-activation was not tested again at the final size.
+
+::: {.in-example .not-used}
+**In this example.** The rearranged block is not used, because it did not improve the result at 56 layers. A likely reason, not
+tested, is that its gain is reported to come mostly at great depth, and the paper itself notes that the ReLU after the addition does
+little harm at fewer layers. The pre-activation block is still worth considering for very deep networks: it was shown with a
+1001-layer network on CIFAR [@he2016identity].
+:::
 
 ::: {.callout-note collapse="true" title="Go deeper: pre-activation and the starting loss"}
 ::: {.panel-tabset}
@@ -93,7 +99,7 @@ Notebook section: [pre-activation blocks](../lab/02_resnet.html#b1-pre-activatio
 :::
 :::
 
-## Question 4 · Deeper or wider? <span class="verdict verdict-kept">Kept</span> {#step-deeper-wider}
+## Question 4 · Deeper or wider? {#step-deeper-wider}
 
 **What it is.** The size of the network is two numbers: the blocks per stage and the width of the first stage (16 so far).
 The size cap of the second pass of chapter 1 ([step 18](c1-6-budget.qmd#step-size)) had two halves: about 5 million parameters and 9 convolution layers. The parameter cap stays; the
@@ -127,17 +133,23 @@ fig.show_resnet_step("Residual network, 3 blocks per stage, base width 64", fig.
 ```
 
 ```{python}
-fig.comparison_strip(CMP, "B2", badge="Kept")
+fig.comparison_strip(CMP, "B2")
 ```
 
 The network is five times larger (`{python} params(N, 'size')` parameters against `{python} params(N, 'resnet56')`) but has far fewer layers, and an epoch
-takes `{python} seconds(N, 'size')` s instead of `{python} seconds(N, 'resnet56')` s. Both gains clear the threshold by a wide margin, so the change is **kept**. Inside the
+takes `{python} seconds(N, 'size')` s instead of `{python} seconds(N, 'resnet56')` s. Both gains clear the threshold by a wide margin. Inside the
 cap, depth with shortcuts paid at a fixed width, but the best network found is shallow and wide.
 
 ::: {.forward-note}
-**Forward note.** Wide residual networks also put dropout between the two convolutions of a block. Dropout was
-[dropped in step 21 of chapter 1](c1-7-weights.qmd#step-dropout) and is not tested again here. The bigger wide networks of the paper
+**Forward note.** Wide residual networks also put dropout between the two convolutions of a block. Dropout did not improve the
+result in [step 21 of chapter 1](c1-7-weights.qmd#step-dropout) and is not tested again here. The bigger wide networks of the paper
 (11.0 and 36.5 million parameters) are far over the size cap.
+:::
+
+::: {.in-example .used}
+**In this example.** The network of 3 blocks per stage with width 64 is used as the final network of the chapter, because both
+label sets improved by a wide margin over the 56-layer network. The pick came from a one-seed pilot, so another seed might have
+chosen a neighbouring size.
 :::
 
 ::: {.callout-note collapse="true" title="Go deeper: depth against width"}
@@ -166,7 +178,7 @@ Pilot caveats: one seed and the fine labels only, and the pick was not tested wi
 
 ## Key points {.unnumbered}
 
-- Pre-activation blocks gave nothing measurable at 56 layers and are dropped; the paper's gains are at much greater depth.
+- Pre-activation blocks gave nothing measurable at 56 layers and are not used in the example; the paper's gains are at much greater depth.
 - A residual network can start far above the logarithm of the number of classes in inference mode without being broken.
 - Inside the cap, 3 blocks per stage of width 64 beat the 56-layer network clearly: shallow and wide won, and this is the final network.
 

@@ -112,7 +112,7 @@ def warmup_schedule(peak: float = 0.002, epochs: int = 100, warmup: int = 5) -> 
 
 
 def pilot_bars(tool: str, title: str, labels: dict[str, str] | None = None) -> None:
-    """The one-seed pilot of a tool: fine-label validation accuracy of every candidate as a dot; the pick in teal (orange is kept for what is new in a step).
+    """The one-seed pilot of a tool: fine-label validation accuracy of every candidate as a dot; the pick in teal (orange is reserved for what is new in a step).
 
     Dots, not bars: the axis does not start at 0, and the length of a bar would exaggerate the differences.
     """
@@ -191,17 +191,17 @@ def sgd_vs_adam_steps(learning_rate: float = 0.1) -> None:
 
 
 def gains_table(steps: pd.DataFrame, names: list[str]) -> None:
-    """The change of each judged step of the page against its reference, in points, with the verdict."""
-    lines = ["| step | coarse labels | fine labels | verdict |", "|---|---|---|---|"]
+    """The change of each judged step of the page against its reference, in points, with its result."""
+    lines = ["| step | coarse labels | fine labels | result |", "|---|---|---|---|"]
     for name in names:
         row = steps.loc[name]
         lines.append(f"| {name.replace('_', ' ')} | {bk.points(row['coarse_difference'])} | "
-                     f"{bk.points(row['fine_difference'])} | {'kept' if row['kept'] else 'dropped'} |")
+                     f"{bk.points(row['fine_difference'])} | {'used' if row['kept'] else 'not used here'} |")
     display(Markdown("\n".join(lines)))
 
 
-def kept_gain(steps: pd.DataFrame, names: list[str], label_type: str) -> str:
-    """The sum of the changes of the kept steps in `names`, in points with a sign, for prose."""
+def used_gain(steps: pd.DataFrame, names: list[str], label_type: str) -> str:
+    """The sum of the changes of the steps that are used in `names`, in points with a sign, for prose."""
     kept = [name for name in names if steps.loc[name, "kept"]]
     return bk.points(float(sum(steps.loc[name, f"{label_type}_difference"] for name in kept)))
 
