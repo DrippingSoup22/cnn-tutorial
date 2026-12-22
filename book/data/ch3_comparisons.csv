@@ -1,0 +1,7 @@
+id,question,change,new,reference,coarse_mean,coarse_reference_mean,coarse_difference,coarse_threshold,coarse_verdict,fine_mean,fine_reference_mean,fine_difference,fine_threshold,fine_verdict,kept_or_better
+S1,Does a new head on the frozen ResNet-50 reach chapter 2's network?,chapter 2 final -> step 1 (information only),03_frozen_head,02_size,77.0667,86.6533,-9.5867,0.5815,worse,69.12,78.9533,-9.8333,1.134,worse,
+2,Does fine-tuning the whole network beat training only the head?,"{'backbone': 'inference', 'learning_rate': 0.0001} (pilot pick 0.0001)",03_unfrozen,03_frozen_head,88.7667,77.0667,11.7,0.4627,better,80.6533,69.12,11.5333,1.1984,better,True
+3,Does batch normalization with batch statistics help the fine-tuned network?,"{'backbone': 'training', 'learning_rate': 0.0001}",03_batch_norm_training,03_unfrozen,89.0,88.7667,0.2333,0.4761,same,80.8333,80.6533,0.18,0.7137,same,False
+4,Does a head that learns 10 times faster help?,{'head_speed_up': 10},03_two_speeds,03_unfrozen,89.46,88.7667,0.6933,0.4761,better,82.12,80.6533,1.4667,0.6421,better,True
+C,"Do the borrowed weights add accuracy, with the same network, size and epochs?",scratch -> chain's final network (random weights replaced by ImageNet's),03_two_speeds,03_scratch,89.46,46.3,43.16,0.4317,better,82.12,35.5267,46.5933,1.5495,better,True
+F,Does the pretrained network beat chapter 2's best network (both with TTA)?,chapter 2 final -> chapter 3 final,03_two_speeds + TTA,02_size + TTA,90.1267,87.5333,2.5933,0.6291,better,82.7267,79.74,2.9867,0.3339,better,True

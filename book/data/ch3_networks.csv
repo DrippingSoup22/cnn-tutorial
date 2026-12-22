@@ -1,0 +1,7 @@
+name,experiment,part,pretrained,backbone_mode,image_size,learning_rate,head_speed_up,epochs,parameters_coarse,parameters_fine,seconds_per_epoch,result,coarse_validation_mean,coarse_validation_std,fine_validation_mean,fine_validation_std
+chapter 2 final,02_size,reference,,,32,,,100,4294100,4314660,7.35,reference,86.6533,0.4007,78.9533,0.1858
+frozen_head,03_frozen_head,3.1,True,frozen,128,0.001,1.0,10,23628692,23792612,3.48,start,77.0667,0.0924,69.12,0.78
+unfrozen,03_unfrozen,3.2,True,inference,128,0.0001,1.0,10,23628692,23792612,10.14,used,88.7667,0.3139,80.6533,0.3313
+batch_norm_training,03_batch_norm_training,3.2,True,training,128,0.0001,1.0,10,23628692,23792612,11.54,not used,89.0,0.1217,80.8333,0.3807
+two_speeds,03_two_speeds,3.2,True,inference,128,0.0001,10.0,10,23628692,23792612,10.46,used,89.46,0.1217,82.12,0.3105
+scratch,03_scratch,3.3,False,training,128,0.0003,1.0,10,23628692,23792612,11.5,control,46.3,0.28,35.5267,1.0508

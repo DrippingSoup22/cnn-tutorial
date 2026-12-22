@@ -1,0 +1,5 @@
+network,parameters,image_size,epochs,seconds_per_epoch,test_coarse,test_fine,ensemble_test_coarse,ensemble_test_fine,minutes_per_run
+chapter 1 final (no TTA),316420,32,40,1.64,66.9,54.5,,,1.1
+chapter 1.5 final (TTA),4769700,32,100,3.96,84.9,75.4,86.2,77.1,6.6
+chapter 2 final (TTA),4314660,32,100,7.35,87.4,79.9,88.6,81.8,12.2
+chapter 3 final: 03_two_speeds (TTA),23792612,128,10,10.46,89.7,82.3,90.2,83.0,1.7

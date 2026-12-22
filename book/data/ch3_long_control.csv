@@ -1,0 +1,3 @@
+label_set,pretrained_epochs,pretrained_validation,scratch_epochs,scratch_validation,scratch_long_epochs,scratch_long_validation,scratch_long_seconds_per_epoch
+coarse,10,89.4599994023641,10,46.299999952316284,100,84.32000279426575,11.581170542631298
+fine,10,82.11999932924905,10,35.526666045188904,100,75.98000168800354,11.553838247084059

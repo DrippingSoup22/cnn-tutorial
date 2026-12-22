@@ -41,6 +41,7 @@ import gc
 import math
 import platform
 import statistics
+import warnings
 from datetime import datetime
 from pathlib import Path
 
@@ -53,6 +54,8 @@ import pandas as pd
 import torch
 import torchvision
 from torchvision.transforms import v2
+
+warnings.filterwarnings("ignore", message="Dynamo detected a call to a `functools.lru_cache`")  # harmless, printed at every compilation
 
 import cnn_tutorial  # sets up the backend too; imported first, it would have done what the lines above do
 from cnn_tutorial.data import (
@@ -118,7 +121,7 @@ CUTOUT_SIDE = 16
 BATCH_SIZE = 128
 FROZEN_HEAD_RATE = 0.001  # the head of step 1 is new and random: the usual rate for a new layer with Adam
 HEAD_SPEED_UP = 10  # step 4: the head learns this many times faster than the backbone
-SCRATCH_RATES = (0.0003, 0.001, 0.003)  # candidates of step 5's own pilot: a network from random weights wants more
+SCRATCH_RATES = (0.0003, 0.001, 0.003)  # candidates of step 5's own pilot
 
 print("GPU:", torch.cuda.get_device_name(0) if torch.cuda.is_available() else "none, running on the CPU")
 print("python", platform.python_version(), "| torch", torch.__version__, "| keras", keras.__version__,
@@ -183,7 +186,7 @@ print("updates per epoch:", steps_per_epoch_of(datasets), "| total updates per r
 # The rules are those of chapters 0 to 2. Every experiment trains 3 seeds on both label sets, coarse (20 classes) and fine (100 classes). A change is used in the example if it is better than the noise (two pooled standard deviations) on at least one label set and worse on none. "Not used in this example" means that it did not improve the result here, not that the tool is bad. A pilot (one seed, fine labels only) picks the value of a knob; it is a rough choice, and the 3-seed experiment that follows decides.
 # Four things are fixed here, before any result.
 # 1. The recipe is chapter 2's, except where the borrowed weights force a change: Adam with a cosine schedule and 1 epoch of warmup (not 5: there are only 10 epochs), decoupled weight decay with one small total shrink of S = 0.05 for every 10-epoch run (chapter 2's S = 10 would shrink the weights to a fraction of 0.00005 of their size and erase what was borrowed), label smoothing 0.1, batch 128, the same augmentation. The number of epochs is 10.
-# 2. The image size is 128 pixels for every main experiment (the final feature map is 4 x 4). Only step 1 has a pilot of the size (32, 128 and 224), a table and not a decision: 224 pixels is the size the weights were trained at, but training the network at 224 with batch normalization in training mode would need about 14 GB for the activations alone (an estimate from a CPU measurement).
+# 2. The image size is 128 pixels for every main experiment (the final feature map is 4 x 4). Only step 1 has a pilot of the size (32, 128 and 224), a table and not a decision: 224 pixels is the size the weights were trained at, but every epoch would take about three times longer, and without compilation the network would not fit in the 16 GB of the graphics card (an estimate). With compiled training it probably would, so 224 pixels is a good next thing to try, not tested here.
 # 3. Step 1 uses a learning rate of 0.001 for the new head. Step 2 has a pilot of one rate for the whole network (0.001, 0.0003, 0.0001, 0.00003), and steps 3 and 4 use its pick. Step 4 gives the head 10 times the backbone's rate.
 # 4. The readings are fixed in advance. After step 5, if the pretrained network (step 4's chain) is used against the control, we say that the borrowed weights add accuracy within 10 epochs. If the control is worse than the pretrained network on neither label set and better on one, the borrowed weights did not help here. If the two are the same, the weights are not shown to help. The claim is limited to 10 epochs; the two long runs say what happens with 100.
 # The chain is 1, 2, 3, 4: each step is compared with the last result that was used, and step 1 is the start of the chain. If step 3 is not used, step 4 builds on step 2.
@@ -486,7 +489,7 @@ for label_type, label_datasets in datasets.items():
 # %% [markdown]
 # ### Pilot: the image size
 #
-# The weights were trained on 224-pixel photographs. CIFAR images are 32 pixels, and the backbone downsamples by 32: at 32 pixels the last feature map is a single pixel. The pilot trains the frozen head at three sizes (one seed, fine labels). It is a table, not a decision: the main size is 128 pixels (a 4 x 4 final map), because that size can be fine-tuned in the steps that follow, and 224 cannot (see the plan). The pilot says how much accuracy the size costs or gains, for the frozen network.
+# The weights were trained on 224-pixel photographs. CIFAR images are 32 pixels, and the backbone downsamples by 32: at 32 pixels the last feature map is a single pixel. The pilot trains the frozen head at three sizes (one seed, fine labels). It is a table, not a decision: the main size is 128 pixels (a 4 x 4 final map), a compromise between accuracy and time that was fixed before the run (see the plan). The pilot says how much accuracy the size costs or gains, for the frozen network.
 
 # %%
 #| label: ch3-size-pilot
@@ -501,7 +504,7 @@ for size in PILOT_SIZES:
           f"(the main size is {IMAGE_SIZE}, fixed in advance)")
 
 # %% [markdown]
-# TODO-RESULT: read the three rows of the size pilot (accuracy and seconds per epoch at each size) in two sentences: what the size buys the frozen head, and what it costs.
+# Going from 32 to 128 pixels more than doubles the accuracy of the frozen head (32.1% to 68.8%), with the same photographs and no new information in them: the borrowed filters expect objects at the scale they were trained on. Going on to 224 adds another 3.6 points (72.3%) and makes an epoch 2.4 times longer (8.3 s against 3.4 s).
 
 # %%
 #| label: ch3-step-frozen-head
@@ -521,7 +524,8 @@ COMPARISON_LOG.append({"id": "S1", "question": "Does a new head on the frozen Re
                        "decision": information, "kept": None})
 
 # %% [markdown]
-# TODO-RESULT: step 1 against chapter 2's network (the printed comparison, for information) and the training curves: where the frozen head stands, and what the gap between the training and validation curves says.
+# The frozen head reaches 77.1% (coarse) and 69.1% (fine), about 10 points below chapter 2's network on both label sets. ImageNet's features separate the CIFAR-100 classes well for a layer that trains in half a minute, but not as well as features learned on CIFAR-100 itself.
+# The training accuracy (54% and 46%) is below the validation accuracy because it is measured on augmented images, so this gap says nothing about overfitting. The validation curves are almost flat at the end: a longer training of the head alone would add little.
 # Step 1 is the start of the chain: the frozen backbone with a new head. It stays as the reference of step 2.
 
 # %% [markdown]
@@ -538,15 +542,15 @@ unfrozen_settings = {**current_settings, "backbone": "inference"}
 picked_rate = pilot("learning_rate", "learning_rate", (0.001, 0.0003, 0.0001, 0.00003), unfrozen_settings, "the rate of steps 2 to 4")
 
 # %% [markdown]
-# TODO-RESULT: read the pilot (which rate won, whether the order of the four rates is a smooth curve or noisy, whether the pick is at the edge of the range).
+# The four rates draw a smooth curve with its top inside the range: 68.5% at 0.001, 80.0% at 0.0003, 80.2% at 0.0001 and 77.1% at 0.00003. The pick is 0.0001, but one seed cannot separate it from 0.0003. The clear message is at the high end: 0.001, a usual rate for a new layer, loses more than 11 points when it is applied to the whole borrowed network.
 
 # %%
 #| label: ch3-step-unfreeze
 run_step("unfrozen", {"backbone": "inference", "learning_rate": picked_rate}, tuned=("learning_rate",), part="3.2")
 
 # %% [markdown]
-# TODO-RESULT: step 2 against step 1 (printed numbers and thresholds), the training and validation curves, and the parameters that now train (23.6 million instead of 204,900).
-# TODO-RESULT: used or not used in this example (the book's closing paragraph must agree with the printed decision), with the reason only if it is known.
+# Fine-tuning every layer adds 11.7 points on the coarse labels (threshold 0.5) and 11.5 on the fine ones (threshold 1.2): 88.8% and 80.7%. The network that trains has grown from 204,900 to 23.7 million parameters, and an epoch takes 10.1 s instead of 3.5 s. After 10 epochs it is already above chapter 2's network, which trained for 100.
+# **In this example.** Fine-tuning the whole network is used: it is the largest gain of the chapter.
 
 # %% [markdown]
 # ## STEP 3: LET BATCH NORMALIZATION USE THE BATCH STATISTICS
@@ -559,8 +563,8 @@ run_step("unfrozen", {"backbone": "inference", "learning_rate": picked_rate}, tu
 run_step("batch_norm_training", {"backbone": "training", "learning_rate": picked_rate}, tuned=("learning_rate",), part="3.2")
 
 # %% [markdown]
-# TODO-RESULT: step 3 against the chain (printed numbers), and the speed (batch normalization in training mode needs more memory and time).
-# TODO-RESULT: used or not used in this example, with the reason only if it is known.
+# The two versions are the same within the noise: +0.2 points on both label sets (thresholds 0.5 and 0.7). Each epoch takes 14% longer (11.5 s against 10.1 s).
+# **In this example.** Batch statistics are not used: they gave no measurable gain here, so the chain keeps the stored statistics. They remain an option to test in a new project, above all when its images look less like ImageNet's; with small batches the stored statistics are the safer choice, because the statistics of a few images are noisy.
 
 # %% [markdown]
 # ## STEP 4: THE HEAD LEARNS FASTER THAN THE BACKBONE
@@ -573,15 +577,15 @@ run_step("batch_norm_training", {"backbone": "training", "learning_rate": picked
 run_step("two_speeds", {"head_speed_up": HEAD_SPEED_UP}, part="3.2")
 
 # %% [markdown]
-# TODO-RESULT: step 4 against the chain (printed numbers).
-# TODO-RESULT: used or not used in this example, with the reason only if it is known.
+# The faster head adds 0.7 points on the coarse labels (threshold 0.5) and 1.5 on the fine ones (threshold 0.6): 89.5% and 82.1%. The curves show where it helps first: after one epoch the fine accuracy is about 60%, against 51% with a single rate. A rate small enough for the backbone is slow for a layer that starts from random weights, and 10 epochs leave little time to recover.
+# **In this example.** The faster head is used.
 
 # %% [markdown]
 # # SECTION 3.3: IS IT THE WEIGHTS?
 #
 # ## STEP 5: THE CONTROL, THE SAME NETWORK FROM RANDOM WEIGHTS
 #
-# The chain gave a number, and the number could come from three places: the borrowed weights, the ResNet-50 architecture, or the bigger images. The control trains the same ResNet-50 at the same image size, from random weights, for the same 10 epochs, with batch normalization in training mode (a random network has no statistics worth keeping). The cell below prints every setting that differs from the chain's final network. It has its own learning rate, because a random network usually needs a higher rate than a borrowed one; a pilot of three rates picks it. The weight decay is the chain's, S = 0.05, not tuned for the control. The claim is limited to what was tested: within 10 epochs. The two long controls below train it for 100.
+# The chain gave a number, and the number could come from three places: the borrowed weights, the ResNet-50 architecture, or the bigger images. The control trains the same ResNet-50 at the same image size, from random weights, for the same 10 epochs, with batch normalization in training mode (a random network has no statistics worth keeping). The cell below prints every setting that differs from the chain's final network. It has its own learning rate, because the best rate for borrowed weights need not be the best for random ones; a pilot of three rates picks it. The weight decay is the chain's, S = 0.05, not tuned for the control. The claim is limited to what was tested: within 10 epochs. The two long controls below train it for 100.
 
 # %%
 #| label: ch3-pilot-scratch
@@ -615,8 +619,9 @@ experiments.append({"name": "scratch", "part": "3.3", "change": "pretrained Fals
                     "verdict": "control", "reference_name": chain_result.experiment_name})
 
 # %% [markdown]
-# TODO-RESULT: the reading above and the numbers: pretrained against scratch at 10 epochs on both label sets, the curves (the control starts lower and climbs more slowly?), and the seconds per epoch (the same network, so about equal).
-# The control is not a step of the chain. TODO-RESULT: state what the borrowed weights add here (the reading printed above) and that the claim is limited to 10 epochs.
+# With the same architecture, image size and number of epochs, the control reaches 46.3% (coarse) and 35.5% (fine), against 89.5% and 82.1% with the borrowed weights. The gap is 43 and 47 points, far beyond the noise. The control starts lower (4% against 60% on the fine labels after one epoch) and is still climbing when the training ends. An epoch costs about the same (11.5 s against 10.5 s).
+# One caution: the pilot picked the lowest of its three rates (0.0003), so a still lower rate could suit the control better. It would have to recover more than 40 points to change the reading.
+# The control is not a step of the chain. Its reading is the one fixed in advance: the borrowed weights add accuracy within 10 epochs. The claim stops there; what happens with more epochs is the next question.
 
 # %% [markdown]
 # ### Two long controls: do the weights add accuracy, or only save time?
@@ -638,10 +643,11 @@ for label_type in LABEL_TYPES:
                       "scratch_long_seconds_per_epoch": long_run.median_seconds_per_epoch})
     print(f"{label_type:>6}: pretrained {EPOCHS} epochs {100 * pretrained_10:.1f}% | scratch {EPOCHS} epochs {100 * scratch_10:.1f}% | "
           f"scratch {long_run.epochs_run} epochs (one seed) {100 * long_run.validation_accuracy:.1f}%")
-plot_experiment_comparison([chain_result, scratch_result, long_result], metric="val_accuracy")
+figure = plot_experiment_comparison([chain_result, scratch_result, long_result], metric="val_accuracy")
 
 # %% [markdown]
-# TODO-RESULT: the long control against the pretrained network's 10 epochs, per label set: whether the 100 epochs catch up (weights saved time) or not (weights added accuracy), in one or two sentences, with the caveat of one seed. Say also how many epochs of the long run the pretrained network's accuracy took to reach.
+# Ten times more epochs do not close the gap. The control ends at 84.3% (coarse) and 76.0% (fine), still 5.1 and 6.1 points below the pretrained network's 10 epochs, and it never reaches them at any point of its training. In this example the borrowed weights did more than save time.
+# How much more is uncertain. This is one seed, with a learning rate picked for 10 epochs, and the validation accuracy swings widely until the rate has decayed. Chapter 2's much smaller network, whose recipe was tuned, reached 86.7% and 79.0% from random weights, so a better recipe would probably lift this control too.
 
 # %% [markdown]
 # # STEP 6: THE FINAL TEST
@@ -691,7 +697,7 @@ COMPARISON_LOG.append({"id": "F", "question": "Does the pretrained network beat 
                        "decision": final_decision, "kept": final_decision.keep})
 
 # %% [markdown]
-# TODO-RESULT: the final comparison (numbers and thresholds on both label sets), the reading, and the caution about what was compared (recipes, not one change).
+# With the mirror trick on both sides, the pretrained network reaches 90.1% (coarse) and 82.7% (fine) on the validation set, against 87.5% and 79.7% for chapter 2's network: +2.6 and +3.0 points, beyond the thresholds of 0.6 and 0.3. The reading fixed in advance applies: it beats the best network trained from scratch in this tutorial. This compares two complete recipes, with different networks, image sizes and numbers of epochs, so it says which one to use and not which difference made it better.
 
 # %%
 #| label: ch3-final-test
@@ -714,12 +720,12 @@ for model, scores, validation_result in (("chapter 3 final", test_scores, final_
 print(pd.DataFrame(FINAL_ROWS).round(2).to_string(index=False))
 
 # %% [markdown]
-# TODO-RESULT: the test accuracies of the two final networks (mean over seeds with the mirror trick, and the ensemble of the 3 seeds as an extra), the difference between validation and test, and the sentence about what the user should choose for a new project.
+# On the test set the pretrained network scores 89.7% (coarse) and 82.3% (fine), against 87.4% and 79.9% for chapter 2's: +2.2 and +2.4 points. Averaging the predictions of the three seeds gives 90.2% and 83.0%, as an extra. The pretrained network's test accuracy is about 0.5 points below its validation accuracy, a small and expected drop: the validation set was used to make the choices, the test set was not.
 
 # %% [markdown]
 # ## THE TABLE OF THE WHOLE BOOK
 #
-# Every final network of the tutorial in one table: chapter 1 and chapter 1.5 are quoted from their chapters (no test is run again), chapters 2 and 3 are computed above. The training time is the seconds per epoch of the final network times its epochs (per run, on the RTX 5080 for chapters 1.5, 2 and 3).
+# Every final network of the tutorial in one table: chapter 1 and chapter 1.5 are quoted from their chapters (no test is run again), chapters 2 and 3 are computed above. The training time is the seconds per epoch of the final network times its epochs, without the compilation (per run, on the RTX 5080 for chapters 1.5, 2 and 3).
 
 # %%
 #| label: ch3-tutorial-table
@@ -753,7 +759,11 @@ print(pd.DataFrame(TUTORIAL_ROWS).set_index("network").to_string())
 print("the tutorial's best network:", "chapter 3 final" if final_decision.keep else "chapter 2 final")
 
 # %% [markdown]
-# TODO-RESULT: what to choose for a new project, in 3 to 5 sentences with the numbers of the table: when borrowed weights are the first thing to try (little data, a similar domain), what they cost (a bigger network, bigger images, more time per epoch but fewer epochs), and when the result may be smaller (24 of the 100 CIFAR-100 fine class names are also ImageNet classes, so the gain can be larger here than on data unlike ImageNet's). Add the preprocessing warning: the input must be prepared as the borrowed weights expect (BGR, 0-255, the channel means removed), or the weights are used on inputs they never saw.
+# For a new project with photographs, borrowed weights are the first thing to try. Here they gave the best accuracy of the tutorial after 10 epochs instead of 100.
+# The minutes in the table count the epochs only. Compiling the network adds about two minutes to every run of this chapter, so a complete run took 3.7 minutes, against 13.1 for chapter 2's network: still 3.5 times faster.
+# The price is a network 5.5 times bigger than chapter 2's, which also has to process enlarged images every time it is used. Where the network must be small, chapter 2's is only 2.4 points behind on the fine labels.
+# The gain can be smaller on images unlike ImageNet's, such as medical scans: 24 of the 100 fine classes of CIFAR-100 have a name that is also an ImageNet class, which makes this example a favourable one.
+# One warning applies everywhere: the images must be prepared exactly as the borrowed weights expect (here BGR order, values from 0 to 255, the ImageNet channel means removed). Nothing fails when they are not; the accuracy is just lower.
 
 # %% [markdown]
 # ## AN EXTRA: 50 IMAGES PER CLASS
@@ -803,7 +813,7 @@ CATALOG = [  # (tool, category, what it does, where tested, result)
     ("Gradual unfreezing (unfreeze layer by layer)", "transfer", "train the top layers first, then deeper ones", "not tested", "beyond this chapter; step 1 then step 2 is its two-stage form"),
     ("Layer-wise learning-rate decay", "transfer", "a smaller rate for each deeper layer", "not tested", "step 4 is its two-group form"),
     ("Other backbones (ResNet-101, EfficientNet, vision transformers)", "network", "a different pretrained network", "not tested", "one backbone keeps the comparison with chapter 2 simple"),
-    ("Pretrained weights on larger images (224)", "data", "the size the weights were trained at", "pilot only", "needs an estimated 14 GB of activations in training mode at 224"),
+    ("Pretrained weights on larger images (224)", "data", "the size the weights were trained at", "pilot only", "about three times the time per epoch; the natural next thing to try"),
     ("Self-supervised or ImageNet-21k weights", "transfer", "other sources of borrowed weights", "not tested", "only the Keras ImageNet-1k weights were used"),
 ]
 catalog_table = pd.DataFrame(CATALOG, columns=["tool", "category", "what it does", "where tested", "result"])
@@ -846,7 +856,11 @@ figure = plot_steps([reference_result] + [e["result"] for e in chain_experiments
 # %% [markdown]
 # ## WHAT WE LEARNED
 #
-# TODO-RESULT: five short lessons, each with its numbers: (1) what the frozen head alone gives; (2) what unfreezing adds and what the learning-rate pilot taught; (3) what batch normalization in training mode did; (4) what the faster head did; (5) pretrained against the control at 10 epochs and the long control at 100, and the final test against chapter 2.
+# 1. **Borrowed features alone go a long way, but not all the way.** A new last layer on a frozen ResNet-50 reached 77.1% (coarse) and 69.1% (fine), about 10 points below chapter 2's network. The size of the images mattered most: 32.1% at 32 pixels, 68.8% at 128.
+# 2. **Fine-tuning every layer was the biggest gain:** +11.7 and +11.5 points. The learning rate decides whether it works: 0.0001 gave 80.2% in the pilot, 0.001 only 68.5%.
+# 3. **Batch normalization with batch statistics made no measurable difference here:** +0.2 points on both label sets, within the noise.
+# 4. **A head that learns 10 times faster than the backbone helped:** +0.7 and +1.5 points.
+# 5. **The gain comes with the weights.** The same network from random weights reached 46.3% and 35.5% in 10 epochs, and 84.3% and 76.0% in 100 (one seed). On the test set the fine-tuned network scored 89.7% and 82.3%, against 87.4% and 79.9% for chapter 2's: the best result of the tutorial.
 
 # %% [markdown]
 # The numbers of this chapter are saved to small CSV files in `book/data/`, which the book pages read.

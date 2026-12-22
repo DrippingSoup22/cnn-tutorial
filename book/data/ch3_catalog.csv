@@ -1,0 +1,13 @@
+tool,category,what it does,where tested,result
+"Frozen backbone, new head",transfer,train only a new last layer on the borrowed features,step 1,start of the chain
+Fine-tuning the whole network,transfer,"every layer trains from the borrowed weights, at a small rate",step 2,used in this example
+Batch normalization with batch statistics,transfer,the backbone uses and updates the statistics of the batches,step 3,not used in this example
+Faster head (discriminative learning rates),transfer,the new layer learns 10 times faster than the backbone,step 4,used in this example
+Control from random weights,comparison,the same network without the borrowed weights,step 5,the borrowed weights add accuracy within 10 epochs
+"Image size 32, 128, 224",data,how large the upscaled image is,step 1 pilot,128 fixed in advance; the pilot is a table
+Mixed precision (bfloat16),speed,"the backbone computes in bfloat16, weights in float32",all experiments,"a speed and memory setting, not judged"
+Gradual unfreezing (unfreeze layer by layer),transfer,"train the top layers first, then deeper ones",not tested,beyond this chapter; step 1 then step 2 is its two-stage form
+Layer-wise learning-rate decay,transfer,a smaller rate for each deeper layer,not tested,step 4 is its two-group form
+"Other backbones (ResNet-101, EfficientNet, vision transformers)",network,a different pretrained network,not tested,one backbone keeps the comparison with chapter 2 simple
+Pretrained weights on larger images (224),data,the size the weights were trained at,pilot only,about three times the time per epoch; the natural next thing to try
+Self-supervised or ImageNet-21k weights,transfer,other sources of borrowed weights,not tested,only the Keras ImageNet-1k weights were used

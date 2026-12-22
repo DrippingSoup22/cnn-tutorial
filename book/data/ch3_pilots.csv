@@ -1,0 +1,11 @@
+tool,candidate,coarse_validation,fine_validation,picked,parameters,seconds_per_epoch
+image_size,32,,32.14,False,23792612,1.81
+image_size,128,,68.78,True,23792612,3.42
+image_size,224,,72.34,False,23792612,8.33
+learning_rate,0.001,,68.48,False,23792612,10.0
+learning_rate,0.0003,,79.96,False,23792612,10.04
+learning_rate,0.0001,,80.24,True,23792612,10.17
+learning_rate,3e-05,,77.14,False,23792612,10.29
+scratch_learning_rate,0.0003,,31.9,True,23792612,11.61
+scratch_learning_rate,0.001,,27.44,False,23792612,11.53
+scratch_learning_rate,0.003,,24.2,False,23792612,11.6

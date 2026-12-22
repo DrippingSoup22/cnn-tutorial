@@ -1,0 +1,11 @@
+model,label_set,tta,validation_mean,validation_std,test_mean,test_std
+chapter 3 final,coarse,True,90.12666666666668,0.11015141094572267,89.66,0.13527749258468877
+chapter 3 final,coarse_ensemble,True,,,90.21000000000001,
+chapter 3 final,fine,True,82.72666666666666,0.05033222956847127,82.26,0.32908965343808894
+chapter 3 final,fine_ensemble,True,,,82.98,
+chapter 3 final,fine_as_coarse,True,,,90.49333333333333,0.27098585448936685
+chapter 2 final,coarse,True,87.53333333333333,0.4309679029038384,87.44333333333333,0.07571877794400167
+chapter 2 final,coarse_ensemble,True,,,88.62,
+chapter 2 final,fine,True,79.74,0.23065125189341268,79.88333333333334,0.16502525059315293
+chapter 2 final,fine_ensemble,True,,,81.78999999999999,
+chapter 2 final,fine_as_coarse,True,,,88.49333333333333,0.15143755588800967
