@@ -374,6 +374,9 @@ print(f"{REFERENCE_NAME}: loaded from the cache, {reference_result.runs[0].param
 
 # %%
 #| label: ch3-harness
+# ResNet-50 at 128 pixels does not fit in memory with the package's 1000 images per prediction batch
+cnn_tutorial.evaluation.PREDICTION_BATCH_SIZE = BATCH_SIZE
+
 experiments = []  # one dict per experiment of the chain: name, part, change, result, settings, builder, used, verdict
 PILOT_LOG = []  # one record per pilot run, for the book's CSV
 PILOT_PICKS = {}
