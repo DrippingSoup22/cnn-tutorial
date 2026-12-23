@@ -108,6 +108,8 @@ book/build.sh        # copies the notebooks to lab/ and renders the book into _b
 The book numbers differ from the lab notebooks: its chapter 1 holds the notebooks `01` (sections 1.1 to 1.4) and `01b`
 (sections 1.5 to 1.10; called "chapter 1.5" in the lab record). Details are in the appendix "Running the code".
 
+The website is the content of `_book/`, pushed to the `gh-pages` branch; it does not update by itself.
+
 ## Tests
 
 ```bash

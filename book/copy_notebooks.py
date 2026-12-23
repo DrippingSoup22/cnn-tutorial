@@ -40,6 +40,7 @@ for path in sorted((root / "chapters").glob("*.ipynb")):
         # drop the notebook's own first line (its H1, "CNN TUTORIAL: ..."): the page title above already names the notebook
         source = "".join(cells[0]["source"])
         if source.startswith("# "):
-            cells[0]["source"] = source.split("\n", 1)[1].lstrip("\n") if "\n" in source else ""
+            rest = source.split("\n", 1)[1].lstrip("\n") if "\n" in source else ""
+            cells[0]["source"] = rest.splitlines(keepends=True)  # a list of lines: Quarto loses the line breaks of a plain string
     notebook["cells"] = [front_matter, title, banner, *cells]
     (root / "lab" / path.name).write_text(json.dumps(notebook, indent=1))
