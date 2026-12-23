@@ -26,6 +26,41 @@ ul.task-list li input[type="checkbox"] {
   margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
   vertical-align: middle;
 }
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
 </style>
 
 
@@ -574,6 +609,58 @@ ul.task-list li input[type="checkbox"] {
 <h2 class="anchored" data-anchor-id="setup">SETUP</h2>
 <p>The setup is the one of chapter 0: Keras 3 on the PyTorch backend, the <code>channels_first</code> image layout, and the backend chosen before Keras is imported. Three environment variables let us run this notebook without editing it: <code>CNN_TUTORIAL_RUNS_DIR</code> (where the runs are saved), <code>CHAPTER1_EPOCHS</code> (the number of epochs, 40 by default) and <code>CHAPTER1_PREFIX</code> (the prefix of the experiment names, <code>01</code> by default). A quick test run sets all three to other values, so it never touches the saved runs that this text describes.</p>
 <div id="f5450dd7" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:33:43.197961Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:33:43.197899Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:33:44.485592Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:33:44.485299Z&quot;}}" data-execution_count="1">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> os</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>os.environ[<span class="st">"KERAS_BACKEND"</span>] <span class="op">=</span> <span class="st">"torch"</span>  <span class="co"># must be set before keras is imported</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> math</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> platform</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> pathlib <span class="im">import</span> Path</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> keras</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>keras.config.set_image_data_format(<span class="st">"channels_first"</span>)</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> torch</span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> torchvision</span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> cnn_tutorial  <span class="co"># sets up the backend too; imported first, it would have done what the lines above do</span></span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> cnn_tutorial.data <span class="im">import</span> (</span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a>    DATA_DIR,</span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a>    build_datasets,</span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a>    build_normalization_layer,</span>
+<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a>    build_training_transform,</span>
+<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a>    compute_channel_mean_and_std,</span>
+<span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a>    load_cifar100,</span>
+<span id="cb1-26"><a href="#cb1-26" aria-hidden="true" tabindex="-1"></a>    split_train_validation,</span>
+<span id="cb1-27"><a href="#cb1-27" aria-hidden="true" tabindex="-1"></a>    standard_cifar_augmentation,</span>
+<span id="cb1-28"><a href="#cb1-28" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb1-29"><a href="#cb1-29" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> cnn_tutorial.evaluation <span class="im">import</span> (</span>
+<span id="cb1-30"><a href="#cb1-30" aria-hidden="true" tabindex="-1"></a>    coarse_accuracy_of_fine_runs,</span>
+<span id="cb1-31"><a href="#cb1-31" aria-hidden="true" tabindex="-1"></a>    decide_keep,</span>
+<span id="cb1-32"><a href="#cb1-32" aria-hidden="true" tabindex="-1"></a>    evaluate_final_model,</span>
+<span id="cb1-33"><a href="#cb1-33" aria-hidden="true" tabindex="-1"></a>    untrained_loss,</span>
+<span id="cb1-34"><a href="#cb1-34" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb1-35"><a href="#cb1-35" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> cnn_tutorial.plotting <span class="im">import</span> plot_steps, plot_training_curves</span>
+<span id="cb1-36"><a href="#cb1-36" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> cnn_tutorial.training <span class="im">import</span> run_experiment</span>
+<span id="cb1-37"><a href="#cb1-37" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-38"><a href="#cb1-38" aria-hidden="true" tabindex="-1"></a>RUNS_DIR <span class="op">=</span> Path(os.environ.get(<span class="st">"CNN_TUTORIAL_RUNS_DIR"</span>, DATA_DIR <span class="op">/</span> <span class="st">"runs"</span>))</span>
+<span id="cb1-39"><a href="#cb1-39" aria-hidden="true" tabindex="-1"></a>EPOCHS <span class="op">=</span> <span class="bu">int</span>(os.environ.get(<span class="st">"CHAPTER1_EPOCHS"</span>, <span class="dv">40</span>))</span>
+<span id="cb1-40"><a href="#cb1-40" aria-hidden="true" tabindex="-1"></a>PREFIX <span class="op">=</span> os.environ.get(<span class="st">"CHAPTER1_PREFIX"</span>, <span class="st">"01"</span>)</span>
+<span id="cb1-41"><a href="#cb1-41" aria-hidden="true" tabindex="-1"></a>BATCH_SIZE <span class="op">=</span> <span class="dv">128</span></span>
+<span id="cb1-42"><a href="#cb1-42" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-43"><a href="#cb1-43" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"GPU:"</span>, torch.cuda.get_device_name(<span class="dv">0</span>) <span class="cf">if</span> torch.cuda.is_available() <span class="cf">else</span> <span class="st">"none, running on the CPU"</span>)</span>
+<span id="cb1-44"><a href="#cb1-44" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"python"</span>, platform.python_version(), <span class="st">"| torch"</span>, torch.__version__, <span class="st">"| keras"</span>, keras.__version__,</span>
+<span id="cb1-45"><a href="#cb1-45" aria-hidden="true" tabindex="-1"></a>      <span class="st">"| torchvision"</span>, torchvision.__version__)</span>
+<span id="cb1-46"><a href="#cb1-46" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"keras backend:"</span>, keras.backend.backend(), <span class="st">"| image data format:"</span>, keras.config.image_data_format())</span>
+<span id="cb1-47"><a href="#cb1-47" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"DATA_DIR:"</span>, DATA_DIR)</span>
+<span id="cb1-48"><a href="#cb1-48" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"RUNS_DIR:"</span>, RUNS_DIR)</span>
+<span id="cb1-49"><a href="#cb1-49" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"EPOCHS: </span><span class="sc">{</span>EPOCHS<span class="sc">}</span><span class="ss"> | experiment prefix: </span><span class="sc">{</span>PREFIX<span class="sc">}</span><span class="ss">"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
 <div class="cell-output cell-output-stdout">
 <pre><code>GPU: NVIDIA GeForce RTX 5080
 python 3.14.4 | torch 2.15.0+cu132 | keras 3.16.0 | torchvision 0.29.2+cu132
@@ -588,6 +675,28 @@ EPOCHS: 40 | experiment prefix: 01</code></pre>
 <h2 class="anchored" data-anchor-id="data">DATA</h2>
 <p>The data is the one of chapter 0: the same stratified split (45,000 training, 5,000 validation and 10,000 test images), the same channel means and standard deviations computed on the training images only, and both label sets, coarse (20 classes) and fine (100 classes). We build every dataset twice, without and with the standard CIFAR augmentation of chapter 0 (a random crop after padding by 4 pixels, and a random horizontal flip). Only the training transform differs: validation and test images are never augmented.</p>
 <div id="7795b800" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:33:44.486583Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:33:44.486443Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:33:45.706232Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:33:45.705934Z&quot;}}" data-execution_count="2">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>cifar <span class="op">=</span> load_cifar100()</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>train_indices, validation_indices <span class="op">=</span> split_train_validation(cifar.train_fine_labels, seed<span class="op">=</span><span class="dv">0</span>)</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>mean, std <span class="op">=</span> compute_channel_mean_and_std(cifar.train_images[train_indices])</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="co"># DATASETS[augmentation][label_type] is the dict with "train", "validation" and "test".</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>DATASETS <span class="op">=</span> {</span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>    augmentation: {</span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>        label_type: build_datasets(</span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>            cifar, label_type, train_indices, validation_indices,</span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>            build_training_transform(standard_cifar_augmentation() <span class="cf">if</span> augmentation <span class="cf">else</span> []))</span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> label_type <span class="kw">in</span> (<span class="st">"coarse"</span>, <span class="st">"fine"</span>)</span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>    }</span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> augmentation <span class="kw">in</span> (<span class="va">False</span>, <span class="va">True</span>)</span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a>STEPS_PER_EPOCH <span class="op">=</span> <span class="bu">len</span>(DATASETS[<span class="va">False</span>][<span class="st">"fine"</span>][<span class="st">"train"</span>]) <span class="op">//</span> BATCH_SIZE  <span class="co"># updates per epoch (the loader drops the last, incomplete batch)</span></span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> label_type, datasets <span class="kw">in</span> DATASETS[<span class="va">False</span>].items():</span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a>    sizes <span class="op">=</span> {name: <span class="bu">len</span>(dataset) <span class="cf">for</span> name, dataset <span class="kw">in</span> datasets.items()}</span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>label_type<span class="sc">:&gt;6}</span><span class="ss">: </span><span class="sc">{</span>datasets[<span class="st">'train'</span>]<span class="sc">.</span>num_classes<span class="sc">}</span><span class="ss"> classes, images per split: </span><span class="sc">{</span>sizes<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"updates per epoch:"</span>, STEPS_PER_EPOCH, <span class="st">"| total updates per run:"</span>, EPOCHS <span class="op">*</span> STEPS_PER_EPOCH)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
 <div class="cell-output cell-output-stdout">
 <pre><code>coarse: 20 classes, images per split: {'train': 45000, 'validation': 5000, 'test': 10000}
   fine: 100 classes, images per split: {'train': 45000, 'validation': 5000, 'test': 10000}
@@ -619,17 +728,155 @@ updates per epoch: 351 | total updates per run: 14040</code></pre>
 <p>A configuration is a plain dictionary: the widths of the blocks, the number of convolutions per block, the head, batch normalization on or off, the dropout rate, the learning rate and its schedule, the augmentation, the label smoothing and the weight decay. <code>BASELINE_CONFIG</code> is the starting network, and a step changes exactly one entry (<code>run_step</code> checks it).</p>
 <p><code>build_cnn</code> is the lesson of this chapter, so we read it once, line by line. It starts with the normalization layer of chapter 0. Then, for each width, it stacks <code>convs_per_stage</code> convolutions (3 x 3 filters, <code>padding="same"</code> so the image keeps its size), each followed by an optional batch normalization and a ReLU, and a max pooling that halves the image by keeping the strongest response in every 2 x 2 window. After the blocks comes the head: <code>Flatten</code> lays all the numbers in one row, or global average pooling averages each channel into one number. Then a dense layer of 128 units, an optional dropout, and the output layer with one softmax unit per class.</p>
 <p>The other factories turn a configuration into what the training harness of chapter 0 expects: the model, the optimizer (Adam, Kingma &amp; Ba 2015, with a constant or cosine learning rate and maybe weight decay) and the loss. <code>run_step</code> changes one entry, trains the 6 runs (3 seeds, 2 label sets), prints the change in parameters, draws the curves with the previous kept experiment’s validation curve in dashed grey, applies the rule and updates the chain.</p>
+<div id="ch1-build-cnn" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:33:45.707094Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:33:45.707016Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:33:45.712104Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:33:45.711827Z&quot;}}" data-execution_count="3">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> build_cnn(num_classes, widths, convs_per_stage, head, batch_norm, dropout_rate, mean, std):</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""A small CNN: normalization, then per width [convolutions, max pooling], a head and two dense layers."""</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>    layers <span class="op">=</span> [keras.Input((<span class="dv">3</span>, <span class="dv">32</span>, <span class="dv">32</span>)), build_normalization_layer(mean, std)]</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> width <span class="kw">in</span> widths:</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(convs_per_stage):</span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>            layers.append(keras.layers.Conv2D(width, <span class="dv">3</span>, padding<span class="op">=</span><span class="st">"same"</span>, use_bias<span class="op">=</span><span class="kw">not</span> batch_norm))</span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> batch_norm:</span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>                layers.append(keras.layers.BatchNormalization(axis<span class="op">=</span><span class="dv">1</span>))  <span class="co"># axis=1: the channels in channels_first</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>            layers.append(keras.layers.ReLU())</span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>        layers.append(keras.layers.MaxPooling2D())</span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>    layers.append(keras.layers.Flatten() <span class="cf">if</span> head <span class="op">==</span> <span class="st">"flatten"</span> <span class="cf">else</span> keras.layers.GlobalAveragePooling2D())</span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a>    layers.append(keras.layers.Dense(<span class="dv">128</span>, activation<span class="op">=</span><span class="st">"relu"</span>))</span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> dropout_rate <span class="op">&gt;</span> <span class="dv">0</span>:</span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a>        layers.append(keras.layers.Dropout(dropout_rate))</span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a>    layers.append(keras.layers.Dense(num_classes, activation<span class="op">=</span><span class="st">"softmax"</span>))</span>
+<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> keras.Sequential(layers)</span>
+<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-19"><a href="#cb5-19" aria-hidden="true" tabindex="-1"></a><span class="co"># A configuration is one dict. A step changes exactly one entry.</span></span>
+<span id="cb5-20"><a href="#cb5-20" aria-hidden="true" tabindex="-1"></a>BASELINE_CONFIG <span class="op">=</span> {</span>
+<span id="cb5-21"><a href="#cb5-21" aria-hidden="true" tabindex="-1"></a>    <span class="st">"widths"</span>: (<span class="dv">16</span>, <span class="dv">32</span>), <span class="st">"convs_per_stage"</span>: <span class="dv">1</span>, <span class="st">"head"</span>: <span class="st">"flatten"</span>, <span class="st">"batch_norm"</span>: <span class="va">False</span>, <span class="st">"dropout_rate"</span>: <span class="fl">0.0</span>,</span>
+<span id="cb5-22"><a href="#cb5-22" aria-hidden="true" tabindex="-1"></a>    <span class="st">"learning_rate"</span>: <span class="fl">1e-3</span>, <span class="st">"schedule"</span>: <span class="st">"constant"</span>, <span class="st">"augmentation"</span>: <span class="va">False</span>, <span class="st">"label_smoothing"</span>: <span class="fl">0.0</span>,</span>
+<span id="cb5-23"><a href="#cb5-23" aria-hidden="true" tabindex="-1"></a>    <span class="st">"weight_decay"</span>: <span class="va">None</span>,</span>
+<span id="cb5-24"><a href="#cb5-24" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb5-25"><a href="#cb5-25" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-26"><a href="#cb5-26" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-27"><a href="#cb5-27" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> model_builder(config):</span>
+<span id="cb5-28"><a href="#cb5-28" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The harness's `build_model` factory (number of classes in, fresh model out) for a configuration."""</span></span>
+<span id="cb5-29"><a href="#cb5-29" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="kw">lambda</span> num_classes: build_cnn(</span>
+<span id="cb5-30"><a href="#cb5-30" aria-hidden="true" tabindex="-1"></a>        num_classes, config[<span class="st">"widths"</span>], config[<span class="st">"convs_per_stage"</span>], config[<span class="st">"head"</span>], config[<span class="st">"batch_norm"</span>],</span>
+<span id="cb5-31"><a href="#cb5-31" aria-hidden="true" tabindex="-1"></a>        config[<span class="st">"dropout_rate"</span>], mean, std)</span>
+<span id="cb5-32"><a href="#cb5-32" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-33"><a href="#cb5-33" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-34"><a href="#cb5-34" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> optimizer_builder(config):</span>
+<span id="cb5-35"><a href="#cb5-35" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The harness's `build_optimizer` factory: Adam with a constant or cosine learning rate, maybe weight decay."""</span></span>
+<span id="cb5-36"><a href="#cb5-36" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> build_optimizer():</span>
+<span id="cb5-37"><a href="#cb5-37" aria-hidden="true" tabindex="-1"></a>        learning_rate <span class="op">=</span> config[<span class="st">"learning_rate"</span>]</span>
+<span id="cb5-38"><a href="#cb5-38" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> config[<span class="st">"schedule"</span>] <span class="op">==</span> <span class="st">"cosine"</span>:</span>
+<span id="cb5-39"><a href="#cb5-39" aria-hidden="true" tabindex="-1"></a>            learning_rate <span class="op">=</span> keras.optimizers.schedules.CosineDecay(</span>
+<span id="cb5-40"><a href="#cb5-40" aria-hidden="true" tabindex="-1"></a>                initial_learning_rate<span class="op">=</span>learning_rate, decay_steps<span class="op">=</span>EPOCHS <span class="op">*</span> STEPS_PER_EPOCH, alpha<span class="op">=</span><span class="fl">0.0</span>)</span>
+<span id="cb5-41"><a href="#cb5-41" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> keras.optimizers.Adam(learning_rate<span class="op">=</span>learning_rate, weight_decay<span class="op">=</span>config[<span class="st">"weight_decay"</span>])</span>
+<span id="cb5-42"><a href="#cb5-42" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> build_optimizer</span>
+<span id="cb5-43"><a href="#cb5-43" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-44"><a href="#cb5-44" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-45"><a href="#cb5-45" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> loss_of(config):</span>
+<span id="cb5-46"><a href="#cb5-46" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Cross-entropy, with label smoothing when the configuration asks for it."""</span></span>
+<span id="cb5-47"><a href="#cb5-47" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> keras.losses.CategoricalCrossentropy(label_smoothing<span class="op">=</span>config[<span class="st">"label_smoothing"</span>])</span>
+<span id="cb5-48"><a href="#cb5-48" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-49"><a href="#cb5-49" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-50"><a href="#cb5-50" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> train_config(name, config, seeds<span class="op">=</span>(<span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">2</span>)):</span>
+<span id="cb5-51"><a href="#cb5-51" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Run (or load from the cache) the experiment `name` for a configuration: all seeds, both label sets."""</span></span>
+<span id="cb5-52"><a href="#cb5-52" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> run_experiment(</span>
+<span id="cb5-53"><a href="#cb5-53" aria-hidden="true" tabindex="-1"></a>        experiment_name<span class="op">=</span>name,</span>
+<span id="cb5-54"><a href="#cb5-54" aria-hidden="true" tabindex="-1"></a>        build_model<span class="op">=</span>model_builder(config),</span>
+<span id="cb5-55"><a href="#cb5-55" aria-hidden="true" tabindex="-1"></a>        build_optimizer<span class="op">=</span>optimizer_builder(config),</span>
+<span id="cb5-56"><a href="#cb5-56" aria-hidden="true" tabindex="-1"></a>        loss<span class="op">=</span>loss_of(config),</span>
+<span id="cb5-57"><a href="#cb5-57" aria-hidden="true" tabindex="-1"></a>        build_callbacks<span class="op">=</span><span class="kw">lambda</span>: [],</span>
+<span id="cb5-58"><a href="#cb5-58" aria-hidden="true" tabindex="-1"></a>        datasets_by_label_type<span class="op">=</span>DATASETS[config[<span class="st">"augmentation"</span>]],</span>
+<span id="cb5-59"><a href="#cb5-59" aria-hidden="true" tabindex="-1"></a>        epochs<span class="op">=</span>EPOCHS,</span>
+<span id="cb5-60"><a href="#cb5-60" aria-hidden="true" tabindex="-1"></a>        seeds<span class="op">=</span>seeds,</span>
+<span id="cb5-61"><a href="#cb5-61" aria-hidden="true" tabindex="-1"></a>        batch_size<span class="op">=</span>BATCH_SIZE,</span>
+<span id="cb5-62"><a href="#cb5-62" aria-hidden="true" tabindex="-1"></a>        runs_dir<span class="op">=</span>RUNS_DIR,</span>
+<span id="cb5-63"><a href="#cb5-63" aria-hidden="true" tabindex="-1"></a>        verbose<span class="op">=</span><span class="dv">0</span>,  <span class="co"># one log line per epoch would add thousands of lines; the table and figure say it all</span></span>
+<span id="cb5-64"><a href="#cb5-64" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb5-65"><a href="#cb5-65" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-66"><a href="#cb5-66" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-67"><a href="#cb5-67" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> print_starting_loss(config):</span>
+<span id="cb5-68"><a href="#cb5-68" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Print the loss of the untrained model next to ln(K), for both label sets."""</span></span>
+<span id="cb5-69"><a href="#cb5-69" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> label_type, datasets <span class="kw">in</span> DATASETS[config[<span class="st">"augmentation"</span>]].items():</span>
+<span id="cb5-70"><a href="#cb5-70" aria-hidden="true" tabindex="-1"></a>        num_classes <span class="op">=</span> datasets[<span class="st">"train"</span>].num_classes</span>
+<span id="cb5-71"><a href="#cb5-71" aria-hidden="true" tabindex="-1"></a>        starting_loss <span class="op">=</span> untrained_loss(model_builder(config), datasets[<span class="st">"validation"</span>], loss_of(config), seed<span class="op">=</span><span class="dv">0</span>)</span>
+<span id="cb5-72"><a href="#cb5-72" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>label_type<span class="sc">:&gt;6}</span><span class="ss">: ln(</span><span class="sc">{</span>num_classes<span class="sc">}</span><span class="ss">) = </span><span class="sc">{</span>math<span class="sc">.</span>log(num_classes)<span class="sc">:.2f}</span><span class="ss"> | loss of the untrained model = </span><span class="sc">{</span>starting_loss<span class="sc">:.2f}</span><span class="ss">"</span>)</span>
+<span id="cb5-73"><a href="#cb5-73" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-74"><a href="#cb5-74" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-75"><a href="#cb5-75" aria-hidden="true" tabindex="-1"></a><span class="co"># State of the chain: the configuration kept so far, its experiment, and one record per step.</span></span>
+<span id="cb5-76"><a href="#cb5-76" aria-hidden="true" tabindex="-1"></a>current_config <span class="op">=</span> <span class="bu">dict</span>(BASELINE_CONFIG)</span>
+<span id="cb5-77"><a href="#cb5-77" aria-hidden="true" tabindex="-1"></a>reference_result <span class="op">=</span> <span class="va">None</span></span>
+<span id="cb5-78"><a href="#cb5-78" aria-hidden="true" tabindex="-1"></a>steps <span class="op">=</span> []  <span class="co"># one dict per step: name, change, result, kept</span></span>
+<span id="cb5-79"><a href="#cb5-79" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-80"><a href="#cb5-80" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-81"><a href="#cb5-81" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> parameter_count(result, label_type<span class="op">=</span><span class="st">"fine"</span>):</span>
+<span id="cb5-82"><a href="#cb5-82" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Trainable and frozen parameters of an experiment's model (all seeds share one architecture)."""</span></span>
+<span id="cb5-83"><a href="#cb5-83" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> result.runs_for(label_type)[<span class="dv">0</span>].parameter_count</span>
+<span id="cb5-84"><a href="#cb5-84" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-85"><a href="#cb5-85" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-86"><a href="#cb5-86" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> steps_table():</span>
+<span id="cb5-87"><a href="#cb5-87" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The steps so far, one row each: validation accuracy (mean ± std over seeds, in percent), size and speed."""</span></span>
+<span id="cb5-88"><a href="#cb5-88" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> percent(result, label_type):</span>
+<span id="cb5-89"><a href="#cb5-89" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="ss">f"</span><span class="sc">{</span><span class="dv">100</span> <span class="op">*</span> result<span class="sc">.</span>mean_validation_accuracy(label_type)<span class="sc">:.1f}</span><span class="ss"> ± </span><span class="sc">{</span><span class="dv">100</span> <span class="op">*</span> result<span class="sc">.</span>std_validation_accuracy(label_type)<span class="sc">:.1f}</span><span class="ss">"</span></span>
+<span id="cb5-90"><a href="#cb5-90" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> pd.DataFrame({</span>
+<span id="cb5-91"><a href="#cb5-91" aria-hidden="true" tabindex="-1"></a>        <span class="st">"step"</span>: [step[<span class="st">"name"</span>] <span class="cf">for</span> step <span class="kw">in</span> steps],</span>
+<span id="cb5-92"><a href="#cb5-92" aria-hidden="true" tabindex="-1"></a>        <span class="st">"change"</span>: [step[<span class="st">"change"</span>] <span class="cf">for</span> step <span class="kw">in</span> steps],</span>
+<span id="cb5-93"><a href="#cb5-93" aria-hidden="true" tabindex="-1"></a>        <span class="st">"coarse val acc %"</span>: [percent(step[<span class="st">"result"</span>], <span class="st">"coarse"</span>) <span class="cf">for</span> step <span class="kw">in</span> steps],</span>
+<span id="cb5-94"><a href="#cb5-94" aria-hidden="true" tabindex="-1"></a>        <span class="st">"fine val acc %"</span>: [percent(step[<span class="st">"result"</span>], <span class="st">"fine"</span>) <span class="cf">for</span> step <span class="kw">in</span> steps],</span>
+<span id="cb5-95"><a href="#cb5-95" aria-hidden="true" tabindex="-1"></a>        <span class="st">"parameters (fine)"</span>: [parameter_count(step[<span class="st">"result"</span>]) <span class="cf">for</span> step <span class="kw">in</span> steps],</span>
+<span id="cb5-96"><a href="#cb5-96" aria-hidden="true" tabindex="-1"></a>        <span class="st">"s/epoch"</span>: [<span class="bu">round</span>(np.mean([run.median_seconds_per_epoch <span class="cf">for</span> run <span class="kw">in</span> step[<span class="st">"result"</span>].runs]), <span class="dv">2</span>) <span class="cf">for</span> step <span class="kw">in</span> steps],</span>
+<span id="cb5-97"><a href="#cb5-97" aria-hidden="true" tabindex="-1"></a>        <span class="st">"kept"</span>: [step[<span class="st">"kept"</span>] <span class="cf">for</span> step <span class="kw">in</span> steps],</span>
+<span id="cb5-98"><a href="#cb5-98" aria-hidden="true" tabindex="-1"></a>    })</span>
+<span id="cb5-99"><a href="#cb5-99" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-100"><a href="#cb5-100" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-101"><a href="#cb5-101" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> run_step(name, change, check_starting_loss<span class="op">=</span><span class="va">False</span>):</span>
+<span id="cb5-102"><a href="#cb5-102" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Change ONE entry of the current configuration, run it, draw it, apply the rule, update the chain."""</span></span>
+<span id="cb5-103"><a href="#cb5-103" aria-hidden="true" tabindex="-1"></a>    <span class="kw">global</span> current_config, reference_result</span>
+<span id="cb5-104"><a href="#cb5-104" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="bu">len</span>(change) <span class="op">==</span> <span class="dv">1</span> <span class="kw">and</span> <span class="bu">all</span>(current_config[key] <span class="op">!=</span> value <span class="cf">for</span> key, value <span class="kw">in</span> change.items()), (</span>
+<span id="cb5-105"><a href="#cb5-105" aria-hidden="true" tabindex="-1"></a>        <span class="ss">f"a step changes exactly one entry of the configuration, got </span><span class="sc">{</span>change<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb5-106"><a href="#cb5-106" aria-hidden="true" tabindex="-1"></a>    new_config <span class="op">=</span> {<span class="op">**</span>current_config, <span class="op">**</span>change}</span>
+<span id="cb5-107"><a href="#cb5-107" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>name<span class="sc">}</span><span class="ss">: change </span><span class="sc">{</span>change<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb5-108"><a href="#cb5-108" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> check_starting_loss:</span>
+<span id="cb5-109"><a href="#cb5-109" aria-hidden="true" tabindex="-1"></a>        print_starting_loss(new_config)</span>
+<span id="cb5-110"><a href="#cb5-110" aria-hidden="true" tabindex="-1"></a>    result <span class="op">=</span> train_config(<span class="ss">f"</span><span class="sc">{</span>PREFIX<span class="sc">}</span><span class="ss">_</span><span class="sc">{</span>name<span class="sc">}</span><span class="ss">"</span>, new_config)</span>
+<span id="cb5-111"><a href="#cb5-111" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"parameters (fine): </span><span class="sc">{</span>parameter_count(reference_result)<span class="sc">:,}</span><span class="ss"> -&gt; </span><span class="sc">{</span>parameter_count(result)<span class="sc">:,}</span><span class="ss"> "</span></span>
+<span id="cb5-112"><a href="#cb5-112" aria-hidden="true" tabindex="-1"></a>          <span class="ss">f"(</span><span class="sc">{</span>parameter_count(result) <span class="op">-</span> parameter_count(reference_result)<span class="sc">:+,}</span><span class="ss">)"</span>)</span>
+<span id="cb5-113"><a href="#cb5-113" aria-hidden="true" tabindex="-1"></a>    figure <span class="op">=</span> plot_training_curves(result, reference<span class="op">=</span>reference_result)</span>
+<span id="cb5-114"><a href="#cb5-114" aria-hidden="true" tabindex="-1"></a>    decision <span class="op">=</span> decide_keep(result, reference_result)</span>
+<span id="cb5-115"><a href="#cb5-115" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(decision.reason)</span>
+<span id="cb5-116"><a href="#cb5-116" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"KEPT"</span> <span class="cf">if</span> decision.keep <span class="cf">else</span> <span class="st">"DROPPED (the next step builds on the unchanged reference)"</span>)</span>
+<span id="cb5-117"><a href="#cb5-117" aria-hidden="true" tabindex="-1"></a>    steps.append({<span class="st">"name"</span>: name, <span class="st">"change"</span>: change, <span class="st">"result"</span>: result, <span class="st">"kept"</span>: decision.keep,</span>
+<span id="cb5-118"><a href="#cb5-118" aria-hidden="true" tabindex="-1"></a>                  <span class="st">"decision"</span>: decision, <span class="st">"reference_name"</span>: reference_result.experiment_name})</span>
+<span id="cb5-119"><a href="#cb5-119" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> decision.keep:</span>
+<span id="cb5-120"><a href="#cb5-120" aria-hidden="true" tabindex="-1"></a>        current_config, reference_result <span class="op">=</span> new_config, result</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+</div>
 </section>
 <section id="step-0-baseline" class="level2">
 <h2 class="anchored" data-anchor-id="step-0-baseline">STEP 0: BASELINE</h2>
 <p>We start from the smallest network that is still a CNN: the normalization layer, two blocks of convolution + ReLU + max pooling (16 and 32 filters), a flatten layer, a dense layer of 128 units and the output layer. It trains with Adam at the Keras default learning rate of 0.001, with no augmentation and no callbacks. Before the run we repeat the check of chapter 0: an untrained network spreads its probability evenly, so its starting loss should be about ln K, that is 3.00 for 20 classes and 4.61 for 100.</p>
 <div id="ch1-starting-loss" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:33:45.712727Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:33:45.712662Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:33:46.786409Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:33:46.786105Z&quot;}}" data-execution_count="4">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>print_starting_loss(current_config)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
 <div class="cell-output cell-output-stdout">
 <pre><code>coarse: ln(20) = 3.00 | loss of the untrained model = 3.05
   fine: ln(100) = 4.61 | loss of the untrained model = 4.64</code></pre>
 </div>
 </div>
 <div id="cell-ch1-step-baseline" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:33:46.787317Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:33:46.787128Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:33:48.635028Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:33:48.634656Z&quot;}}" data-execution_count="5">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>baseline_result <span class="op">=</span> train_config(<span class="ss">f"</span><span class="sc">{</span>PREFIX<span class="sc">}</span><span class="ss">_baseline"</span>, current_config)</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>figure <span class="op">=</span> plot_training_curves(baseline_result)</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>reference_result <span class="op">=</span> baseline_result</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>steps.append({<span class="st">"name"</span>: <span class="st">"baseline"</span>, <span class="st">"change"</span>: <span class="st">"-"</span>, <span class="st">"result"</span>: baseline_result, <span class="st">"kept"</span>: <span class="va">True</span>})</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"parameters (coarse / fine): </span><span class="sc">{</span>parameter_count(baseline_result, <span class="st">'coarse'</span>)<span class="sc">:,}</span><span class="ss"> / </span><span class="sc">{</span>parameter_count(baseline_result)<span class="sc">:,}</span><span class="ss">"</span>)</span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"validation accuracy: coarse </span><span class="sc">{</span><span class="dv">100</span> <span class="op">*</span> baseline_result<span class="sc">.</span>mean_validation_accuracy(<span class="st">'coarse'</span>)<span class="sc">:.1f}</span><span class="ss">%, fine </span><span class="sc">{</span><span class="dv">100</span> <span class="op">*</span> baseline_result<span class="sc">.</span>mean_validation_accuracy(<span class="st">'fine'</span>)<span class="sc">:.1f}</span><span class="ss">% (mean of 3 seeds)"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
 <div class="cell-output cell-output-stdout">
 <pre><code>parameters (coarse / fine): 269,940 / 280,260
 validation accuracy: coarse 43.6%, fine 30.9% (mean of 3 seeds)</code></pre>
@@ -648,6 +895,10 @@ validation accuracy: coarse 43.6%, fine 30.9% (mean of 3 seeds)</code></pre>
 <h2 class="anchored" data-anchor-id="step-1-depth">STEP 1: DEPTH</h2>
 <p>In step 0 the network memorized: training accuracy near 0.96 on the coarse labels, validation stuck below 0.49. The memorizing probably happens in the large dense layer after the flatten. The idea is depth. After each max pooling the image is smaller, so a convolution in a later block looks at a larger part of the original picture. A third block (64 filters) lets the network combine small patterns into larger ones, an edge into a corner into a wheel. It also shrinks the final map to 4 x 4, so the flatten layer hands 1,024 numbers to the dense layer instead of 2,048: the network gets deeper and, at the same time, smaller. The change: <code>widths</code> goes from (16, 32) to (16, 32, 64).</p>
 <div id="cell-ch1-step-depth" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:33:48.635732Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:33:48.635663Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:33:50.578060Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:33:50.577664Z&quot;}}" data-execution_count="6">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb10"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>run_step(<span class="st">"depth"</span>, {<span class="st">"widths"</span>: (<span class="dv">16</span>, <span class="dv">32</span>, <span class="dv">64</span>)})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
 <div class="cell-output cell-output-stdout">
 <pre><code>depth: change {'widths': (16, 32, 64)}
 parameters (fine): 280,260 -&gt; 167,684 (-112,576)
@@ -668,6 +919,10 @@ KEPT</code></pre>
 <h2 class="anchored" data-anchor-id="step-2-global-average-pooling">STEP 2: GLOBAL AVERAGE POOLING</h2>
 <p>After step 1 the validation loss still turns upward after epoch 10. The flatten layer keeps every position of the last map apart, so each of the 1,024 inputs of the dense layer is tied to a place in the image. “This value, at this place” is easy to memorize. Global average pooling (Lin et al.&nbsp;2014) replaces the flatten with the average of each channel over the whole map: 64 channels become 64 numbers. It has no parameters, and it forgets where a pattern was found and keeps how strongly it was found, which is a sensible thing to ignore when we only name the object. Lin et al.&nbsp;used it to remove the dense layers altogether. We are more cautious: we keep the dense layer of 128 units, which now has 64 inputs instead of 1,024. The change: <code>head</code> goes from “flatten” to “gap”. The head changed, so we check the starting loss again.</p>
 <div id="cell-ch1-step-gap" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:33:50.578789Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:33:50.578711Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:33:53.048722Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:33:53.048445Z&quot;}}" data-execution_count="7">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb12"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>run_step(<span class="st">"gap"</span>, {<span class="st">"head"</span>: <span class="st">"gap"</span>}, check_starting_loss<span class="op">=</span><span class="va">True</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
 <div class="cell-output cell-output-stdout">
 <pre><code>gap: change {'head': 'gap'}
 coarse: ln(20) = 3.00 | loss of the untrained model = 3.02
@@ -690,11 +945,25 @@ KEPT</code></pre>
 <h2 class="anchored" data-anchor-id="step-3-batch-normalization">STEP 3: BATCH NORMALIZATION</h2>
 <p>In step 2 the network stopped overfitting but learns slowly: after 40 epochs the training accuracy is only 0.60 and the validation accuracy is still rising. A natural guess is that it needs help to learn faster. Batch normalization (Ioffe &amp; Szegedy 2015) is the usual help. After a convolution, for each channel, it recenters and rescales the values to mean 0 and spread 1, measured on the current batch of images, and then applies a learned scale and shift. The values entering each layer stay in a comfortable range, which usually makes training steadier and faster (why exactly is still discussed: Santurkar et al.&nbsp;2018). We put it after each convolution and before the ReLU. The learned shift replaces the convolution’s bias, so we drop the bias. The check below is about the axis: Keras normalizes the last axis by default, which in our <code>channels_first</code> layout is the image width, not the channels. We pass <code>axis=1</code> and assert it. The change: <code>batch_norm</code> goes from False to True.</p>
 <div id="f7690ae3" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:33:53.049508Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:33:53.049442Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:33:53.059237Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:33:53.058998Z&quot;}}" data-execution_count="8">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb14"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="co"># The check: Keras 3 batch normalization defaults to axis=-1, which under channels_first is the image width.</span></span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a><span class="co"># We build the model of this step and assert that every BatchNormalization layer normalizes axis 1 (the channels).</span></span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>candidate_model <span class="op">=</span> model_builder({<span class="op">**</span>current_config, <span class="st">"batch_norm"</span>: <span class="va">True</span>})(<span class="dv">100</span>)</span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>batch_norm_layers <span class="op">=</span> [layer <span class="cf">for</span> layer <span class="kw">in</span> candidate_model.layers <span class="cf">if</span> <span class="bu">isinstance</span>(layer, keras.layers.BatchNormalization)]</span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> batch_norm_layers <span class="kw">and</span> <span class="bu">all</span>(layer.axis <span class="op">==</span> <span class="dv">1</span> <span class="cf">for</span> layer <span class="kw">in</span> batch_norm_layers)</span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span><span class="bu">len</span>(batch_norm_layers)<span class="sc">}</span><span class="ss"> BatchNormalization layers, all with axis = 1; gamma shapes:"</span>,</span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a>      <span class="bu">sorted</span>({<span class="bu">tuple</span>(layer.gamma.shape) <span class="cf">for</span> layer <span class="kw">in</span> batch_norm_layers}))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
 <div class="cell-output cell-output-stdout">
 <pre><code>3 BatchNormalization layers, all with axis = 1; gamma shapes: [(16,), (32,), (64,)]</code></pre>
 </div>
 </div>
 <div id="cell-ch1-step-batch-norm" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:33:53.059984Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:33:53.059918Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:33:55.055258Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:33:55.054933Z&quot;}}" data-execution_count="9">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb16"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>run_step(<span class="st">"batch_norm"</span>, {<span class="st">"batch_norm"</span>: <span class="va">True</span>})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
 <div class="cell-output cell-output-stdout">
 <pre><code>batch_norm: change {'batch_norm': True}
 parameters (fine): 44,804 -&gt; 45,140 (+336)
@@ -716,6 +985,19 @@ DROPPED (the next step builds on the unchanged reference)</code></pre>
 <p>Batch normalization made the network learn faster, not better. A simpler way to learn faster is a larger learning rate, the size of the step Adam takes at every update. Too small and the training is slow; too large and it overshoots, or diverges. We have used 0.001, the Keras default, since step 0. This step adds no parameters. It only changes how we walk.</p>
 <p>We do not want to run a tuning exercise, so we only look at three values, 0.003, 0.01 and 0.03, with one seed (seed 100, which no experiment uses), on both label sets. This is a rough pilot, not a decision by the rule: it picks the value that we then test properly, with 3 seeds.</p>
 <div id="ch1-lr-pilot" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:33:55.056461Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:33:55.056386Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:33:56.778700Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:33:56.778331Z&quot;}}" data-execution_count="10">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb18"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a>sweep_scores <span class="op">=</span> {}</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> learning_rate <span class="kw">in</span> (<span class="fl">0.003</span>, <span class="fl">0.01</span>, <span class="fl">0.03</span>):</span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>    sweep_config <span class="op">=</span> {<span class="op">**</span>current_config, <span class="st">"learning_rate"</span>: learning_rate}</span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a>    sweep_result <span class="op">=</span> train_config(<span class="ss">f"</span><span class="sc">{</span>PREFIX<span class="sc">}</span><span class="ss">_lr_sweep_</span><span class="sc">{</span>learning_rate<span class="sc">}</span><span class="ss">"</span>, sweep_config, seeds<span class="op">=</span>(<span class="dv">100</span>,))</span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a>    sweep_scores[learning_rate] <span class="op">=</span> (sweep_result.mean_validation_accuracy(<span class="st">"coarse"</span>),</span>
+<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a>                                   sweep_result.mean_validation_accuracy(<span class="st">"fine"</span>))</span>
+<span id="cb18-7"><a href="#cb18-7" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> learning_rate, (coarse, fine) <span class="kw">in</span> sweep_scores.items():</span>
+<span id="cb18-8"><a href="#cb18-8" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"learning rate </span><span class="sc">{</span>learning_rate<span class="sc">}</span><span class="ss">: coarse </span><span class="sc">{</span><span class="dv">100</span> <span class="op">*</span> coarse<span class="sc">:.1f}</span><span class="ss">% | fine </span><span class="sc">{</span><span class="dv">100</span> <span class="op">*</span> fine<span class="sc">:.1f}</span><span class="ss">% | mean </span><span class="sc">{</span><span class="dv">50</span> <span class="op">*</span> (coarse <span class="op">+</span> fine)<span class="sc">:.1f}</span><span class="ss">%"</span>)</span>
+<span id="cb18-9"><a href="#cb18-9" aria-hidden="true" tabindex="-1"></a>picked_learning_rate <span class="op">=</span> <span class="bu">max</span>(sweep_scores, key<span class="op">=</span><span class="kw">lambda</span> learning_rate: <span class="bu">sum</span>(sweep_scores[learning_rate]))</span>
+<span id="cb18-10"><a href="#cb18-10" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"picked learning rate (best mean of coarse and fine):"</span>, picked_learning_rate)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
 <div class="cell-output cell-output-stdout">
 <pre><code>learning rate 0.003: coarse 50.2% | fine 37.8% | mean 44.0%
 learning rate 0.01: coarse 36.7% | fine 21.9% | mean 29.3%
@@ -724,6 +1006,10 @@ picked learning rate (best mean of coarse and fine): 0.003</code></pre>
 </div>
 </div>
 <div id="cell-ch1-step-learning-rate" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:33:56.779530Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:33:56.779451Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:33:58.718128Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:33:58.717863Z&quot;}}" data-execution_count="11">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb20"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a>run_step(<span class="st">"learning_rate"</span>, {<span class="st">"learning_rate"</span>: picked_learning_rate})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
 <div class="cell-output cell-output-stdout">
 <pre><code>learning_rate: change {'learning_rate': 0.003}
 parameters (fine): 44,804 -&gt; 44,804 (+0)
@@ -744,6 +1030,10 @@ DROPPED (the next step builds on the unchanged reference)</code></pre>
 <h2 class="anchored" data-anchor-id="step-5-cosine-schedule">STEP 5: COSINE SCHEDULE</h2>
 <p>With a constant learning rate the steps stay the same size even near the end of the training, when we would like to take small, careful ones. A schedule lowers the rate as the training goes on. The cosine schedule (Loshchilov &amp; Hutter 2017) starts at the peak rate and follows a half cosine down to 0 exactly at the last update: large steps early, tiny steps late. There is no warmup. We use the baseline rate of 0.001 as the peak, since 0.003 was dropped. It adds no parameters either. The change: <code>schedule</code> goes from “constant” to “cosine”.</p>
 <div id="cell-ch1-step-cosine" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:33:58.719223Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:33:58.719139Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:34:00.690595Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:34:00.690216Z&quot;}}" data-execution_count="12">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb22"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a>run_step(<span class="st">"cosine"</span>, {<span class="st">"schedule"</span>: <span class="st">"cosine"</span>})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
 <div class="cell-output cell-output-stdout">
 <pre><code>cosine: change {'schedule': 'cosine'}
 parameters (fine): 44,804 -&gt; 44,804 (+0)
@@ -764,6 +1054,10 @@ DROPPED (the next step builds on the unchanged reference)</code></pre>
 <h2 class="anchored" data-anchor-id="step-6-double-convolutions">STEP 6: DOUBLE CONVOLUTIONS</h2>
 <p>The three failed steps point the same way, to a network held back by how little it can compute, not by how it learns. It reaches only 0.60 training accuracy and 51.9% validation (coarse), so we make it bigger. There are two ways, and we take them one at a time. The first is more convolutions in each block, as in the VGG networks (Simonyan &amp; Zisserman 2015): two 3 x 3 convolutions in a row see the same 5 x 5 patch as one 5 x 5 convolution, with a ReLU in between, so the network can compute more complex patterns with fewer weights. The widths stay the same, and the network now has 6 convolutions instead of 3. The change: <code>convs_per_stage</code> goes from 1 to 2.</p>
 <div id="cell-ch1-step-double-conv" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:34:00.691396Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:34:00.691318Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:34:02.699655Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:34:02.699321Z&quot;}}" data-execution_count="13">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb24"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a>run_step(<span class="st">"double_conv"</span>, {<span class="st">"convs_per_stage"</span>: <span class="dv">2</span>})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
 <div class="cell-output cell-output-stdout">
 <pre><code>double_conv: change {'convs_per_stage': 2}
 parameters (fine): 44,804 -&gt; 93,300 (+48,496)
@@ -784,6 +1078,10 @@ KEPT</code></pre>
 <h2 class="anchored" data-anchor-id="step-7-width">STEP 7: WIDTH</h2>
 <p>The network can still be bigger: at the end it reaches only 0.78 training accuracy on the coarse labels, and validation accuracy was still the best so far, so we keep going on capacity and deal with overfitting if it returns. The second way to add capacity is width. Each convolution has more filters, so it looks for more kinds of patterns at the same time. We double all the widths, from (16, 32, 64) to (32, 64, 128). The weights of a convolution grow with both its input and output channels, so doubling the widths multiplies the convolution weights by about 4. The change: <code>widths</code> goes from (16, 32, 64) to (32, 64, 128).</p>
 <div id="cell-ch1-step-width" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:34:02.700406Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:34:02.700328Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:34:04.732728Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:34:04.732455Z&quot;}}" data-execution_count="14">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb26"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a>run_step(<span class="st">"width"</span>, {<span class="st">"widths"</span>: <span class="bu">tuple</span>(<span class="dv">2</span> <span class="op">*</span> width <span class="cf">for</span> width <span class="kw">in</span> current_config[<span class="st">"widths"</span>])})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
 <div class="cell-output cell-output-stdout">
 <pre><code>width: change {'widths': (32, 64, 128)}
 parameters (fine): 93,300 -&gt; 316,420 (+223,120)
@@ -804,6 +1102,10 @@ KEPT</code></pre>
 <h2 class="anchored" data-anchor-id="step-8-augmentation">STEP 8: AUGMENTATION</h2>
 <p>In step 7 the training accuracy is about 0.96 while the coarse validation accuracy is 0.578, and the validation loss climbs from epoch 13. The network has more capacity than the training set can teach it, so it memorizes. Data augmentation changes what the network sees: every time an image is used, we show a randomly altered copy. We use the standard CIFAR augmentation of chapter 0, a random crop after padding by 4 pixels (the object moves by up to 4 pixels) and a random horizontal flip. The network never sees exactly the same image twice, so it cannot memorize pixels and has to learn what stays the same when the object moves or is mirrored. It adds no parameters, and only the training images are altered: the validation images stay as they are. The change: <code>augmentation</code> goes from False to True.</p>
 <div id="cell-ch1-step-augmentation" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:34:04.733505Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:34:04.733427Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:34:06.792420Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:34:06.792156Z&quot;}}" data-execution_count="15">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb28"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a>run_step(<span class="st">"augmentation"</span>, {<span class="st">"augmentation"</span>: <span class="va">True</span>})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
 <div class="cell-output cell-output-stdout">
 <pre><code>augmentation: change {'augmentation': True}
 parameters (fine): 316,420 -&gt; 316,420 (+0)
@@ -824,6 +1126,10 @@ KEPT</code></pre>
 <h2 class="anchored" data-anchor-id="step-9-label-smoothing">STEP 9: LABEL SMOOTHING</h2>
 <p>After augmentation the training accuracy is still above the validation accuracy (about 0.76 against 0.66, coarse). Cross-entropy rewards a network for pushing the probability of the right class to 1, so the network keeps growing its outputs and becomes very sure, including on training images it has only memorized. Label smoothing (Szegedy et al.&nbsp;2016) asks for a little less: the target for the right class becomes about 0.9 instead of 1, and the remaining 0.1 is shared among all the classes. The network is no longer pushed to be certain, which tends to help it on images it has not seen. It adds no parameters. One warning for the figure: the smoothed loss cannot go down to 0, so from this step on the loss curves are on a different scale from the earlier ones and cannot be compared with the grey curve. The change: <code>label_smoothing</code> goes from 0.0 to 0.1.</p>
 <div id="cell-ch1-step-label-smoothing" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:34:06.793368Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:34:06.793286Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:34:08.838563Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:34:08.838102Z&quot;}}" data-execution_count="16">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb30"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a>run_step(<span class="st">"label_smoothing"</span>, {<span class="st">"label_smoothing"</span>: <span class="fl">0.1</span>})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
 <div class="cell-output cell-output-stdout">
 <pre><code>label_smoothing: change {'label_smoothing': 0.1}
 parameters (fine): 316,420 -&gt; 316,420 (+0)
@@ -844,6 +1150,10 @@ KEPT</code></pre>
 <h2 class="anchored" data-anchor-id="step-10-dropout">STEP 10: DROPOUT</h2>
 <p>Training 0.77, validation 0.67 (coarse, in the previous step): a ten-point gap remains, so we attack it from the head. Dropout (Srivastava et al.&nbsp;2014), the classic regularizer, switches off a random 30% of the units of the dense layer at every training update, and every update chooses different ones. No unit can rely on a particular partner, so the network has to spread what it knows over many units. At evaluation time all the units are on. It adds no parameters. We place it after the dense layer of 128 units, with a rate of 0.3 chosen by us. We check the starting loss once more: dropout is switched off when the model predicts, so it must not change it. The change: <code>dropout_rate</code> goes from 0.0 to 0.3.</p>
 <div id="cell-ch1-step-dropout" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:34:08.839514Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:34:08.839438Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:34:11.392442Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:34:11.392082Z&quot;}}" data-execution_count="17">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb32"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb32-1"><a href="#cb32-1" aria-hidden="true" tabindex="-1"></a>run_step(<span class="st">"dropout"</span>, {<span class="st">"dropout_rate"</span>: <span class="fl">0.3</span>}, check_starting_loss<span class="op">=</span><span class="va">True</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
 <div class="cell-output cell-output-stdout">
 <pre><code>dropout: change {'dropout_rate': 0.3}
 coarse: ln(20) = 3.00 | loss of the untrained model = 3.00
@@ -866,12 +1176,30 @@ DROPPED (the next step builds on the unchanged reference)</code></pre>
 <h2 class="anchored" data-anchor-id="step-11-weight-decay">STEP 11: WEIGHT DECAY</h2>
 <p>Weight decay (Loshchilov &amp; Hutter 2019) keeps the weights small. It shrinks every weight a tiny bit at each update, so large weights survive only if they keep paying for themselves, and the network tends to learn smoother functions. We choose its strength by the total shrink: the cell below picks a value for which the weights would shrink to about 0.37 of their size over the whole run if nothing pushed them back. The reference for this step is the label-smoothing experiment, because dropout was dropped. It adds no parameters. The change: <code>weight_decay</code> goes from None to 0.0712.</p>
 <div id="f126bb27" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:34:11.393341Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:34:11.393225Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:34:11.395064Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:34:11.394903Z&quot;}}" data-execution_count="18">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb34"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb34-1"><a href="#cb34-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Adam's weight decay is decoupled: every update multiplies a weight by (1 - learning_rate * weight_decay), so over</span></span>
+<span id="cb34-2"><a href="#cb34-2" aria-hidden="true" tabindex="-1"></a><span class="co"># the run the weights shrink by about exp(-sum of learning_rate * weight_decay). We choose weight_decay so that</span></span>
+<span id="cb34-3"><a href="#cb34-3" aria-hidden="true" tabindex="-1"></a><span class="co"># the sum is 1 at the peak learning rate (weights shrink to about exp(-1) = 0.37); a cosine schedule averages half</span></span>
+<span id="cb34-4"><a href="#cb34-4" aria-hidden="true" tabindex="-1"></a><span class="co"># the peak, so its sum is about 0.5 (weights shrink to about 0.61).</span></span>
+<span id="cb34-5"><a href="#cb34-5" aria-hidden="true" tabindex="-1"></a>peak_learning_rate <span class="op">=</span> current_config[<span class="st">"learning_rate"</span>]</span>
+<span id="cb34-6"><a href="#cb34-6" aria-hidden="true" tabindex="-1"></a>total_steps <span class="op">=</span> EPOCHS <span class="op">*</span> STEPS_PER_EPOCH</span>
+<span id="cb34-7"><a href="#cb34-7" aria-hidden="true" tabindex="-1"></a>weight_decay <span class="op">=</span> <span class="bu">float</span>(<span class="ss">f"</span><span class="sc">{</span><span class="dv">1</span> <span class="op">/</span> (peak_learning_rate <span class="op">*</span> total_steps)<span class="sc">:.3g}</span><span class="ss">"</span>)  <span class="co"># 3 significant digits keep it readable</span></span>
+<span id="cb34-8"><a href="#cb34-8" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"peak learning rate </span><span class="sc">{</span>peak_learning_rate<span class="sc">}</span><span class="ss"> x </span><span class="sc">{</span>total_steps<span class="sc">}</span><span class="ss"> steps: weight decay = 1 / (lr x steps) = </span><span class="sc">{</span>weight_decay<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb34-9"><a href="#cb34-9" aria-hidden="true" tabindex="-1"></a>average_learning_rate_factor <span class="op">=</span> <span class="fl">0.5</span> <span class="cf">if</span> current_config[<span class="st">"schedule"</span>] <span class="op">==</span> <span class="st">"cosine"</span> <span class="cf">else</span> <span class="fl">1.0</span></span>
+<span id="cb34-10"><a href="#cb34-10" aria-hidden="true" tabindex="-1"></a>total_shrink <span class="op">=</span> math.exp(<span class="op">-</span>average_learning_rate_factor <span class="op">*</span> peak_learning_rate <span class="op">*</span> weight_decay <span class="op">*</span> total_steps)</span>
+<span id="cb34-11"><a href="#cb34-11" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"schedule </span><span class="sc">{</span>current_config[<span class="st">'schedule'</span>]<span class="sc">}</span><span class="ss">: total shrink of the weights over the run is about </span><span class="sc">{</span>total_shrink<span class="sc">:.2f}</span><span class="ss">"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
 <div class="cell-output cell-output-stdout">
 <pre><code>peak learning rate 0.001 x 14040 steps: weight decay = 1 / (lr x steps) = 0.0712
 schedule constant: total shrink of the weights over the run is about 0.37</code></pre>
 </div>
 </div>
 <div id="cell-ch1-step-weight-decay" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:34:11.395717Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:34:11.395663Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:34:13.408821Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:34:13.408547Z&quot;}}" data-execution_count="19">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb36"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb36-1"><a href="#cb36-1" aria-hidden="true" tabindex="-1"></a>run_step(<span class="st">"weight_decay"</span>, {<span class="st">"weight_decay"</span>: weight_decay})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
 <div class="cell-output cell-output-stdout">
 <pre><code>weight_decay: change {'weight_decay': 0.0712}
 parameters (fine): 316,420 -&gt; 316,420 (+0)
@@ -892,6 +1220,38 @@ DROPPED (the next step builds on the unchanged reference)</code></pre>
 <h2 class="anchored" data-anchor-id="the-final-model-on-the-test-set">THE FINAL MODEL ON THE TEST SET</h2>
 <p>The final model is the last configuration we kept: three blocks of two convolutions each with widths (32, 64, 128), global average pooling, a dense layer of 128 units, augmentation and label smoothing of 0.1. It has no batch normalization, no dropout and no weight decay, and trains with a constant learning rate of 0.001. It is already trained (the experiment <code>01_label_smoothing</code>), so there is no retraining. The test set is touched once, here, for the 3 seeds and both label sets. How to read the result: we used the validation set a dozen times to choose, so its score is a little optimistic, and the test score is the honest one. With 5,000 and 10,000 images, the standard error of the difference between the two scores is about 0.9 points at 50%, so differences of a point or less are noise. The table also scores the fine model on the coarse question: each prediction is mapped to its superclass.</p>
 <div id="ch1-final-test" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:34:13.409727Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:34:13.409644Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:34:17.154469Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:34:17.154225Z&quot;}}" data-execution_count="20">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb38"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb38-1"><a href="#cb38-1" aria-hidden="true" tabindex="-1"></a>final_config <span class="op">=</span> current_config</span>
+<span id="cb38-2"><a href="#cb38-2" aria-hidden="true" tabindex="-1"></a>final_build_model <span class="op">=</span> model_builder(final_config)</span>
+<span id="cb38-3"><a href="#cb38-3" aria-hidden="true" tabindex="-1"></a>final_datasets <span class="op">=</span> DATASETS[final_config[<span class="st">"augmentation"</span>]]</span>
+<span id="cb38-4"><a href="#cb38-4" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"final experiment:"</span>, reference_result.experiment_name, <span class="st">"| configuration:"</span>, final_config)</span>
+<span id="cb38-5"><a href="#cb38-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb38-6"><a href="#cb38-6" aria-hidden="true" tabindex="-1"></a>test_scores <span class="op">=</span> evaluate_final_model(</span>
+<span id="cb38-7"><a href="#cb38-7" aria-hidden="true" tabindex="-1"></a>    reference_result, final_build_model, final_datasets, cifar.coarse_label_of_fine_label, RUNS_DIR)</span>
+<span id="cb38-8"><a href="#cb38-8" aria-hidden="true" tabindex="-1"></a>validation_fine_as_coarse <span class="op">=</span> coarse_accuracy_of_fine_runs(</span>
+<span id="cb38-9"><a href="#cb38-9" aria-hidden="true" tabindex="-1"></a>    reference_result, final_build_model, final_datasets[<span class="st">"fine"</span>][<span class="st">"validation"</span>], cifar.coarse_label_of_fine_label, RUNS_DIR)</span>
+<span id="cb38-10"><a href="#cb38-10" aria-hidden="true" tabindex="-1"></a>validation_scores <span class="op">=</span> {</span>
+<span id="cb38-11"><a href="#cb38-11" aria-hidden="true" tabindex="-1"></a>    <span class="st">"coarse"</span>: [run.validation_accuracy <span class="cf">for</span> run <span class="kw">in</span> reference_result.runs_for(<span class="st">"coarse"</span>)],</span>
+<span id="cb38-12"><a href="#cb38-12" aria-hidden="true" tabindex="-1"></a>    <span class="st">"fine"</span>: [run.validation_accuracy <span class="cf">for</span> run <span class="kw">in</span> reference_result.runs_for(<span class="st">"fine"</span>)],</span>
+<span id="cb38-13"><a href="#cb38-13" aria-hidden="true" tabindex="-1"></a>    <span class="st">"fine_as_coarse"</span>: validation_fine_as_coarse,</span>
+<span id="cb38-14"><a href="#cb38-14" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb38-15"><a href="#cb38-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb38-16"><a href="#cb38-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb38-17"><a href="#cb38-17" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> mean_and_std_percent(accuracies):</span>
+<span id="cb38-18"><a href="#cb38-18" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""'mean ± sample std' of accuracies, in percent."""</span></span>
+<span id="cb38-19"><a href="#cb38-19" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="ss">f"</span><span class="sc">{</span><span class="dv">100</span> <span class="op">*</span> np<span class="sc">.</span>mean(accuracies)<span class="sc">:.1f}</span><span class="ss"> ± </span><span class="sc">{</span><span class="dv">100</span> <span class="op">*</span> np<span class="sc">.</span>std(accuracies, ddof<span class="op">=</span><span class="dv">1</span>)<span class="sc">:.1f}</span><span class="ss">"</span></span>
+<span id="cb38-20"><a href="#cb38-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb38-21"><a href="#cb38-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb38-22"><a href="#cb38-22" aria-hidden="true" tabindex="-1"></a>final_table <span class="op">=</span> pd.DataFrame({</span>
+<span id="cb38-23"><a href="#cb38-23" aria-hidden="true" tabindex="-1"></a>    <span class="st">"validation %"</span>: {name: mean_and_std_percent(accuracies) <span class="cf">for</span> name, accuracies <span class="kw">in</span> validation_scores.items()},</span>
+<span id="cb38-24"><a href="#cb38-24" aria-hidden="true" tabindex="-1"></a>    <span class="st">"test %"</span>: {name: mean_and_std_percent(test_scores[name]) <span class="cf">for</span> name <span class="kw">in</span> validation_scores},</span>
+<span id="cb38-25"><a href="#cb38-25" aria-hidden="true" tabindex="-1"></a>})</span>
+<span id="cb38-26"><a href="#cb38-26" aria-hidden="true" tabindex="-1"></a>final_table[<span class="st">"test - validation (points)"</span>] <span class="op">=</span> [</span>
+<span id="cb38-27"><a href="#cb38-27" aria-hidden="true" tabindex="-1"></a>    <span class="bu">round</span>(<span class="dv">100</span> <span class="op">*</span> (np.mean(test_scores[name]) <span class="op">-</span> np.mean(validation_scores[name])), <span class="dv">1</span>) <span class="cf">for</span> name <span class="kw">in</span> validation_scores]</span>
+<span id="cb38-28"><a href="#cb38-28" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"accuracy as mean ± std over 3 seeds (fine_as_coarse: the fine model's prediction mapped to its superclass)"</span>)</span>
+<span id="cb38-29"><a href="#cb38-29" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(final_table.to_string())</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
 <div class="cell-output cell-output-stdout">
 <pre><code>final experiment: 01_label_smoothing | configuration: {'widths': (32, 64, 128), 'convs_per_stage': 2, 'head': 'gap', 'batch_norm': False, 'dropout_rate': 0.0, 'learning_rate': 0.001, 'schedule': 'constant', 'augmentation': True, 'label_smoothing': 0.1, 'weight_decay': None}
 accuracy as mean ± std over 3 seeds (fine_as_coarse: the fine model's prediction mapped to its superclass)
@@ -917,6 +1277,10 @@ fine_as_coarse   67.2 ± 0.2  67.1 ± 0.8                        -0.1</code></pr
 <p>The biggest single jump came from augmentation (+8.5 and +9.6 points), aimed at the overfitting that the width step had just shown. The other large gains came from giving the network more room (and, with global average pooling, fewer weights where they were memorizing). These verdicts come from the saved runs; another GPU could move a borderline one.</p>
 <p>Our network has six convolutions. Far deeper plain stacks, of 20 layers and more, become harder to train as they grow (He et al.&nbsp;2016). In chapter 2 we add residual connections, which let a network go much deeper, and we test them with the same rule. Batch normalization comes back there, inside residual networks, where it is part of the design.</p>
 <div id="ch1-steps-table" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:34:17.155297Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:34:17.155212Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:34:17.157856Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:34:17.157641Z&quot;}}" data-execution_count="21">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb40"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb40-1"><a href="#cb40-1" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(steps_table().to_string())</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
 <div class="cell-output cell-output-stdout">
 <pre><code>               step                     change coarse val acc % fine val acc %  parameters (fine)  s/epoch   kept
 0          baseline                          -       43.6 ± 0.4     30.9 ± 0.4             280260     0.95   True
@@ -934,6 +1298,10 @@ fine_as_coarse   67.2 ± 0.2  67.1 ± 0.8                        -0.1</code></pr
 </div>
 </div>
 <div id="cell-ch1-summary-plot" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:34:17.158356Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:34:17.158288Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:34:17.253487Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:34:17.253196Z&quot;}}" data-execution_count="22">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb42"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb42-1"><a href="#cb42-1" aria-hidden="true" tabindex="-1"></a>figure <span class="op">=</span> plot_steps([step[<span class="st">"result"</span>] <span class="cf">for</span> step <span class="kw">in</span> steps], [step[<span class="st">"kept"</span>] <span class="cf">for</span> step <span class="kw">in</span> steps])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">
@@ -944,6 +1312,36 @@ fine_as_coarse   67.2 ± 0.2  67.1 ± 0.8                        -0.1</code></pr
 </div>
 <p>The numbers of this chapter are saved to small CSV files in <code>book/data/</code>, which the book pages read.</p>
 <div id="ch1-save-results" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:34:17.254310Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:34:17.254237Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:34:17.260732Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:34:17.260496Z&quot;}}" data-execution_count="23">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb43"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb43-1"><a href="#cb43-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> csv</span>
+<span id="cb43-2"><a href="#cb43-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb43-3"><a href="#cb43-3" aria-hidden="true" tabindex="-1"></a>BOOK_DATA <span class="op">=</span> Path(<span class="st">"book/data"</span>) <span class="cf">if</span> Path(<span class="st">"book"</span>).exists() <span class="cf">else</span> Path(<span class="st">"../book/data"</span>)</span>
+<span id="cb43-4"><a href="#cb43-4" aria-hidden="true" tabindex="-1"></a>BOOK_DATA.mkdir(parents<span class="op">=</span><span class="va">True</span>, exist_ok<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb43-5"><a href="#cb43-5" aria-hidden="true" tabindex="-1"></a>step_rows <span class="op">=</span> []</span>
+<span id="cb43-6"><a href="#cb43-6" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> step <span class="kw">in</span> steps:</span>
+<span id="cb43-7"><a href="#cb43-7" aria-hidden="true" tabindex="-1"></a>    row <span class="op">=</span> {<span class="st">"step"</span>: step[<span class="st">"name"</span>], <span class="st">"change"</span>: step[<span class="st">"change"</span>] <span class="cf">if</span> step[<span class="st">"change"</span>] <span class="op">==</span> <span class="st">"-"</span> <span class="cf">else</span> <span class="bu">str</span>(step[<span class="st">"change"</span>]),</span>
+<span id="cb43-8"><a href="#cb43-8" aria-hidden="true" tabindex="-1"></a>           <span class="st">"kept"</span>: step[<span class="st">"kept"</span>], <span class="st">"reference"</span>: step.get(<span class="st">"reference_name"</span>, <span class="st">""</span>)}</span>
+<span id="cb43-9"><a href="#cb43-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> label_type <span class="kw">in</span> (<span class="st">"coarse"</span>, <span class="st">"fine"</span>):</span>
+<span id="cb43-10"><a href="#cb43-10" aria-hidden="true" tabindex="-1"></a>        row[<span class="ss">f"</span><span class="sc">{</span>label_type<span class="sc">}</span><span class="ss">_mean"</span>] <span class="op">=</span> <span class="bu">round</span>(<span class="dv">100</span> <span class="op">*</span> step[<span class="st">"result"</span>].mean_validation_accuracy(label_type), <span class="dv">4</span>)</span>
+<span id="cb43-11"><a href="#cb43-11" aria-hidden="true" tabindex="-1"></a>        row[<span class="ss">f"</span><span class="sc">{</span>label_type<span class="sc">}</span><span class="ss">_std"</span>] <span class="op">=</span> <span class="bu">round</span>(<span class="dv">100</span> <span class="op">*</span> step[<span class="st">"result"</span>].std_validation_accuracy(label_type), <span class="dv">4</span>)</span>
+<span id="cb43-12"><a href="#cb43-12" aria-hidden="true" tabindex="-1"></a>        comparison <span class="op">=</span> step[<span class="st">"decision"</span>].comparisons[label_type] <span class="cf">if</span> <span class="st">"decision"</span> <span class="kw">in</span> step <span class="cf">else</span> <span class="va">None</span></span>
+<span id="cb43-13"><a href="#cb43-13" aria-hidden="true" tabindex="-1"></a>        row[<span class="ss">f"</span><span class="sc">{</span>label_type<span class="sc">}</span><span class="ss">_difference"</span>] <span class="op">=</span> <span class="va">None</span> <span class="cf">if</span> comparison <span class="kw">is</span> <span class="va">None</span> <span class="cf">else</span> <span class="bu">round</span>(<span class="dv">100</span> <span class="op">*</span> comparison.difference, <span class="dv">4</span>)</span>
+<span id="cb43-14"><a href="#cb43-14" aria-hidden="true" tabindex="-1"></a>        row[<span class="ss">f"</span><span class="sc">{</span>label_type<span class="sc">}</span><span class="ss">_threshold"</span>] <span class="op">=</span> <span class="va">None</span> <span class="cf">if</span> comparison <span class="kw">is</span> <span class="va">None</span> <span class="cf">else</span> <span class="bu">round</span>(<span class="dv">100</span> <span class="op">*</span> comparison.threshold, <span class="dv">4</span>)</span>
+<span id="cb43-15"><a href="#cb43-15" aria-hidden="true" tabindex="-1"></a>        row[<span class="ss">f"</span><span class="sc">{</span>label_type<span class="sc">}</span><span class="ss">_verdict"</span>] <span class="op">=</span> <span class="st">""</span> <span class="cf">if</span> comparison <span class="kw">is</span> <span class="va">None</span> <span class="cf">else</span> comparison.verdict</span>
+<span id="cb43-16"><a href="#cb43-16" aria-hidden="true" tabindex="-1"></a>    row[<span class="st">"parameters_coarse"</span>] <span class="op">=</span> parameter_count(step[<span class="st">"result"</span>], <span class="st">"coarse"</span>)</span>
+<span id="cb43-17"><a href="#cb43-17" aria-hidden="true" tabindex="-1"></a>    row[<span class="st">"parameters_fine"</span>] <span class="op">=</span> parameter_count(step[<span class="st">"result"</span>])</span>
+<span id="cb43-18"><a href="#cb43-18" aria-hidden="true" tabindex="-1"></a>    row[<span class="st">"seconds_per_epoch"</span>] <span class="op">=</span> <span class="bu">round</span>(<span class="bu">float</span>(np.mean([run.median_seconds_per_epoch <span class="cf">for</span> run <span class="kw">in</span> step[<span class="st">"result"</span>].runs])), <span class="dv">4</span>)</span>
+<span id="cb43-19"><a href="#cb43-19" aria-hidden="true" tabindex="-1"></a>    row[<span class="st">"experiment"</span>] <span class="op">=</span> step[<span class="st">"result"</span>].experiment_name</span>
+<span id="cb43-20"><a href="#cb43-20" aria-hidden="true" tabindex="-1"></a>    step_rows.append(row)</span>
+<span id="cb43-21"><a href="#cb43-21" aria-hidden="true" tabindex="-1"></a>pd.DataFrame(step_rows).to_csv(BOOK_DATA <span class="op">/</span> <span class="st">"ch1_steps.csv"</span>, index<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb43-22"><a href="#cb43-22" aria-hidden="true" tabindex="-1"></a>final_rows <span class="op">=</span> [{<span class="st">"label_set"</span>: name, <span class="st">"validation_mean"</span>: <span class="bu">round</span>(<span class="dv">100</span> <span class="op">*</span> np.mean(validation_scores[name]), <span class="dv">4</span>),</span>
+<span id="cb43-23"><a href="#cb43-23" aria-hidden="true" tabindex="-1"></a>               <span class="st">"validation_std"</span>: <span class="bu">round</span>(<span class="dv">100</span> <span class="op">*</span> np.std(validation_scores[name], ddof<span class="op">=</span><span class="dv">1</span>), <span class="dv">4</span>),</span>
+<span id="cb43-24"><a href="#cb43-24" aria-hidden="true" tabindex="-1"></a>               <span class="st">"test_mean"</span>: <span class="bu">round</span>(<span class="dv">100</span> <span class="op">*</span> np.mean(test_scores[name]), <span class="dv">4</span>),</span>
+<span id="cb43-25"><a href="#cb43-25" aria-hidden="true" tabindex="-1"></a>               <span class="st">"test_std"</span>: <span class="bu">round</span>(<span class="dv">100</span> <span class="op">*</span> np.std(test_scores[name], ddof<span class="op">=</span><span class="dv">1</span>), <span class="dv">4</span>)} <span class="cf">for</span> name <span class="kw">in</span> validation_scores]</span>
+<span id="cb43-26"><a href="#cb43-26" aria-hidden="true" tabindex="-1"></a>pd.DataFrame(final_rows).to_csv(BOOK_DATA <span class="op">/</span> <span class="st">"ch1_final.csv"</span>, index<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb43-27"><a href="#cb43-27" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"saved"</span>, <span class="bu">sorted</span>(path.name <span class="cf">for</span> path <span class="kw">in</span> BOOK_DATA.glob(<span class="st">"ch1_*.csv"</span>)))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
 <div class="cell-output cell-output-stdout">
 <pre><code>saved ['ch1_final.csv', 'ch1_steps.csv']</code></pre>
 </div>
