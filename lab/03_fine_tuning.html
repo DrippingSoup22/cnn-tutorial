@@ -1,0 +1,1586 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.11.9">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>Notebook 03 · fine-tuning a pretrained network (chapter 3) – Training CNNs, one change at a time</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+</style>
+
+
+<script src="../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../">
+<link href="../book/references.html" rel="next">
+<link href="../lab/02_resnet.html" rel="prev">
+<script src="../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
+<script src="../site_libs/quarto-html/popper.min.js"></script>
+<script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-dark-447e42e69aaa9833c0ba1b986f430b20.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<script src="../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../site_libs/bootstrap/bootstrap-273c79046ea87ce8ac74df161b6f460f.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-dark-4d3a079ed99a2a97b665afb8ee31ab9a.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<script src="../site_libs/quarto-contrib/glightbox/glightbox.min.js"></script>
+<link href="../site_libs/quarto-contrib/glightbox/glightbox.min.css" rel="stylesheet">
+<link href="../site_libs/quarto-contrib/glightbox/lightbox.css" rel="stylesheet">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<style>html{ scroll-behavior: smooth; }</style>
+<meta name="color-scheme" content="light">
+<meta name="claude:search" content="A beginner's illustrated tutorial book on training convolutional neural networks (CNNs) to classify small colour images, CIFAR-100. Each idea is explained with a diagram of the network and a learning curve, followed by the measured result; closed boxes hold the details, code and paper links. Looks like an online textbook with a sidebar, chapters and collapsible sections.">
+
+
+<link rel="stylesheet" href="../book/styles.css">
+</head>
+
+<body class="nav-sidebar floating quarto-dark"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a><script id="quarto-html-before-body" type="application/javascript">
+    const toggleBodyColorMode = (bsSheetEl) => {
+      const mode = bsSheetEl.getAttribute("data-mode");
+      const bodyEl = window.document.querySelector("body");
+      if (mode === "dark") {
+        bodyEl.classList.add("quarto-dark");
+        bodyEl.classList.remove("quarto-light");
+      } else {
+        bodyEl.classList.add("quarto-light");
+        bodyEl.classList.remove("quarto-dark");
+      }
+    }
+    const toggleBodyColorPrimary = () => {
+      const bsSheetEl = window.document.querySelector("link#quarto-bootstrap:not([rel=disabled-stylesheet])");
+      if (bsSheetEl) {
+        toggleBodyColorMode(bsSheetEl);
+      }
+    }
+    const setColorSchemeToggle = (alternate) => {
+      const toggles = window.document.querySelectorAll('.quarto-color-scheme-toggle');
+      for (let i=0; i < toggles.length; i++) {
+        const toggle = toggles[i];
+        if (toggle) {
+          toggle.setAttribute("aria-checked", alternate ? "true" : "false");
+          if (alternate) {
+            toggle.classList.add("alternate");
+          } else {
+            toggle.classList.remove("alternate");
+          }
+        }
+      }
+    };
+    const toggleColorMode = (alternate) => {
+      // Switch the stylesheets
+      const primaryStylesheets = window.document.querySelectorAll('link.quarto-color-scheme:not(.quarto-color-alternate)');
+      const alternateStylesheets = window.document.querySelectorAll('link.quarto-color-scheme.quarto-color-alternate');
+      manageTransitions('#quarto-margin-sidebar .nav-link', false);
+      if (alternate) {
+        // note: dark is layered on light, we don't disable primary!
+        enableStylesheet(alternateStylesheets);
+        for (const sheetNode of alternateStylesheets) {
+          if (sheetNode.id === "quarto-bootstrap") {
+            toggleBodyColorMode(sheetNode);
+          }
+        }
+      } else {
+        disableStylesheet(alternateStylesheets);
+        enableStylesheet(primaryStylesheets)
+        toggleBodyColorPrimary();
+      }
+      manageTransitions('#quarto-margin-sidebar .nav-link', true);
+      // Switch the toggles
+      setColorSchemeToggle(alternate)
+    }
+    // Hack to workaround the fact that safari doesn't
+    // properly recolor the scrollbar when toggling (#1455).
+    // Not run on load: stylesheets are set before first paint there, and
+    // scrolling would undo the scroll to a URL fragment (#14973).
+    // The one pixel nudge keeps the reader where they were.
+    const refreshSafariScrollbar = () => {
+      if (navigator.userAgent.indexOf('Safari') > 0 && navigator.userAgent.indexOf('Chrome') == -1) {
+        manageTransitions("body", false);
+        const scrollY = window.scrollY;
+        window.scrollTo(0, scrollY > 0 ? scrollY - 1 : 1);
+        setTimeout(() => {
+          window.scrollTo(0, scrollY);
+          manageTransitions("body", true);
+        }, 40);
+      }
+    }
+    const disableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        stylesheet.rel = 'disabled-stylesheet';
+      }
+    }
+    const enableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        if(stylesheet.rel !== 'stylesheet') { // for Chrome, which will still FOUC without this check
+          stylesheet.rel = 'stylesheet';
+        }
+      }
+    }
+    const manageTransitions = (selector, allowTransitions) => {
+      const els = window.document.querySelectorAll(selector);
+      for (let i=0; i < els.length; i++) {
+        const el = els[i];
+        if (allowTransitions) {
+          el.classList.remove('notransition');
+        } else {
+          el.classList.add('notransition');
+        }
+      }
+    }
+    const isFileUrl = () => {
+      return window.location.protocol === 'file:';
+    }
+    const hasAlternateSentinel = () => {
+      let styleSentinel = getColorSchemeSentinel();
+      if (styleSentinel !== null) {
+        return styleSentinel === "alternate";
+      } else {
+        return false;
+      }
+    }
+    const setStyleSentinel = (alternate) => {
+      const value = alternate ? "alternate" : "default";
+      if (!isFileUrl()) {
+        window.localStorage.setItem("quarto-color-scheme", value);
+      } else {
+        localAlternateSentinel = value;
+      }
+    }
+    const getColorSchemeSentinel = () => {
+      if (!isFileUrl()) {
+        const storageValue = window.localStorage.getItem("quarto-color-scheme");
+        return storageValue != null ? storageValue : localAlternateSentinel;
+      } else {
+        return localAlternateSentinel;
+      }
+    }
+    const toggleGiscusIfUsed = (isAlternate, darkModeDefault) => {
+      const baseTheme = document.querySelector('#giscus-base-theme')?.value ?? 'light';
+      const alternateTheme = document.querySelector('#giscus-alt-theme')?.value ?? 'dark';
+      let newTheme = '';
+      if(authorPrefersDark) {
+        newTheme = isAlternate ? baseTheme : alternateTheme;
+      } else {
+        newTheme = isAlternate ? alternateTheme : baseTheme;
+      }
+      const changeGiscusTheme = () => {
+        // From: https://github.com/giscus/giscus/issues/336
+        const sendMessage = (message) => {
+          const iframe = document.querySelector('iframe.giscus-frame');
+          if (!iframe) return;
+          iframe.contentWindow.postMessage({ giscus: message }, 'https://giscus.app');
+        }
+        sendMessage({
+          setConfig: {
+            theme: newTheme
+          }
+        });
+      }
+      const isGiscussLoaded = window.document.querySelector('iframe.giscus-frame') !== null;
+      if (isGiscussLoaded) {
+        changeGiscusTheme();
+      }
+    };
+    const authorPrefersDark = true;
+    const darkModeDefault = authorPrefersDark;
+    let localAlternateSentinel = darkModeDefault ? 'alternate' : 'default';
+    // Dark / light mode switch
+    window.quartoToggleColorScheme = () => {
+      // Read the current dark / light value
+      let toAlternate = !hasAlternateSentinel();
+      toggleColorMode(toAlternate);
+      refreshSafariScrollbar();
+      setStyleSentinel(toAlternate);
+      toggleGiscusIfUsed(toAlternate, darkModeDefault);
+      window.dispatchEvent(new Event('resize'));
+    };
+    // Switch to dark mode if need be
+    if (hasAlternateSentinel()) {
+      toggleColorMode(true);
+    } else {
+      toggleColorMode(false);
+    }
+  </script>
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav" aria-label="Toolbar">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../book/appendix-tools.html">Appendices</a></li><li class="breadcrumb-item"><a href="../lab/00_data.html">D · Lab notebooks</a></li><li class="breadcrumb-item"><a href="../lab/03_fine_tuning.html"><span class="chapter-title">Notebook 03 · fine-tuning a pretrained network (chapter 3)</span></a></li></ol></nav>
+        <a class="flex-grow-1" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto" aria-label="Site">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="../">Training CNNs, one change at a time</a> 
+        <div class="sidebar-tools-main">
+  <button type="button" role="switch" aria-checked="false" class="quarto-color-scheme-toggle quarto-navigation-tool  px-1" onclick="window.quartoToggleColorScheme(); return false;" title="Toggle dark mode" aria-label="Toggle dark mode"><i class="bi"></i></button>
+</div>
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../index.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">Home</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a href="../book/c0.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text" id="quarto-sidebar-section-1-label">Chapter 0 · Before the first network</span></a>
+            <button type="button" class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="false" aria-label="Toggle section: Chapter 0 · Before the first network">
+              <i class="bi bi-chevron-right ms-2" aria-hidden="true"></i>
+            </button> 
+      </div>
+      <ul id="quarto-sidebar-section-1" aria-labelledby="quarto-sidebar-section-1-label" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c0-1-learning.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">0.1 How a network learns</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c0-2-cnn.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">0.2 How a CNN sees</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c0-3-data.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">0.3 The data and its preparation</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c0-4-rule.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">0.4 How a change is judged</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a href="../book/c1.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text" id="quarto-sidebar-section-2-label">Chapter 1 · A CNN from scratch</span></a>
+            <button type="button" class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="false" aria-label="Toggle section: Chapter 1 · A CNN from scratch">
+              <i class="bi bi-chevron-right ms-2" aria-hidden="true"></i>
+            </button> 
+      </div>
+      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c1-1-first.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">1.1 The first network</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c1-2-learning.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">1.2 Learning faster?</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c1-3-bigger.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">1.3 A bigger network and augmentation</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c1-4-finish.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">1.4 Finishing the first network</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c1-5-start.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">1.5 Starting again, better</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c1-6-budget.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">1.6 Longer, scheduled, bigger</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c1-7-weights.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">1.7 Weights, optimizer and dropout</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c1-8-data.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">1.8 Changing the data</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c1-9-after.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">1.9 After training</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c1-10-review.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">1.10 Chapter 1 in review</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a href="../book/c2.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text" id="quarto-sidebar-section-3-label">Chapter 2 · Residual networks</span></a>
+            <button type="button" class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="false" aria-label="Toggle section: Chapter 2 · Residual networks">
+              <i class="bi bi-chevron-right ms-2" aria-hidden="true"></i>
+            </button> 
+      </div>
+      <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c2-1-depth.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">2.1 Why depth fails, and the shortcut</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c2-2-build.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">2.2 Building the final network</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c2-3-compare.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">2.3 The comparison</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a href="../book/c3.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text" id="quarto-sidebar-section-4-label">Chapter 3 · Fine-tuning a pretrained network</span></a>
+            <button type="button" class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" aria-controls="quarto-sidebar-section-4" aria-expanded="false" aria-label="Toggle section: Chapter 3 · Fine-tuning a pretrained network">
+              <i class="bi bi-chevron-right ms-2" aria-hidden="true"></i>
+            </button> 
+      </div>
+      <ul id="quarto-sidebar-section-4" aria-labelledby="quarto-sidebar-section-4-label" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c3-1-borrowed.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">3.1 Borrowed weights</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c3-2-fine-tuning.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">3.2 Fine-tuning</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c3-3-weights.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">3.3 Is it the weights?</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" aria-controls="quarto-sidebar-section-5" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-5-label">Appendices</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-5" aria-labelledby="quarto-sidebar-section-5-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/appendix-tools.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">A · Tools at a glance</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/glossary.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">B · Glossary</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/running.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">C · Running the code</span></a>
+  </div>
+</li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" aria-controls="quarto-sidebar-section-6" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-6-label">D · Lab notebooks</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-6" aria-labelledby="quarto-sidebar-section-6-label" class="collapse list-unstyled sidebar-section depth2 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../lab/00_data.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">Notebook 00 · data and tools (chapter 0)</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../lab/01_cnn_from_scratch.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">Notebook 01 · a CNN from scratch (sections 1.1-1.4)</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../lab/01b_training_toolkit.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">Notebook 01b · the training toolkit (sections 1.5-1.10)</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../lab/02_resnet.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">Notebook 02 · residual networks (chapter 2)</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../lab/03_fine_tuning.html" class="sidebar-item-text sidebar-link active"><span class="chapter-title">Notebook 03 · fine-tuning a pretrained network (chapter 3)</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">E · References</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" aria-labelledby="toc-title" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#chapter-3-fine-tuning-a-pretrained-networkchapter-2-ended-with-a-residual-network-trained-from-cifar-100-alone-87.4-coarse-labels-and-79.9-fine-labels-on-the-test-set-with-the-mirror-trick-averaging-the-prediction-of-each-image-and-of-its-mirror-image-tta-in-the-tables.-its-remaining-limit-is-data-45000-small-images-teach-a-network-a-lot-but-not-everything.-this-chapter-asks-how-much-more-a-network-gets-from-weights-that-were-learned-on-1.28-million-photographs-of-imagenet-before-cifar-100-was-ever-seen.the-idea-is-called-transfer-learning.-a-network-trained-on-imagenet-has-learned-edges-textures-parts-of-objects-things-that-any-photograph-contains.-its-weights-are-the-starting-point-of-a-new-network-which-is-then-trained-on-cifar-100-a-little-only-a-new-last-layer-or-fully-every-layer-at-a-small-learning-rate.-the-second-is-called-fine-tuning.-the-network-is-a-resnet-50-he-et-al.-2016-with-the-weights-shipped-with-keras.the-chapter-goes-in-three-parts-each-a-few-steps-of-the-same-chain-as-before-one-change-at-a-time-3-seeds-on-both-label-sets-and-the-rule-decides.1.-section-3.1-borrowed-weights-step-0-the-reference-chapter-2s-network-no-training-here-step-1-only-a-new-head-on-top-of-the-frozen-resnet-502.-section-3.2-fine-tuning-step-2-every-layer-trains-step-3-batch-normalization-uses-the-batch-statistics-again-step-4-the-head-learns-faster-than-the-backbone3.-section-3.3-is-it-the-weights-step-5-the-same-network-from-random-weights-step-6-the-final-test.a-word-on-honesty-the-comparison-with-chapter-2-is-a-comparison-of-recipes-not-of-one-change.-the-two-networks-differ-in-size-23.6-million-parameters-against-4.3-million-image-size-128-pixels-against-32-and-number-of-epochs-10-against-100.-it-answers-which-should-a-new-project-use-not-why-is-one-better.-step-5-is-the-experiment-that-comes-closest-to-why." id="toc-chapter-3-fine-tuning-a-pretrained-networkchapter-2-ended-with-a-residual-network-trained-from-cifar-100-alone-87.4-coarse-labels-and-79.9-fine-labels-on-the-test-set-with-the-mirror-trick-averaging-the-prediction-of-each-image-and-of-its-mirror-image-tta-in-the-tables.-its-remaining-limit-is-data-45000-small-images-teach-a-network-a-lot-but-not-everything.-this-chapter-asks-how-much-more-a-network-gets-from-weights-that-were-learned-on-1.28-million-photographs-of-imagenet-before-cifar-100-was-ever-seen.the-idea-is-called-transfer-learning.-a-network-trained-on-imagenet-has-learned-edges-textures-parts-of-objects-things-that-any-photograph-contains.-its-weights-are-the-starting-point-of-a-new-network-which-is-then-trained-on-cifar-100-a-little-only-a-new-last-layer-or-fully-every-layer-at-a-small-learning-rate.-the-second-is-called-fine-tuning.-the-network-is-a-resnet-50-he-et-al.-2016-with-the-weights-shipped-with-keras.the-chapter-goes-in-three-parts-each-a-few-steps-of-the-same-chain-as-before-one-change-at-a-time-3-seeds-on-both-label-sets-and-the-rule-decides.1.-section-3.1-borrowed-weights-step-0-the-reference-chapter-2s-network-no-training-here-step-1-only-a-new-head-on-top-of-the-frozen-resnet-502.-section-3.2-fine-tuning-step-2-every-layer-trains-step-3-batch-normalization-uses-the-batch-statistics-again-step-4-the-head-learns-faster-than-the-backbone3.-section-3.3-is-it-the-weights-step-5-the-same-network-from-random-weights-step-6-the-final-test.a-word-on-honesty-the-comparison-with-chapter-2-is-a-comparison-of-recipes-not-of-one-change.-the-two-networks-differ-in-size-23.6-million-parameters-against-4.3-million-image-size-128-pixels-against-32-and-number-of-epochs-10-against-100.-it-answers-which-should-a-new-project-use-not-why-is-one-better.-step-5-is-the-experiment-that-comes-closest-to-why." class="nav-link active" data-scroll-target="#chapter-3-fine-tuning-a-pretrained-networkchapter-2-ended-with-a-residual-network-trained-from-cifar-100-alone-87.4-coarse-labels-and-79.9-fine-labels-on-the-test-set-with-the-mirror-trick-averaging-the-prediction-of-each-image-and-of-its-mirror-image-tta-in-the-tables.-its-remaining-limit-is-data-45000-small-images-teach-a-network-a-lot-but-not-everything.-this-chapter-asks-how-much-more-a-network-gets-from-weights-that-were-learned-on-1.28-million-photographs-of-imagenet-before-cifar-100-was-ever-seen.the-idea-is-called-transfer-learning.-a-network-trained-on-imagenet-has-learned-edges-textures-parts-of-objects-things-that-any-photograph-contains.-its-weights-are-the-starting-point-of-a-new-network-which-is-then-trained-on-cifar-100-a-little-only-a-new-last-layer-or-fully-every-layer-at-a-small-learning-rate.-the-second-is-called-fine-tuning.-the-network-is-a-resnet-50-he-et-al.-2016-with-the-weights-shipped-with-keras.the-chapter-goes-in-three-parts-each-a-few-steps-of-the-same-chain-as-before-one-change-at-a-time-3-seeds-on-both-label-sets-and-the-rule-decides.1.-section-3.1-borrowed-weights-step-0-the-reference-chapter-2s-network-no-training-here-step-1-only-a-new-head-on-top-of-the-frozen-resnet-502.-section-3.2-fine-tuning-step-2-every-layer-trains-step-3-batch-normalization-uses-the-batch-statistics-again-step-4-the-head-learns-faster-than-the-backbone3.-section-3.3-is-it-the-weights-step-5-the-same-network-from-random-weights-step-6-the-final-test.a-word-on-honesty-the-comparison-with-chapter-2-is-a-comparison-of-recipes-not-of-one-change.-the-two-networks-differ-in-size-23.6-million-parameters-against-4.3-million-image-size-128-pixels-against-32-and-number-of-epochs-10-against-100.-it-answers-which-should-a-new-project-use-not-why-is-one-better.-step-5-is-the-experiment-that-comes-closest-to-why.">CHAPTER 3: FINE-TUNING A PRETRAINED NETWORKChapter 2 ended with a residual network trained from CIFAR-100 alone: 87.4% (coarse labels) and 79.9% (fine labels) on the test set with the mirror trick (averaging the prediction of each image and of its mirror image, “TTA” in the tables). Its remaining limit is data: 45,000 small images teach a network a lot, but not everything. This chapter asks how much more a network gets from weights that were learned on 1.28 million photographs of ImageNet before CIFAR-100 was ever seen.The idea is called transfer learning. A network trained on ImageNet has learned edges, textures, parts of objects: things that any photograph contains. Its weights are the starting point of a new network, which is then trained on CIFAR-100, a little (only a new last layer) or fully (every layer, at a small learning rate). The second is called fine-tuning. The network is a ResNet-50 (He et al., 2016) with the weights shipped with Keras.The chapter goes in three parts, each a few steps of the same chain as before: one change at a time, 3 seeds on both label sets, and the rule decides.1. Section 3.1, borrowed weights: step 0, the reference (chapter 2’s network, no training here); step 1, only a new head on top of the frozen ResNet-50;2. Section 3.2, fine-tuning: step 2, every layer trains; step 3, batch normalization uses the batch statistics again; step 4, the head learns faster than the backbone;3. Section 3.3, is it the weights?: step 5, the same network from random weights; step 6, the final test.A word on honesty: the comparison with chapter 2 is a comparison of recipes, not of one change. The two networks differ in size (23.6 million parameters against 4.3 million), image size (128 pixels against 32) and number of epochs (10 against 100). It answers “which should a new project use?”, not “why is one better?”. Step 5 is the experiment that comes closest to “why”.</a></li>
+  <li><a href="#setup" id="toc-setup" class="nav-link" data-scroll-target="#setup">SETUP</a></li>
+  <li><a href="#data" id="toc-data" class="nav-link" data-scroll-target="#data">DATA</a></li>
+  <li><a href="#the-plan-and-the-rules" id="toc-the-plan-and-the-rules" class="nav-link" data-scroll-target="#the-plan-and-the-rules">THE PLAN AND THE RULES</a></li>
+  <li><a href="#the-recipe-and-the-factories" id="toc-the-recipe-and-the-factories" class="nav-link" data-scroll-target="#the-recipe-and-the-factories">THE RECIPE AND THE FACTORIES</a></li>
+  <li><a href="#the-network" id="toc-the-network" class="nav-link" data-scroll-target="#the-network">THE NETWORK</a></li>
+  <li><a href="#step-0-the-reference-chapter-2s-final-network" id="toc-step-0-the-reference-chapter-2s-final-network" class="nav-link" data-scroll-target="#step-0-the-reference-chapter-2s-final-network">STEP 0: THE REFERENCE, CHAPTER 2’S FINAL NETWORK</a></li>
+  <li><a href="#the-bookkeeping" id="toc-the-bookkeeping" class="nav-link" data-scroll-target="#the-bookkeeping">THE BOOKKEEPING</a></li>
+  <li><a href="#section-3.1-borrowed-weights" id="toc-section-3.1-borrowed-weights" class="nav-link" data-scroll-target="#section-3.1-borrowed-weights">SECTION 3.1: BORROWED WEIGHTS</a>
+  <ul class="collapse">
+  <li><a href="#step-1-a-new-head-on-the-frozen-resnet-50" id="toc-step-1-a-new-head-on-the-frozen-resnet-50" class="nav-link" data-scroll-target="#step-1-a-new-head-on-the-frozen-resnet-50">STEP 1: A NEW HEAD ON THE FROZEN RESNET-50</a>
+  <ul class="collapse">
+  <li><a href="#pilot-the-image-size" id="toc-pilot-the-image-size" class="nav-link" data-scroll-target="#pilot-the-image-size">Pilot: the image size</a></li>
+  </ul></li>
+  </ul></li>
+  <li><a href="#section-3.2-fine-tuning" id="toc-section-3.2-fine-tuning" class="nav-link" data-scroll-target="#section-3.2-fine-tuning">SECTION 3.2: FINE-TUNING</a>
+  <ul class="collapse">
+  <li><a href="#step-2-unfreeze-the-backbone" id="toc-step-2-unfreeze-the-backbone" class="nav-link" data-scroll-target="#step-2-unfreeze-the-backbone">STEP 2: UNFREEZE THE BACKBONE</a></li>
+  <li><a href="#step-3-let-batch-normalization-use-the-batch-statistics" id="toc-step-3-let-batch-normalization-use-the-batch-statistics" class="nav-link" data-scroll-target="#step-3-let-batch-normalization-use-the-batch-statistics">STEP 3: LET BATCH NORMALIZATION USE THE BATCH STATISTICS</a></li>
+  <li><a href="#step-4-the-head-learns-faster-than-the-backbone" id="toc-step-4-the-head-learns-faster-than-the-backbone" class="nav-link" data-scroll-target="#step-4-the-head-learns-faster-than-the-backbone">STEP 4: THE HEAD LEARNS FASTER THAN THE BACKBONE</a></li>
+  </ul></li>
+  <li><a href="#section-3.3-is-it-the-weights" id="toc-section-3.3-is-it-the-weights" class="nav-link" data-scroll-target="#section-3.3-is-it-the-weights">SECTION 3.3: IS IT THE WEIGHTS?</a>
+  <ul class="collapse">
+  <li><a href="#step-5-the-control-the-same-network-from-random-weights" id="toc-step-5-the-control-the-same-network-from-random-weights" class="nav-link" data-scroll-target="#step-5-the-control-the-same-network-from-random-weights">STEP 5: THE CONTROL, THE SAME NETWORK FROM RANDOM WEIGHTS</a>
+  <ul class="collapse">
+  <li><a href="#two-long-controls-do-the-weights-add-accuracy-or-only-save-time" id="toc-two-long-controls-do-the-weights-add-accuracy-or-only-save-time" class="nav-link" data-scroll-target="#two-long-controls-do-the-weights-add-accuracy-or-only-save-time">Two long controls: do the weights add accuracy, or only save time?</a></li>
+  </ul></li>
+  </ul></li>
+  <li><a href="#step-6-the-final-test" id="toc-step-6-the-final-test" class="nav-link" data-scroll-target="#step-6-the-final-test">STEP 6: THE FINAL TEST</a>
+  <ul class="collapse">
+  <li><a href="#the-table-of-the-whole-book" id="toc-the-table-of-the-whole-book" class="nav-link" data-scroll-target="#the-table-of-the-whole-book">THE TABLE OF THE WHOLE BOOK</a></li>
+  <li><a href="#an-extra-50-images-per-class" id="toc-an-extra-50-images-per-class" class="nav-link" data-scroll-target="#an-extra-50-images-per-class">AN EXTRA: 50 IMAGES PER CLASS</a></li>
+  <li><a href="#the-catalog" id="toc-the-catalog" class="nav-link" data-scroll-target="#the-catalog">THE CATALOG</a></li>
+  <li><a href="#summary" id="toc-summary" class="nav-link" data-scroll-target="#summary">SUMMARY</a></li>
+  <li><a href="#what-we-learned" id="toc-what-we-learned" class="nav-link" data-scroll-target="#what-we-learned">WHAT WE LEARNED</a></li>
+  </ul></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content" tabindex="-1">
+
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../book/appendix-tools.html">Appendices</a></li><li class="breadcrumb-item"><a href="../lab/00_data.html">D · Lab notebooks</a></li><li class="breadcrumb-item"><a href="../lab/03_fine_tuning.html"><span class="chapter-title">Notebook 03 · fine-tuning a pretrained network (chapter 3)</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title">Notebook 03 · fine-tuning a pretrained network (chapter 3)</h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<blockquote class="blockquote">
+<p><strong>Raw lab record: not part of the reading path.</strong> The text keeps the first person of the working notebook; its step numbers are the notebook’s own. The book text for this notebook: <a href="../book/c3.html">chapter 3</a>.</p>
+</blockquote>
+<section id="chapter-3-fine-tuning-a-pretrained-networkchapter-2-ended-with-a-residual-network-trained-from-cifar-100-alone-87.4-coarse-labels-and-79.9-fine-labels-on-the-test-set-with-the-mirror-trick-averaging-the-prediction-of-each-image-and-of-its-mirror-image-tta-in-the-tables.-its-remaining-limit-is-data-45000-small-images-teach-a-network-a-lot-but-not-everything.-this-chapter-asks-how-much-more-a-network-gets-from-weights-that-were-learned-on-1.28-million-photographs-of-imagenet-before-cifar-100-was-ever-seen.the-idea-is-called-transfer-learning.-a-network-trained-on-imagenet-has-learned-edges-textures-parts-of-objects-things-that-any-photograph-contains.-its-weights-are-the-starting-point-of-a-new-network-which-is-then-trained-on-cifar-100-a-little-only-a-new-last-layer-or-fully-every-layer-at-a-small-learning-rate.-the-second-is-called-fine-tuning.-the-network-is-a-resnet-50-he-et-al.-2016-with-the-weights-shipped-with-keras.the-chapter-goes-in-three-parts-each-a-few-steps-of-the-same-chain-as-before-one-change-at-a-time-3-seeds-on-both-label-sets-and-the-rule-decides.1.-section-3.1-borrowed-weights-step-0-the-reference-chapter-2s-network-no-training-here-step-1-only-a-new-head-on-top-of-the-frozen-resnet-502.-section-3.2-fine-tuning-step-2-every-layer-trains-step-3-batch-normalization-uses-the-batch-statistics-again-step-4-the-head-learns-faster-than-the-backbone3.-section-3.3-is-it-the-weights-step-5-the-same-network-from-random-weights-step-6-the-final-test.a-word-on-honesty-the-comparison-with-chapter-2-is-a-comparison-of-recipes-not-of-one-change.-the-two-networks-differ-in-size-23.6-million-parameters-against-4.3-million-image-size-128-pixels-against-32-and-number-of-epochs-10-against-100.-it-answers-which-should-a-new-project-use-not-why-is-one-better.-step-5-is-the-experiment-that-comes-closest-to-why." class="level2">
+<h2 class="anchored" data-anchor-id="chapter-3-fine-tuning-a-pretrained-networkchapter-2-ended-with-a-residual-network-trained-from-cifar-100-alone-87.4-coarse-labels-and-79.9-fine-labels-on-the-test-set-with-the-mirror-trick-averaging-the-prediction-of-each-image-and-of-its-mirror-image-tta-in-the-tables.-its-remaining-limit-is-data-45000-small-images-teach-a-network-a-lot-but-not-everything.-this-chapter-asks-how-much-more-a-network-gets-from-weights-that-were-learned-on-1.28-million-photographs-of-imagenet-before-cifar-100-was-ever-seen.the-idea-is-called-transfer-learning.-a-network-trained-on-imagenet-has-learned-edges-textures-parts-of-objects-things-that-any-photograph-contains.-its-weights-are-the-starting-point-of-a-new-network-which-is-then-trained-on-cifar-100-a-little-only-a-new-last-layer-or-fully-every-layer-at-a-small-learning-rate.-the-second-is-called-fine-tuning.-the-network-is-a-resnet-50-he-et-al.-2016-with-the-weights-shipped-with-keras.the-chapter-goes-in-three-parts-each-a-few-steps-of-the-same-chain-as-before-one-change-at-a-time-3-seeds-on-both-label-sets-and-the-rule-decides.1.-section-3.1-borrowed-weights-step-0-the-reference-chapter-2s-network-no-training-here-step-1-only-a-new-head-on-top-of-the-frozen-resnet-502.-section-3.2-fine-tuning-step-2-every-layer-trains-step-3-batch-normalization-uses-the-batch-statistics-again-step-4-the-head-learns-faster-than-the-backbone3.-section-3.3-is-it-the-weights-step-5-the-same-network-from-random-weights-step-6-the-final-test.a-word-on-honesty-the-comparison-with-chapter-2-is-a-comparison-of-recipes-not-of-one-change.-the-two-networks-differ-in-size-23.6-million-parameters-against-4.3-million-image-size-128-pixels-against-32-and-number-of-epochs-10-against-100.-it-answers-which-should-a-new-project-use-not-why-is-one-better.-step-5-is-the-experiment-that-comes-closest-to-why.">CHAPTER 3: FINE-TUNING A PRETRAINED NETWORKChapter 2 ended with a residual network trained from CIFAR-100 alone: 87.4% (coarse labels) and 79.9% (fine labels) on the test set with the mirror trick (averaging the prediction of each image and of its mirror image, “TTA” in the tables). Its remaining limit is data: 45,000 small images teach a network a lot, but not everything. This chapter asks how much more a network gets from weights that were learned on 1.28 million photographs of ImageNet before CIFAR-100 was ever seen.The idea is called transfer learning. A network trained on ImageNet has learned edges, textures, parts of objects: things that any photograph contains. Its weights are the starting point of a new network, which is then trained on CIFAR-100, a little (only a new last layer) or fully (every layer, at a small learning rate). The second is called fine-tuning. The network is a ResNet-50 (He et al., 2016) with the weights shipped with Keras.The chapter goes in three parts, each a few steps of the same chain as before: one change at a time, 3 seeds on both label sets, and the rule decides.1. Section 3.1, borrowed weights: step 0, the reference (chapter 2’s network, no training here); step 1, only a new head on top of the frozen ResNet-50;2. Section 3.2, fine-tuning: step 2, every layer trains; step 3, batch normalization uses the batch statistics again; step 4, the head learns faster than the backbone;3. Section 3.3, is it the weights?: step 5, the same network from random weights; step 6, the final test.A word on honesty: the comparison with chapter 2 is a comparison of recipes, not of one change. The two networks differ in size (23.6 million parameters against 4.3 million), image size (128 pixels against 32) and number of epochs (10 against 100). It answers “which should a new project use?”, not “why is one better?”. Step 5 is the experiment that comes closest to “why”.</h2>
+</section>
+<section id="setup" class="level2">
+<h2 class="anchored" data-anchor-id="setup">SETUP</h2>
+<p>The setup is that of the earlier chapters: Keras 3 on the PyTorch backend, <code>channels_first</code> images, the backend chosen before Keras is imported. Environment variables let the notebook run without editing it. They set the runs folder, the experiment prefix (<code>03</code>), the number of epochs (10), the numeric precision, compiled or eager training, and the sizes of a quick test run (a “smoke run” on a few images, used to check that the whole chapter runs; it must use its own runs folder). Two things are new. The numeric precision is bfloat16 for the backbone (the “mixed” policy of Keras: the weights stay in float32, the arithmetic of the convolutions is done in bfloat16), because a ResNet-50 on 128-pixel images is much bigger than anything so far. The resizing, the preprocessing and the head stay in float32. And the weights come from outside, so the experiment’s definition cannot see them: their source is part of the model’s name, and every experiment of the chapter has its own name.</p>
+<div id="ch3-setup" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-22T17:44:03.303008Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-22T17:44:03.302924Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-22T17:44:04.631069Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-22T17:44:04.630767Z&quot;}}" data-execution_count="1">
+<div class="cell-output cell-output-stdout">
+<pre><code>GPU: NVIDIA GeForce RTX 5080
+python 3.14.4 | torch 2.15.0+cu132 | keras 3.16.0 | torchvision 0.29.2+cu132
+keras backend: torch | image data format: channels_first
+DATA_DIR: /home/drippingsoup/data/cnn-tutorial
+RUNS_DIR: /home/drippingsoup/data/cnn-tutorial/runs
+experiment prefix: 03 | epochs: 10 (long controls 100) | warmup: 1 | image size: 128 | precision: mixed_bfloat16 | compiled training: True | seeds: (0, 1, 2)</code></pre>
+</div>
+</div>
+</section>
+<section id="data" class="level2">
+<h2 class="anchored" data-anchor-id="data">DATA</h2>
+<p>The data and the training pipeline are those of chapter 2: the same stratified split (45,000 training, 5,000 validation and 10,000 test images), the same channel statistics (used by chapter 2’s network; this chapter’s network applies ImageNet’s own), both label sets, and the same augmentation, a random crop and flip, then TrivialAugment, then Cutout of 16. The loaders keep the images at 32 x 32 in [0, 1]: the model upscales them and applies the preprocessing the borrowed weights expect, so the same loaders serve every image size. Chapter 2’s network is loaded from the cache in step 0, and a cache hit needs the very same data, so the full datasets are kept for it even in a smoke run.</p>
+<div id="ch3-data" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-22T17:44:04.632184Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-22T17:44:04.632010Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-22T17:44:07.388073Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-22T17:44:07.387655Z&quot;}}" data-execution_count="2">
+<div class="cell-output cell-output-stdout">
+<pre><code>coarse: 20 classes, images per split: {'train': 45000, 'validation': 5000, 'test': 10000}
+  fine: 100 classes, images per split: {'train': 45000, 'validation': 5000, 'test': 10000}
+updates per epoch: 351 | total updates per run: 3510</code></pre>
+</div>
+</div>
+</section>
+<section id="the-plan-and-the-rules" class="level2">
+<h2 class="anchored" data-anchor-id="the-plan-and-the-rules">THE PLAN AND THE RULES</h2>
+<p>The rules are those of chapters 0 to 2. Every experiment trains 3 seeds on both label sets, coarse (20 classes) and fine (100 classes). A change is used in the example if it is better than the noise (two pooled standard deviations) on at least one label set and worse on none. “Not used in this example” means that it did not improve the result here, not that the tool is bad. A pilot (one seed, fine labels only) picks the value of a knob; it is a rough choice, and the 3-seed experiment that follows decides. Four things are fixed here, before any result. 1. The recipe is chapter 2’s, except where the borrowed weights force a change: Adam with a cosine schedule and 1 epoch of warmup (not 5: there are only 10 epochs), decoupled weight decay with one small total shrink of S = 0.05 for every 10-epoch run (chapter 2’s S = 10 would shrink the weights to a fraction of 0.00005 of their size and erase what was borrowed), label smoothing 0.1, batch 128, the same augmentation. The number of epochs is 10. 2. The image size is 128 pixels for every main experiment (the final feature map is 4 x 4). Only step 1 has a pilot of the size (32, 128 and 224), a table and not a decision: 224 pixels is the size the weights were trained at, but every epoch would take about three times longer, and without compilation the network would not fit in the 16 GB of the graphics card (an estimate). With compiled training it probably would, so 224 pixels is a good next thing to try, not tested here. 3. Step 1 uses a learning rate of 0.001 for the new head. Step 2 has a pilot of one rate for the whole network (0.001, 0.0003, 0.0001, 0.00003), and steps 3 and 4 use its pick. Step 4 gives the head 10 times the backbone’s rate. 4. The readings are fixed in advance. After step 5, if the pretrained network (step 4’s chain) is used against the control, we say that the borrowed weights add accuracy within 10 epochs. If the control is worse than the pretrained network on neither label set and better on one, the borrowed weights did not help here. If the two are the same, the weights are not shown to help. The claim is limited to 10 epochs; the two long runs say what happens with 100. The chain is 1, 2, 3, 4: each step is compared with the last result that was used, and step 1 is the start of the chain. If step 3 is not used, step 4 builds on step 2.</p>
+</section>
+<section id="the-recipe-and-the-factories" class="level2">
+<h2 class="anchored" data-anchor-id="the-recipe-and-the-factories">THE RECIPE AND THE FACTORIES</h2>
+<p>One experiment is a dictionary of settings: the image size, whether the weights are pretrained, the backbone’s mode (“frozen”, “inference” or “training”, explained at step 1 and step 3), the learning rate and the head’s speed-up. A step changes exactly one setting; <code>one_key_change</code> asserts it (a pilot-picked learning rate may come along with its step, which is declared). The model is built from the first three, the optimizer from the last two. The weight decay is set from the total shrink as in chapter 2, <code>wd = S / (sum of the learning rate over all updates)</code>, separately for the backbone and the head when their rates differ, so each part shrinks by the same exp(-S). The schedule is a linear warmup and a cosine decay to 0.</p>
+</section>
+<section id="the-network" class="level2">
+<h2 class="anchored" data-anchor-id="the-network">THE NETWORK</h2>
+<p>The model, from the package (<code>cnn_tutorial/transfer.py</code>): the 32 x 32 image in [0, 1] is resized to the working size (bilinear, float32), converted to what the ResNet-50 weights expect (BGR order, pixels 0-255, the ImageNet channel means subtracted; Keras calls it the “caffe” mode), passed through the ResNet-50 without its top, averaged over the final feature map (global average pooling) and sent to one Dense softmax layer, the head. The backbone has 23,587,712 parameters and 53 batch normalization layers; the head has 2,048 x K + K for K classes. Three modes of the backbone are tested: - <code>frozen</code>: the backbone does not train; its batch normalization uses the statistics stored in the weights (it is in inference mode); - <code>inference</code>: the backbone trains, but batch normalization still uses the stored statistics, fixed. Gamma and beta, the scale and shift that batch normalization learns, still train. This is <code>backbone(x, training=False)</code> in Keras; - <code>training</code>: the backbone trains and batch normalization uses, and updates, the statistics of each batch, as in every network of the earlier chapters. The check below prints the parameters of each mode and asserts the two facts the chapter depends on: the preprocessing equals Keras’s own, and a frozen backbone leaves only the head trainable.</p>
+<div id="ch3-network" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-22T17:44:07.392907Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-22T17:44:07.392848Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-22T17:44:10.611026Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-22T17:44:10.610584Z&quot;}}" data-execution_count="4">
+<div class="cell-output cell-output-stdout">
+<pre><code>           trainable, 100 classes  not trainable  trainable, 20 classes
+frozen                     204900       23587712                  40980
+inference                23739492          53120               23575572
+training                 23739492          53120               23575572
+the preprocessing equals keras.applications.resnet.preprocess_input; precision of the backbone: mixed_bfloat16</code></pre>
+</div>
+</div>
+</section>
+<section id="step-0-the-reference-chapter-2s-final-network" class="level2">
+<h2 class="anchored" data-anchor-id="step-0-the-reference-chapter-2s-final-network">STEP 0: THE REFERENCE, CHAPTER 2’S FINAL NETWORK</h2>
+<p>Chapter 2’s final network is loaded, not trained again: the residual network of 3 blocks per stage and base width 64 (4,314,660 parameters with fine labels), trained from random weights on 32-pixel images for 100 epochs, compiled. Its definition is rebuilt exactly (the code below is chapter 2’s, copied, with chapter 2’s recipe) and <code>run_experiment</code> finds the cached runs; the harness raises an error if the definition differs in any detail, so a cache hit proves it is the same experiment. This cell reads the real runs folder whatever <code>CNN_TUTORIAL_RUNS_DIR</code> says, and refuses to train: if the cached runs are missing, it stops. It is a reference, not a step. The two networks differ in size, image size and epochs, so a comparison with it says which to use, not why.</p>
+<div id="ch3-reference" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-22T17:44:10.611998Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-22T17:44:10.611826Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-22T17:44:12.500303Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-22T17:44:12.499988Z&quot;}}" data-execution_count="5">
+<div class="cell-output cell-output-stdout">
+<pre><code>02_size: loaded from the cache, 4,294,100 parameters (fine), validation (mean of 3 seeds, no TTA): coarse 86.7%, fine 79.0%</code></pre>
+</div>
+</div>
+</section>
+<section id="the-bookkeeping" class="level2">
+<h2 class="anchored" data-anchor-id="the-bookkeeping">THE BOOKKEEPING</h2>
+<p>Helpers, as in chapter 2. <code>run_step</code> changes one setting, trains the 6 runs, draws the curves with the last used result as a dashed grey line, applies the rule and updates the chain. <code>pilot</code> is the rough tuning of one knob (one seed, fine labels only). The evaluation guard of chapter 2 checks, before any evaluation of saved runs, that the first fine run of an experiment, evaluated again eagerly with its own builder, scores what it saved. Two experiments with the same shapes would load each other’s weights silently, so each experiment keeps its own builder.</p>
+</section>
+<section id="section-3.1-borrowed-weights" class="level1">
+<h1>SECTION 3.1: BORROWED WEIGHTS</h1>
+<section id="step-1-a-new-head-on-the-frozen-resnet-50" class="level2">
+<h2 class="anchored" data-anchor-id="step-1-a-new-head-on-the-frozen-resnet-50">STEP 1: A NEW HEAD ON THE FROZEN RESNET-50</h2>
+<p>The cheapest use of borrowed weights: keep all of them fixed and train only a new last layer. The backbone turns an image into 2,048 numbers (its features), and the head learns which combination of them means which CIFAR-100 class. Nothing else changes, so the experiment is a test of the question “are ImageNet’s features good for CIFAR-100?”. The backbone is frozen and its batch normalization uses the stored statistics (inference mode). The head is new, and starts from random weights. That is why the head goes first and the rest of the network stays frozen: a random head gives large, meaningless gradients, and if they flowed into the backbone, the first updates would damage the borrowed weights before the head had learned anything. Training the head alone first is the usual protocol, and the unfreezing of step 2 comes after it. The learning rate of this step is 0.001, a usual rate for a new layer. Before training, the starting loss: a head with random weights on 100 classes should start not far from ln(100) = 4.61; it can start above it, because the random head’s first predictions are not exactly uniform.</p>
+<div id="ch3-starting-loss" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-22T17:44:12.506361Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-22T17:44:12.506299Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-22T17:44:13.696770Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-22T17:44:13.696392Z&quot;}}" data-execution_count="7">
+<div class="cell-output cell-output-stdout">
+<pre><code>coarse: ln(20) = 3.00 | loss of the untrained model: 4.14
+  fine: ln(100) = 4.61 | loss of the untrained model: 5.95</code></pre>
+</div>
+</div>
+<section id="pilot-the-image-size" class="level3">
+<h3 class="anchored" data-anchor-id="pilot-the-image-size">Pilot: the image size</h3>
+<p>The weights were trained on 224-pixel photographs. CIFAR images are 32 pixels, and the backbone downsamples by 32: at 32 pixels the last feature map is a single pixel. The pilot trains the frozen head at three sizes (one seed, fine labels). It is a table, not a decision: the main size is 128 pixels (a 4 x 4 final map), a compromise between accuracy and time that was fixed before the run (see the plan). The pilot says how much accuracy the size costs or gains, for the frozen network.</p>
+<div id="ch3-size-pilot" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-22T17:44:13.697534Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-22T17:44:13.697463Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-22T17:44:15.779141Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-22T17:44:15.778742Z&quot;}}" data-execution_count="8">
+<div class="cell-output cell-output-stdout">
+<pre><code>pilot image size 32: fine validation 32.1% | 1.81 s/epoch (the main size is 128, fixed in advance)
+pilot image size 128: fine validation 68.8% | 3.42 s/epoch (the main size is 128, fixed in advance)
+pilot image size 224: fine validation 72.3% | 8.33 s/epoch (the main size is 128, fixed in advance)</code></pre>
+</div>
+</div>
+<p>Going from 32 to 128 pixels more than doubles the accuracy of the frozen head (32.1% to 68.8%), with the same photographs and no new information in them: the borrowed filters expect objects at the scale they were trained on. Going on to 224 adds another 3.6 points (72.3%) and makes an epoch 2.4 times longer (8.3 s against 3.4 s).</p>
+<div id="cell-ch3-step-frozen-head" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-22T17:44:15.779895Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-22T17:44:15.779825Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-22T17:44:21.063800Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-22T17:44:21.063468Z&quot;}}" data-execution_count="9">
+<div class="cell-output cell-output-stdout">
+<pre><code>frozen_head: 23,792,612 parameters (fine), of which 204,900 train | 3.48 s/epoch, 136 s per run
+guard 03_frozen_head: re-evaluated 69.48%, saved 69.60% (difference -0.12 points)
+for information, against chapter 2's network (a comparison of recipes, not of one change): coarse -9.6 points (threshold 0.6): worse; fine -9.8 points (threshold 1.1): worse </code></pre>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><a href="03_fine_tuning_files/figure-html/ch3-step-frozen-head-output-2.png" class="lightbox" data-gallery="quarto-lightbox-gallery-1"><img src="03_fine_tuning_files/figure-html/ch3-step-frozen-head-output-2.png" id="ch3-step-frozen-head" class="img-fluid figure-img"></a></p>
+</figure>
+</div>
+</div>
+</div>
+<p>The frozen head reaches 77.1% (coarse) and 69.1% (fine), about 10 points below chapter 2’s network on both label sets. ImageNet’s features separate the CIFAR-100 classes well for a layer that trains in half a minute, but not as well as features learned on CIFAR-100 itself. The training accuracy (54% and 46%) is below the validation accuracy because it is measured on augmented images, so this gap says nothing about overfitting. The curves flatten at the end because the learning rate decays to zero; whether a longer training of the head alone would add more was not tested. Step 1 is the start of the chain: the frozen backbone with a new head. It stays as the reference of step 2.</p>
+</section>
+</section>
+</section>
+<section id="section-3.2-fine-tuning" class="level1">
+<h1>SECTION 3.2: FINE-TUNING</h1>
+<section id="step-2-unfreeze-the-backbone" class="level2">
+<h2 class="anchored" data-anchor-id="step-2-unfreeze-the-backbone">STEP 2: UNFREEZE THE BACKBONE</h2>
+<p>The step that gives the chapter its name. Every layer now trains, the backbone from the borrowed weights, the head from step 1’s recipe, together. The batch normalization layers still use the statistics stored in the weights: the backbone is called with <code>training=False</code>, which fixes the statistics but leaves gamma and beta trainable. The rate matters more now: a rate that is good for a new head is too large for weights that are already good, and the first updates can undo what was learned on 1.28 million photographs. The pilot compares four rates for the whole network, one seed, fine labels, and its pick is used from here on. The rate comes with the step, as in chapter 1.5’s steps.</p>
+<div id="ch3-pilot-learning-rate" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-22T17:44:21.064754Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-22T17:44:21.064687Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-22T17:44:23.864016Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-22T17:44:23.863685Z&quot;}}" data-execution_count="10">
+<div class="cell-output cell-output-stdout">
+<pre><code>pilot learning_rate = 0.001: fine validation 68.5% | 23,792,612 parameters, 10.00 s/epoch
+pilot learning_rate = 0.0003: fine validation 80.0% | 23,792,612 parameters, 10.04 s/epoch
+pilot learning_rate = 0.0001: fine validation 80.2% | 23,792,612 parameters, 10.17 s/epoch
+pilot learning_rate = 3e-05: fine validation 77.1% | 23,792,612 parameters, 10.29 s/epoch
+picked the rate of steps 2 to 4: 0.0001 (one seed, fine labels: a rough choice, not a decision)</code></pre>
+</div>
+</div>
+<p>The four rates draw a smooth curve with its top inside the range: 68.5% at 0.001, 80.0% at 0.0003, 80.2% at 0.0001 and 77.1% at 0.00003. The pick is 0.0001, but one seed cannot separate it from 0.0003. The clear message is at the high end: 0.001, a usual rate for a new layer, loses more than 11 points when it is applied to the whole borrowed network.</p>
+<div id="cell-ch3-step-unfreeze" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-22T17:44:23.865129Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-22T17:44:23.865060Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-22T17:44:27.459609Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-22T17:44:27.459251Z&quot;}}" data-execution_count="11">
+<div class="cell-output cell-output-stdout">
+<pre><code>unfrozen: change {'backbone': 'inference', 'learning_rate': 0.0001}
+parameters (fine): 23,792,612 | 10.14 s/epoch, 211 s per run
+coarse +11.7 points (threshold 0.5): better; fine +11.5 points (threshold 1.2): better → used in this example
+USED</code></pre>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><a href="03_fine_tuning_files/figure-html/ch3-step-unfreeze-output-2.png" class="lightbox" data-gallery="quarto-lightbox-gallery-2"><img src="03_fine_tuning_files/figure-html/ch3-step-unfreeze-output-2.png" id="ch3-step-unfreeze" class="img-fluid figure-img"></a></p>
+</figure>
+</div>
+</div>
+</div>
+<p>Fine-tuning every layer adds 11.7 points on the coarse labels (threshold 0.5) and 11.5 on the fine ones (threshold 1.2): 88.8% and 80.7%. The network that trains has grown from 204,900 to 23.7 million parameters, and an epoch takes 10.1 s instead of 3.5 s. After 10 epochs it is already above chapter 2’s network, which trained for 100. <strong>In this example.</strong> Fine-tuning the whole network is used: it is the largest gain of the chapter.</p>
+</section>
+<section id="step-3-let-batch-normalization-use-the-batch-statistics" class="level2">
+<h2 class="anchored" data-anchor-id="step-3-let-batch-normalization-use-the-batch-statistics">STEP 3: LET BATCH NORMALIZATION USE THE BATCH STATISTICS</h2>
+<p>Until now the backbone’s batch normalization layers used the means and variances they stored from ImageNet. Those statistics describe ImageNet photographs. CIFAR images, upscaled from 32 pixels, are blurrier and have different colours, so the stored statistics may not fit them. This step changes one argument (the backbone is called without <code>training=False</code>): batch normalization uses, and updates, the statistics of each batch, as in every network of the earlier chapters. There is a trade-off. Batch statistics fit the new data, but they are noisy in a batch of 128 and they shift the activations the borrowed weights were trained on. Which effect is larger is an empirical question.</p>
+<div id="cell-ch3-step-batch-norm" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-22T17:44:27.460490Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-22T17:44:27.460411Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-22T17:44:31.061332Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-22T17:44:31.060940Z&quot;}}" data-execution_count="12">
+<div class="cell-output cell-output-stdout">
+<pre><code>batch_norm_training: change {'backbone': 'training', 'learning_rate': 0.0001}
+parameters (fine): 23,792,612 | 11.54 s/epoch, 235 s per run
+coarse +0.2 points (threshold 0.5): same; fine +0.2 points (threshold 0.7): same → not used in this example
+NOT USED IN THIS EXAMPLE (the next step builds on the unchanged chain)</code></pre>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><a href="03_fine_tuning_files/figure-html/ch3-step-batch-norm-output-2.png" class="lightbox" data-gallery="quarto-lightbox-gallery-3"><img src="03_fine_tuning_files/figure-html/ch3-step-batch-norm-output-2.png" id="ch3-step-batch-norm" class="img-fluid figure-img"></a></p>
+</figure>
+</div>
+</div>
+</div>
+<p>The two versions are the same within the noise: +0.2 points on both label sets (thresholds 0.5 and 0.7). Each epoch takes 14% longer (11.5 s against 10.1 s). <strong>In this example.</strong> Batch statistics are not used: they gave no measurable gain here, so the chain keeps the stored statistics. They remain an option to test in a new project, above all when its images look less like ImageNet’s; with small batches the stored statistics are the safer choice, because the statistics of a few images are noisy.</p>
+</section>
+<section id="step-4-the-head-learns-faster-than-the-backbone" class="level2">
+<h2 class="anchored" data-anchor-id="step-4-the-head-learns-faster-than-the-backbone">STEP 4: THE HEAD LEARNS FASTER THAN THE BACKBONE</h2>
+<p>The head is new and random, the backbone is good: they do not need the same rate. A common rule (discriminative learning rates) trains the new layers faster than the borrowed ones. Here the head gets 10 times the backbone’s rate, with <code>keras.optimizers.MultiOptimizer</code>: the backbone is the default optimizer and the layer named <code>head</code> is mapped to the second one (a test in <code>tests/test_transfer.py</code> checks that the two move at different rates and that both schedules advance). The weight decay of each part has the same total shrink. The step changes one thing: the head’s speed-up goes from 1 to 10.</p>
+<div id="cell-ch3-step-two-speeds" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-22T17:44:31.062160Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-22T17:44:31.062095Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-22T17:44:34.645418Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-22T17:44:34.645060Z&quot;}}" data-execution_count="13">
+<div class="cell-output cell-output-stdout">
+<pre><code>two_speeds: change {'head_speed_up': 10}
+parameters (fine): 23,792,612 | 10.46 s/epoch, 220 s per run
+coarse +0.7 points (threshold 0.5): better; fine +1.5 points (threshold 0.6): better → used in this example
+USED</code></pre>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><a href="03_fine_tuning_files/figure-html/ch3-step-two-speeds-output-2.png" class="lightbox" data-gallery="quarto-lightbox-gallery-4"><img src="03_fine_tuning_files/figure-html/ch3-step-two-speeds-output-2.png" id="ch3-step-two-speeds" class="img-fluid figure-img"></a></p>
+</figure>
+</div>
+</div>
+</div>
+<p>The faster head adds 0.7 points on the coarse labels (threshold 0.5) and 1.5 on the fine ones (threshold 0.6): 89.5% and 82.1%. The curves show where it helps first: after one epoch the fine accuracy is about 60%, against 51% with a single rate. A rate small enough for the backbone is slow for a layer that starts from random weights, and 10 epochs leave little time to recover. <strong>In this example.</strong> The faster head is used.</p>
+</section>
+</section>
+<section id="section-3.3-is-it-the-weights" class="level1">
+<h1>SECTION 3.3: IS IT THE WEIGHTS?</h1>
+<section id="step-5-the-control-the-same-network-from-random-weights" class="level2">
+<h2 class="anchored" data-anchor-id="step-5-the-control-the-same-network-from-random-weights">STEP 5: THE CONTROL, THE SAME NETWORK FROM RANDOM WEIGHTS</h2>
+<p>The chain gave a number, and the number could come from three places: the borrowed weights, the ResNet-50 architecture, or the bigger images. The control trains the same ResNet-50 at the same image size, from random weights, for the same 10 epochs, with batch normalization in training mode (a random network has no statistics worth keeping). The cell below prints every setting that differs from the chain’s final network. It has its own learning rate, because the best rate for borrowed weights need not be the best for random ones; a pilot of three rates picks it. The weight decay is the chain’s, S = 0.05, not tuned for the control. The claim is limited to what was tested: within 10 epochs. The two long controls below train it for 100.</p>
+<div id="ch3-pilot-scratch" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-22T17:44:34.646249Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-22T17:44:34.646182Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-22T17:44:36.274997Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-22T17:44:36.274635Z&quot;}}" data-execution_count="14">
+<div class="cell-output cell-output-stdout">
+<pre><code>the control differs from the chain's final network in: {'pretrained': (True, False), 'backbone': ('inference', 'training'), 'head_speed_up': (10, 1)}
+pilot scratch_learning_rate = 0.0003: fine validation 31.9% | 23,792,612 parameters, 11.61 s/epoch
+pilot scratch_learning_rate = 0.001: fine validation 27.4% | 23,792,612 parameters, 11.53 s/epoch
+pilot scratch_learning_rate = 0.003: fine validation 24.2% | 23,792,612 parameters, 11.60 s/epoch
+picked the rate of the control: 0.0003 (one seed, fine labels: a rough choice, not a decision)</code></pre>
+</div>
+</div>
+<div id="cell-ch3-step-scratch" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-22T17:44:36.275860Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-22T17:44:36.275793Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-22T17:44:39.030278Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-22T17:44:39.029773Z&quot;}}" data-execution_count="15">
+<div class="cell-output cell-output-stdout">
+<pre><code>scratch: 23,792,612 parameters (fine) | 11.50 s/epoch, 240 s per run
+coarse +43.2 points (threshold 0.4): better; fine +46.6 points (threshold 1.5): better 
+READING (fixed in advance): the borrowed weights add accuracy within 10 epochs</code></pre>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><a href="03_fine_tuning_files/figure-html/ch3-step-scratch-output-2.png" class="lightbox" data-gallery="quarto-lightbox-gallery-5"><img src="03_fine_tuning_files/figure-html/ch3-step-scratch-output-2.png" id="ch3-step-scratch" class="img-fluid figure-img"></a></p>
+</figure>
+</div>
+</div>
+</div>
+<p>With the same architecture, image size and number of epochs, the control reaches 46.3% (coarse) and 35.5% (fine), against 89.5% and 82.1% with the borrowed weights. The gap is 43 and 47 points, far beyond the noise. The control starts lower (4% against 60% on the fine labels after one epoch) and is still climbing when the training ends. An epoch costs about the same (11.5 s against 10.5 s). One caution: the pilot picked the lowest of its three rates (0.0003), so a still lower rate could suit the control better. It would have to recover more than 40 points to change the reading. The control is not a step of the chain. Its reading is the one fixed in advance: the borrowed weights add accuracy within 10 epochs. The claim stops there; what happens with more epochs is the next question.</p>
+<section id="two-long-controls-do-the-weights-add-accuracy-or-only-save-time" class="level3">
+<h3 class="anchored" data-anchor-id="two-long-controls-do-the-weights-add-accuracy-or-only-save-time">Two long controls: do the weights add accuracy, or only save time?</h3>
+<p>A network from random weights may only be slower, not worse. So the control is trained for 100 epochs, once per label set (one seed, an illustration outside the rule: with one run there is no noise estimate). It uses chapter 2’s weight decay strength, a total shrink of S = 10, tuned there for 100 epochs from random weights; the gentle S = 0.05 that protects borrowed weights would leave this network with too little regularization. Its learning rate is the pick of the 10-epoch pilot, not tuned again for 100 epochs. If it catches up with the pretrained network’s 10 epochs, the borrowed weights only saved time; if it stays below, they added accuracy. Nothing is decided by this experiment.</p>
+<div id="cell-ch3-long-control" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-22T17:44:39.031102Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-22T17:44:39.031035Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-22T17:44:40.121532Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-22T17:44:40.121234Z&quot;}}" data-execution_count="16">
+<div class="cell-output cell-output-stdout">
+<pre><code>coarse: pretrained 10 epochs 89.5% | scratch 10 epochs 46.3% | scratch 100 epochs (one seed) 84.3%
+  fine: pretrained 10 epochs 82.1% | scratch 10 epochs 35.5% | scratch 100 epochs (one seed) 76.0%</code></pre>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><a href="03_fine_tuning_files/figure-html/ch3-long-control-output-2.png" class="lightbox" data-gallery="quarto-lightbox-gallery-6"><img src="03_fine_tuning_files/figure-html/ch3-long-control-output-2.png" id="ch3-long-control" class="img-fluid figure-img"></a></p>
+</figure>
+</div>
+</div>
+</div>
+<p>Ten times more epochs do not close the gap. The control ends at 84.3% (coarse) and 76.0% (fine), still 5.1 and 6.1 points below the pretrained network’s 10 epochs, and it never reaches them at any point of its training. In this example the borrowed weights did more than save time. How much more is uncertain. This is one seed, with a learning rate picked for 10 epochs, and the validation accuracy swings widely until the rate has decayed. Chapter 2’s much smaller network, whose recipe was tuned, reached 86.7% and 79.0% from random weights, so a better recipe would probably lift this control too.</p>
+</section>
+</section>
+</section>
+<section id="step-6-the-final-test" class="level1">
+<h1>STEP 6: THE FINAL TEST</h1>
+<p>The chain’s final network (the last used configuration, after steps 1 to 4) against chapter 2’s final network, the best network trained from random weights in this tutorial. Both are predicted with the mirror trick (flip TTA, kept in chapter 1.5 and not judged again), and the rule decides, with the readings fixed before the run (the same as chapter 2’s final comparison): if the pretrained network is used against chapter 2’s (none worse, one better), we say that it beats the best network trained from scratch; if it is the same on both label sets or mixed with none worse, it is not shown to beat it; if it is worse on one, the network from scratch is still better. The two differ in many things at once (see the introduction), so this says which to use, not why. Then the test set is touched, once, for these two networks: the table of the whole book follows.</p>
+<div id="ch3-final-vs-chapter2" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-22T17:44:40.122389Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-22T17:44:40.122321Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-22T17:45:03.816163Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-22T17:45:03.815712Z&quot;}}" data-execution_count="17">
+<div class="cell-output cell-output-stdout">
+<pre><code>final experiment: 03_two_speeds | configuration: {'image_size': 128, 'pretrained': True, 'backbone': 'inference', 'learning_rate': 0.0001, 'head_speed_up': 10}
+guard 03_two_speeds: re-evaluated 82.12%, saved 82.14% (difference -0.02 points)
+guard 02_size: re-evaluated 78.80%, saved 78.80% (difference +0.00 points)
+with TTA (the comparison):
+  coarse: chapter 3 final 90.1 ± 0.1 | chapter 2 final 87.5 ± 0.4
+  fine: chapter 3 final 82.7 ± 0.1 | chapter 2 final 79.7 ± 0.2
+coarse +2.6 points (threshold 0.6): better; fine +3.0 points (threshold 0.3): better → used in this example
+READING (fixed in advance): the pretrained network beats the best network trained from scratch</code></pre>
+</div>
+</div>
+<p>With the mirror trick on both sides, the pretrained network reaches 90.1% (coarse) and 82.7% (fine) on the validation set, against 87.5% and 79.7% for chapter 2’s network: +2.6 and +3.0 points, beyond the thresholds of 0.6 and 0.3. The reading fixed in advance applies: it beats the best network trained from scratch in this tutorial. This compares two complete recipes, with different networks, image sizes and numbers of epochs, so it says which one to use and not which difference made it better.</p>
+<div id="ch3-final-test" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-22T17:45:03.817121Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-22T17:45:03.817050Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-22T17:45:41.274719Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-22T17:45:41.274111Z&quot;}}" data-execution_count="18">
+<div class="cell-output cell-output-stdout">
+<pre><code>          model       label_set  tta  validation_mean  validation_std  test_mean  test_std
+chapter 3 final          coarse True            90.13            0.11      89.66      0.14
+chapter 3 final coarse_ensemble True              NaN             NaN      90.21       NaN
+chapter 3 final            fine True            82.73            0.05      82.26      0.33
+chapter 3 final   fine_ensemble True              NaN             NaN      82.98       NaN
+chapter 3 final  fine_as_coarse True              NaN             NaN      90.49      0.27
+chapter 2 final          coarse True            87.53            0.43      87.44      0.08
+chapter 2 final coarse_ensemble True              NaN             NaN      88.62       NaN
+chapter 2 final            fine True            79.74            0.23      79.88      0.17
+chapter 2 final   fine_ensemble True              NaN             NaN      81.79       NaN
+chapter 2 final  fine_as_coarse True              NaN             NaN      88.49      0.15</code></pre>
+</div>
+</div>
+<p>On the test set the pretrained network scores 89.7% (coarse) and 82.3% (fine), against 87.4% and 79.9% for chapter 2’s: +2.2 and +2.4 points. Averaging the predictions of the three seeds gives 90.2% and 83.0%, as an extra. The pretrained network’s test accuracy is about 0.5 points below its validation accuracy, a small and expected drop: the validation set was used to make the choices, the test set was not.</p>
+<section id="the-table-of-the-whole-book" class="level2">
+<h2 class="anchored" data-anchor-id="the-table-of-the-whole-book">THE TABLE OF THE WHOLE BOOK</h2>
+<p>Every final network of the tutorial in one table: chapter 1 and chapter 1.5 are quoted from their chapters (no test is run again), chapters 2 and 3 are computed above. The training time is the seconds per epoch of the final network times its epochs, without the compilation (per run, on the RTX 5080 for chapters 1.5, 2 and 3).</p>
+<div id="ch3-tutorial-table" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-22T17:45:41.275462Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-22T17:45:41.275384Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-22T17:45:41.279447Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-22T17:45:41.279090Z&quot;}}" data-execution_count="19">
+<div class="cell-output cell-output-stdout">
+<pre><code>                                      parameters  image_size  epochs  seconds_per_epoch  test_coarse  test_fine  ensemble_test_coarse  ensemble_test_fine  minutes_per_run
+network                                                                                                                                                                   
+chapter 1 final (no TTA)                  316420          32      40               1.64         66.9       54.5                   NaN                 NaN              1.1
+chapter 1.5 final (TTA)                  4769700          32     100               3.96         84.9       75.4                  86.2                77.1              6.6
+chapter 2 final (TTA)                    4314660          32     100               7.35         87.4       79.9                  88.6                81.8             12.2
+chapter 3 final: 03_two_speeds (TTA)    23792612         128      10              10.46         89.7       82.3                  90.2                83.0              1.7
+the tutorial's best network: chapter 3 final</code></pre>
+</div>
+</div>
+<p>For a new project with photographs, borrowed weights are the first thing to try. Here they gave the best accuracy of the tutorial after 10 epochs instead of 100. The minutes in the table count the epochs only. Compiling the network adds about two minutes to every run of this chapter, so a complete run took 3.7 minutes, against 13.1 for chapter 2’s network: still 3.5 times faster. The price is a network 5.5 times bigger than chapter 2’s, which also has to process enlarged images every time it is used. Where the network must be small, chapter 2’s is only 2.4 points behind on the fine labels. The gain can be smaller on images unlike ImageNet’s, such as medical scans: 24 of the 100 fine classes of CIFAR-100 share their name with an ImageNet class (not always the same object: ImageNet’s mouse is a computer mouse), which probably makes this example a favourable one. One warning applies everywhere: the images must be prepared exactly as the borrowed weights expect (here BGR order, values from 0 to 255, the ImageNet channel means removed). Nothing fails when they are not; the accuracy is just lower.</p>
+</section>
+<section id="an-extra-50-images-per-class" class="level2">
+<h2 class="anchored" data-anchor-id="an-extra-50-images-per-class">AN EXTRA: 50 IMAGES PER CLASS</h2>
+<p>Transfer learning is usually sold for small datasets. This optional experiment (it runs only with <code>CHAPTER3_SMALL_DATA=1</code>) trains the chain’s final network and the control on 50 training images per fine class (5,000 images, the same for every seed), for 30 epochs, both label sets. The rule is not applied; the numbers are printed side by side.</p>
+<div id="ch3-small-data" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-22T17:45:41.280223Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-22T17:45:41.280063Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-22T17:45:41.282361Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-22T17:45:41.282129Z&quot;}}" data-execution_count="20">
+<div class="cell-output cell-output-stdout">
+<pre><code>skipped (set CHAPTER3_SMALL_DATA=1 to run it)</code></pre>
+</div>
+</div>
+</section>
+<section id="the-catalog" class="level2">
+<h2 class="anchored" data-anchor-id="the-catalog">THE CATALOG</h2>
+<p>The tools of transfer learning that this chapter did not test, with the reason, next to the ones it did. “Not tested” means that it was not part of this example, not that it does not work.</p>
+<div id="ch3-catalog" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-22T17:45:41.283020Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-22T17:45:41.282958Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-22T17:45:41.285567Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-22T17:45:41.285372Z&quot;}}" data-execution_count="21">
+<div class="cell-output cell-output-stdout">
+<pre><code>                                                           tool   category                                                     what it does    where tested                                                              result
+                                      Frozen backbone, new head   transfer             train only a new last layer on the borrowed features          step 1                                                  start of the chain
+                                  Fine-tuning the whole network   transfer    every layer trains from the borrowed weights, at a small rate          step 2                                                used in this example
+                      Batch normalization with batch statistics   transfer      the backbone uses and updates the statistics of the batches          step 3                                            not used in this example
+                    Faster head (discriminative learning rates)   transfer           the new layer learns 10 times faster than the backbone          step 4                                                used in this example
+                                    Control from random weights comparison                    the same network without the borrowed weights          step 5                  the borrowed weights add accuracy within 10 epochs
+                                        Image size 32, 128, 224       data                                  how large the upscaled image is    step 1 pilot                          128 fixed in advance; the pilot is a table
+                                     Mixed precision (bfloat16)      speed            the backbone computes in bfloat16, weights in float32 all experiments                              a speed and memory setting, not judged
+                   Gradual unfreezing (unfreeze layer by layer)   transfer train the layers nearest the output first, then the earlier ones      not tested       beyond this chapter; step 1 then step 2 is its two-stage form
+                                 Layer-wise learning-rate decay   transfer                a smaller rate the closer a layer is to the image      not tested                                        step 4 is its two-group form
+Other backbones (ResNet-101, EfficientNet, vision transformers)    network                                   a different pretrained network      not tested             one backbone keeps the comparison with chapter 2 simple
+                      Pretrained weights on larger images (224)       data                             the size the weights were trained at      pilot only about three times the time per epoch; the natural next thing to try
+                        Self-supervised or ImageNet-21k weights   transfer                                other sources of borrowed weights      not tested                        only the Keras ImageNet-1k weights were used</code></pre>
+</div>
+</div>
+</section>
+<section id="summary" class="level2">
+<h2 class="anchored" data-anchor-id="summary">SUMMARY</h2>
+<div id="ch3-steps-table" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-22T17:45:41.286134Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-22T17:45:41.286075Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-22T17:45:41.289105Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-22T17:45:41.288931Z&quot;}}" data-execution_count="22">
+<div class="cell-output cell-output-stdout">
+<pre><code>                  step section                                              change pilot pick coarse val acc % fine val acc %  parameters (fine)  s/epoch    result
+0          frozen_head     3.1                                                   -          -       77.1 ± 0.1     69.1 ± 0.8           23792612     3.48     start
+1             unfrozen     3.2  {'backbone': 'inference', 'learning_rate': 0.0001}     0.0001       88.8 ± 0.3     80.7 ± 0.3           23792612    10.14      used
+2  batch_norm_training     3.2   {'backbone': 'training', 'learning_rate': 0.0001}          -       89.0 ± 0.1     80.8 ± 0.4           23792612    11.54  not used
+3           two_speeds     3.2                               {'head_speed_up': 10}          -       89.5 ± 0.1     82.1 ± 0.3           23792612    10.46      used
+4              scratch     3.3                                    pretrained False     0.0003       46.3 ± 0.3     35.5 ± 1.1           23792612    11.50   control
+final comparison (TTA, chapter 3 final against chapter 2 final): coarse +2.6 points (threshold 0.6): better; fine +3.0 points (threshold 0.3): better  | the pretrained network beats the best network trained from scratch</code></pre>
+</div>
+</div>
+<div id="cell-ch3-summary-plot" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-22T17:45:41.289676Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-22T17:45:41.289618Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-22T17:45:41.355829Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-22T17:45:41.355472Z&quot;}}" data-execution_count="23">
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><a href="03_fine_tuning_files/figure-html/ch3-summary-plot-output-1.png" class="lightbox" data-gallery="quarto-lightbox-gallery-7"><img src="03_fine_tuning_files/figure-html/ch3-summary-plot-output-1.png" id="ch3-summary-plot" class="img-fluid figure-img"></a></p>
+</figure>
+</div>
+</div>
+</div>
+</section>
+<section id="what-we-learned" class="level2">
+<h2 class="anchored" data-anchor-id="what-we-learned">WHAT WE LEARNED</h2>
+<ol type="1">
+<li><strong>Borrowed features alone go a long way, but not all the way.</strong> A new last layer on a frozen ResNet-50 reached 77.1% (coarse) and 69.1% (fine), about 10 points below chapter 2’s network. The size of the images mattered most: 32.1% at 32 pixels, 68.8% at 128.</li>
+<li><strong>Fine-tuning every layer was the biggest gain:</strong> +11.7 and +11.5 points. The learning rate decides whether it works: 0.0001 gave 80.2% in the pilot, 0.001 only 68.5%.</li>
+<li><strong>Batch normalization with batch statistics made no measurable difference here:</strong> +0.2 points on both label sets, within the noise.</li>
+<li><strong>A head that learns 10 times faster than the backbone helped:</strong> +0.7 and +1.5 points.</li>
+<li><strong>The gain comes with the weights.</strong> The same network from random weights reached 46.3% and 35.5% in 10 epochs, and 84.3% and 76.0% in 100 (one seed). On the test set the fine-tuned network scored 89.7% and 82.3%, against 87.4% and 79.9% for chapter 2’s: the best result of the tutorial.</li>
+</ol>
+<p>The numbers of this chapter are saved to small CSV files in <code>book/data/</code>, which the book pages read.</p>
+<div id="ch3-save-results" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-22T17:45:41.356899Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-22T17:45:41.356840Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-22T17:45:41.364861Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-22T17:45:41.364658Z&quot;}}" data-execution_count="24">
+<div class="cell-output cell-output-stdout">
+<pre><code>saved ['ch3_catalog.csv', 'ch3_comparisons.csv', 'ch3_final.csv', 'ch3_long_control.csv', 'ch3_networks.csv', 'ch3_pilots.csv', 'ch3_tutorial_table.csv']</code></pre>
+</div>
+</div>
+
+
+</section>
+</section>
+
+</main> <!-- /main -->
+<script>
+/* A labelled light / dark control. It replaces Quarto's unlabelled switch (hidden by styles.css) but uses its function
+   and its stored preference: window.quartoToggleColorScheme(). The state is read from the class of <body>. */
+(function () {
+  // the tools table sits in the page column with a little outset, not in a full-width `column-page` box: Quarto would fold
+  // the right margin (and the theme control in it) into a dropdown whenever such a box is in view
+  var table = document.getElementById("tools-table");
+  var wideBox = table && table.closest(".column-page");
+  if (wideBox) { wideBox.classList.remove("column-page"); wideBox.classList.add("table-outset"); }
+  function isDark() { return document.body.classList.contains("quarto-dark"); }
+  function option(mode, icon, word) {
+    return '<button type="button" class="theme-opt" data-mode="' + mode + '" title="Switch to ' + mode + ' theme">' +
+      '<span aria-hidden="true">' + icon + '</span> ' + word + '</button>';
+  }
+  function group(extraClass, inner) {
+    var box = document.createElement("div");
+    box.className = "theme-switch " + extraClass;
+    box.setAttribute("role", "group");
+    box.setAttribute("aria-label", "Colour theme");
+    box.innerHTML = inner;
+    return box;
+  }
+  var wide = group("theme-margin", '<span class="theme-name">Theme</span><span class="theme-options">' +
+    option("light", "\u2600", "Light") + option("dark", "\u263E", "Dark") + "</span>");
+  var bar = group("theme-bar", '<button type="button" class="theme-opt" data-mode="switch">' +
+    '<span class="theme-icon" aria-hidden="true"></span> Theme<span class="theme-state"></span></button>');
+  var margin = document.getElementById("quarto-margin-sidebar");
+  var secondary = document.querySelector(".quarto-secondary-nav .container-fluid");
+  wide.id = "theme-control";
+  if (margin) { margin.insertBefore(wide, margin.firstChild); }
+  else { wide.classList.remove("theme-margin"); wide.classList.add("theme-float"); document.body.appendChild(wide); }
+  if (secondary) {
+    var search = secondary.querySelector(".quarto-search-button");
+    secondary.insertBefore(bar, search);
+  }
+  // keyboard users: a link as the first stop of the page jumps to the control, which sits late in the page order
+  var skip = document.createElement("a");
+  skip.className = "skip-theme"; skip.href = "#theme-control"; skip.textContent = "Skip to the theme control";
+  skip.addEventListener("click", function () { var first = wide.querySelector("button"); if (first) { setTimeout(function () { first.focus(); }, 0); } });
+  document.body.insertBefore(skip, document.body.firstChild);
+  // phone: the top bar names where the page sits in a few words ("Chapter 1 \u00B7 1.3") in place of the whole breadcrumb
+  var crumbs = secondary ? secondary.querySelectorAll(".quarto-page-breadcrumbs .breadcrumb-item") : [];
+  var heading = document.querySelector("h1.title");
+  if (crumbs.length && heading) {
+    var parent = crumbs[0].textContent.trim().split(" \u00B7 ")[0];
+    var number = heading.textContent.trim().split(/\s+/)[0].replace(/[^0-9A-E.]/g, "");
+    var where = document.createElement("div");
+    where.className = "where";
+    where.textContent = crumbs.length > 1 && /^([0-9]+\.[0-9]+|[A-E])$/.test(number) ? parent + " \u00B7 " + number : parent;
+    var holder = secondary.querySelector(".quarto-page-breadcrumbs");
+    secondary.insertBefore(where, holder);
+    secondary.classList.add("has-where");
+  }
+  function refresh() {
+    var dark = isDark();
+    document.querySelectorAll(".theme-icon").forEach(function (icon) { icon.textContent = dark ? "\u263E" : "\u2600"; });
+    document.querySelectorAll(".theme-switch .theme-opt").forEach(function (button) {
+      var mode = button.dataset.mode;
+      if (mode === "switch") {
+        button.title = "Theme is " + (dark ? "dark" : "light") + ". Switch to " + (dark ? "light" : "dark") + " theme";
+        button.setAttribute("aria-pressed", dark ? "true" : "false");
+        button.querySelector(".theme-state").textContent = "\u00B7 " + (dark ? "Dark" : "Light");
+      } else {
+        var active = (mode === "dark") === dark;
+        button.setAttribute("aria-pressed", active ? "true" : "false");
+        button.title = active ? mode.charAt(0).toUpperCase() + mode.slice(1) + " theme (current)" : "Switch to " + mode + " theme";
+      }
+    });
+  }
+  document.querySelectorAll(".theme-switch .theme-opt").forEach(function (button) {
+    button.addEventListener("click", function () {
+      var mode = button.dataset.mode;
+      if (mode === "switch" || (mode === "dark") !== isDark()) { window.quartoToggleColorScheme(); }
+      refresh();
+    });
+  });
+  new MutationObserver(refresh).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+  refresh();
+})();
+</script>
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    // Ensure there is a toggle, if there isn't float one in the top right
+    if (window.document.querySelector('.quarto-color-scheme-toggle') === null) {
+      const toggle = window.document.createElement('button');
+      toggle.type = "button";
+      toggle.setAttribute("role", "switch");
+      toggle.setAttribute("aria-checked", "false");
+      toggle.classList.add('top-right');
+      toggle.classList.add('quarto-color-scheme-toggle');
+      toggle.setAttribute("aria-label", "Toggle dark mode");
+      toggle.onclick = function() { try { window.quartoToggleColorScheme(); } catch {} return false; };
+      const i = window.document.createElement("i");
+      i.classList.add('bi');
+      toggle.appendChild(i);
+      // Put the toggle in a landmark of its own, so that landmark navigation
+      // can reach it.
+      //
+      // The container is always a fresh direct child of body, and the toggle is
+      // never moved into page furniture that the theme or the author controls.
+      // The toggle is positioned against the page, so any ancestor that
+      // establishes a containing block captures it: a positioned element or a
+      // grid for position: absolute, and transform, filter, will-change or
+      // contain for position: fixed. A direct child of body has none of these
+      // to inherit, and the shift when one appears is silent and visual.
+      //
+      // ARIA says a document should have at most one banner, and axe reports a
+      // duplicate whether or not the banners carry distinct labels. So use a
+      // header when the page has no banner yet, and a named region otherwise.
+      //
+      // A header is a banner wherever it sits, unless it is inside sectioning
+      // content, so this cannot just look at the children of body: a custom
+      // page layout wraps the title block header in a plain div. An explicit
+      // role="banner" always counts.
+      const sectioning = 'article, aside, main, nav, section, [role="article"], [role="complementary"], [role="main"], [role="navigation"], [role="region"]';
+      const hasBanner = Array.from(
+        window.document.querySelectorAll('header:not([role]), [role="banner"]')
+      ).some(function(el) {
+        return el.hasAttribute("role") || el.closest(sectioning) === null;
+      });
+      const container = window.document.createElement(hasBanner ? "div" : "header");
+      if (hasBanner) {
+        container.setAttribute("role", "region");
+        container.setAttribute("aria-label", "Toggle dark mode");
+      }
+      container.classList.add('quarto-color-scheme-toggle-container');
+      container.appendChild(toggle);
+      window.document.body.appendChild(container);
+    }
+    setColorSchemeToggle(hasAlternateSentinel())
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+      window.quartoDecorateExternalLinks = function (root) {
+     var links = (root || window.document).querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+          if (!link.classList.contains('no-external-icon')) {
+          }
+        }
+      }
+      };
+      window.quartoDecorateExternalLinks(window.document);
+    // Esc closes the popup (WCAG 1.4.13) and focus leaving both trigger and
+    // popup closes it (WCAG 2.4.11); tippy handles neither for interactive popups.
+    const hideOnEscAndFocusOut = {
+      name: 'hideOnEscAndFocusOut',
+      defaultValue: true,
+      fn(instance) {
+        const dismiss = () => {
+          // A show scheduled by the trigger delay would otherwise reopen it
+          instance.clearDelayTimeouts();
+          instance.hide();
+        };
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape') {
+            return;
+          }
+          // Keep Esc from also reaching page handlers (e.g. reveal.js overview),
+          // except an open reveal.js slide menu, which Esc should close too.
+          // The menu handles keys only when its keyboard option is on.
+          const menuHandlesEsc = window.Reveal?.getPlugin?.('menu')?.isOpen() &&
+            window.Reveal.getConfig().menu?.keyboard !== false;
+          if (!menuHandlesEsc) {
+            event.stopPropagation();
+          }
+          if (instance.popper.contains(window.document.activeElement)) {
+            // Disabled while refocusing so the focus trigger does not reopen it
+            instance.disable();
+            instance.reference.focus();
+            instance.enable();
+          }
+          dismiss();
+        };
+        const onFocusOut = (event) => {
+          const target = event.relatedTarget;
+          if (target && !instance.reference.contains(target) &&
+              !instance.popper.contains(target)) {
+            dismiss();
+          }
+        };
+        // On the trigger too: a click trigger (code-annotations: select) has no
+        // blur handling. Attached for the instance's lifetime so leaving the
+        // trigger also cancels a show still pending on the trigger delay.
+        instance.reference.addEventListener('focusout', onFocusOut);
+        return {
+          onShow() {
+            window.document.addEventListener('keydown', onKeyDown, true);
+            instance.popper.addEventListener('focusout', onFocusOut);
+          },
+          onHide() {
+            window.document.removeEventListener('keydown', onKeyDown, true);
+            instance.popper.removeEventListener('focusout', onFocusOut);
+          },
+          onDestroy() {
+            instance.reference.removeEventListener('focusout', onFocusOut);
+          },
+        };
+      },
+    };
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+        plugins: [hideOnEscAndFocusOut],
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          // Each band is positioned against its own containing block, which is
+          // not the offsetParent of the lines, so place it from client rects.
+          const placeBand = (band, firstEl, lastEl, codeBlock) => {
+            const container = band.offsetParent;
+            if (container === null) {
+              return;
+            }
+            const containerRect = container.getBoundingClientRect();
+            // Reveal.js scales slides with a transform, so convert client
+            // pixels back to the CSS pixels of the container.
+            const scale = containerRect.height / container.offsetHeight || 1;
+            const firstRect = firstEl.getBoundingClientRect();
+            const lastRect = lastEl.getBoundingClientRect();
+            const top = (firstRect.top - containerRect.top) / scale - container.clientTop + container.scrollTop;
+            const height = (lastRect.bottom - firstRect.top) / scale;
+            band.style.top = top - 2 + "px";
+            band.style.height = height + 4 + "px";
+            if (codeBlock) {
+              // Without the copy button wrapper, the containing block is wider
+              // than the code block, so span the code block explicitly.
+              const blockRect = codeBlock.getBoundingClientRect();
+              band.style.left = (blockRect.left - containerRect.left) / scale - container.clientLeft + container.scrollLeft + "px";
+              band.style.width = blockRect.width / scale + "px";
+            }
+          };
+          if (lineIds.length > 0) {
+            const el = window.document.getElementById(lineIds[0]);
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const parent = el.parentElement.parentElement;
+            // cook up a div (if necessary) and position it
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            placeBand(div, el, lastEl, parent.closest("div.sourceCode") || parent);
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            placeBand(gutterDiv, el, lastEl);
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+  <script type="application/javascript">
+  window.quartoScrollableRegionsLabels = {"code":"Scrollable code","output":"Scrollable output"};
+  </script>
+<nav class="page-navigation" aria-label="Page">
+  <div class="nav-page nav-page-previous">
+      <a href="../lab/02_resnet.html" class="pagination-link" aria-label="Notebook 02 · residual networks (chapter 2)">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-title">Notebook 02 · residual networks (chapter 2)</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="../book/references.html" class="pagination-link" aria-label="E · References">
+        <span class="nav-page-text">E · References</span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+<script>var lightboxQuarto = GLightbox({"closeEffect":"zoom","descPosition":"bottom","loop":false,"openEffect":"zoom","selector":".lightbox"});
+(function() {
+  let previousOnload = window.onload;
+  window.onload = () => {
+    if (previousOnload) {
+      previousOnload();
+    }
+    lightboxQuarto.on('slide_before_load', (data) => {
+      const { slideIndex, slideNode, slideConfig, player, trigger } = data;
+      const href = trigger.getAttribute('href');
+      if (href !== null) {
+        const imgEl = window.document.querySelector(`a[href="${href}"] img`);
+        if (imgEl !== null) {
+          const srcAttr = imgEl.getAttribute("src");
+          if (srcAttr && srcAttr.startsWith("data:")) {
+            slideConfig.href = srcAttr;
+          }
+        }
+      } 
+    });
+  
+    lightboxQuarto.on('slide_after_load', (data) => {
+      const { slideIndex, slideNode, slideConfig, player, trigger } = data;
+      if (window.Quarto?.typesetMath) {
+        window.Quarto.typesetMath(slideNode);
+      }
+    });
+  
+  };
+  
+})();
+          </script>
+
+
+
+
+<script src="../site_libs/quarto-html/zenscroll-min.js"></script>
+</body></html>

@@ -1,0 +1,1759 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.11.9">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>Notebook 01b · the training toolkit (sections 1.5-1.10) – Training CNNs, one change at a time</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+</style>
+
+
+<script src="../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../">
+<link href="../lab/02_resnet.html" rel="next">
+<link href="../lab/01_cnn_from_scratch.html" rel="prev">
+<script src="../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
+<script src="../site_libs/quarto-html/popper.min.js"></script>
+<script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-dark-447e42e69aaa9833c0ba1b986f430b20.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<script src="../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../site_libs/bootstrap/bootstrap-273c79046ea87ce8ac74df161b6f460f.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-dark-4d3a079ed99a2a97b665afb8ee31ab9a.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<script src="../site_libs/quarto-contrib/glightbox/glightbox.min.js"></script>
+<link href="../site_libs/quarto-contrib/glightbox/glightbox.min.css" rel="stylesheet">
+<link href="../site_libs/quarto-contrib/glightbox/lightbox.css" rel="stylesheet">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<style>html{ scroll-behavior: smooth; }</style>
+<meta name="color-scheme" content="light">
+<meta name="claude:search" content="A beginner's illustrated tutorial book on training convolutional neural networks (CNNs) to classify small colour images, CIFAR-100. Each idea is explained with a diagram of the network and a learning curve, followed by the measured result; closed boxes hold the details, code and paper links. Looks like an online textbook with a sidebar, chapters and collapsible sections.">
+
+
+<link rel="stylesheet" href="../book/styles.css">
+</head>
+
+<body class="nav-sidebar floating quarto-dark"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a><script id="quarto-html-before-body" type="application/javascript">
+    const toggleBodyColorMode = (bsSheetEl) => {
+      const mode = bsSheetEl.getAttribute("data-mode");
+      const bodyEl = window.document.querySelector("body");
+      if (mode === "dark") {
+        bodyEl.classList.add("quarto-dark");
+        bodyEl.classList.remove("quarto-light");
+      } else {
+        bodyEl.classList.add("quarto-light");
+        bodyEl.classList.remove("quarto-dark");
+      }
+    }
+    const toggleBodyColorPrimary = () => {
+      const bsSheetEl = window.document.querySelector("link#quarto-bootstrap:not([rel=disabled-stylesheet])");
+      if (bsSheetEl) {
+        toggleBodyColorMode(bsSheetEl);
+      }
+    }
+    const setColorSchemeToggle = (alternate) => {
+      const toggles = window.document.querySelectorAll('.quarto-color-scheme-toggle');
+      for (let i=0; i < toggles.length; i++) {
+        const toggle = toggles[i];
+        if (toggle) {
+          toggle.setAttribute("aria-checked", alternate ? "true" : "false");
+          if (alternate) {
+            toggle.classList.add("alternate");
+          } else {
+            toggle.classList.remove("alternate");
+          }
+        }
+      }
+    };
+    const toggleColorMode = (alternate) => {
+      // Switch the stylesheets
+      const primaryStylesheets = window.document.querySelectorAll('link.quarto-color-scheme:not(.quarto-color-alternate)');
+      const alternateStylesheets = window.document.querySelectorAll('link.quarto-color-scheme.quarto-color-alternate');
+      manageTransitions('#quarto-margin-sidebar .nav-link', false);
+      if (alternate) {
+        // note: dark is layered on light, we don't disable primary!
+        enableStylesheet(alternateStylesheets);
+        for (const sheetNode of alternateStylesheets) {
+          if (sheetNode.id === "quarto-bootstrap") {
+            toggleBodyColorMode(sheetNode);
+          }
+        }
+      } else {
+        disableStylesheet(alternateStylesheets);
+        enableStylesheet(primaryStylesheets)
+        toggleBodyColorPrimary();
+      }
+      manageTransitions('#quarto-margin-sidebar .nav-link', true);
+      // Switch the toggles
+      setColorSchemeToggle(alternate)
+    }
+    // Hack to workaround the fact that safari doesn't
+    // properly recolor the scrollbar when toggling (#1455).
+    // Not run on load: stylesheets are set before first paint there, and
+    // scrolling would undo the scroll to a URL fragment (#14973).
+    // The one pixel nudge keeps the reader where they were.
+    const refreshSafariScrollbar = () => {
+      if (navigator.userAgent.indexOf('Safari') > 0 && navigator.userAgent.indexOf('Chrome') == -1) {
+        manageTransitions("body", false);
+        const scrollY = window.scrollY;
+        window.scrollTo(0, scrollY > 0 ? scrollY - 1 : 1);
+        setTimeout(() => {
+          window.scrollTo(0, scrollY);
+          manageTransitions("body", true);
+        }, 40);
+      }
+    }
+    const disableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        stylesheet.rel = 'disabled-stylesheet';
+      }
+    }
+    const enableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        if(stylesheet.rel !== 'stylesheet') { // for Chrome, which will still FOUC without this check
+          stylesheet.rel = 'stylesheet';
+        }
+      }
+    }
+    const manageTransitions = (selector, allowTransitions) => {
+      const els = window.document.querySelectorAll(selector);
+      for (let i=0; i < els.length; i++) {
+        const el = els[i];
+        if (allowTransitions) {
+          el.classList.remove('notransition');
+        } else {
+          el.classList.add('notransition');
+        }
+      }
+    }
+    const isFileUrl = () => {
+      return window.location.protocol === 'file:';
+    }
+    const hasAlternateSentinel = () => {
+      let styleSentinel = getColorSchemeSentinel();
+      if (styleSentinel !== null) {
+        return styleSentinel === "alternate";
+      } else {
+        return false;
+      }
+    }
+    const setStyleSentinel = (alternate) => {
+      const value = alternate ? "alternate" : "default";
+      if (!isFileUrl()) {
+        window.localStorage.setItem("quarto-color-scheme", value);
+      } else {
+        localAlternateSentinel = value;
+      }
+    }
+    const getColorSchemeSentinel = () => {
+      if (!isFileUrl()) {
+        const storageValue = window.localStorage.getItem("quarto-color-scheme");
+        return storageValue != null ? storageValue : localAlternateSentinel;
+      } else {
+        return localAlternateSentinel;
+      }
+    }
+    const toggleGiscusIfUsed = (isAlternate, darkModeDefault) => {
+      const baseTheme = document.querySelector('#giscus-base-theme')?.value ?? 'light';
+      const alternateTheme = document.querySelector('#giscus-alt-theme')?.value ?? 'dark';
+      let newTheme = '';
+      if(authorPrefersDark) {
+        newTheme = isAlternate ? baseTheme : alternateTheme;
+      } else {
+        newTheme = isAlternate ? alternateTheme : baseTheme;
+      }
+      const changeGiscusTheme = () => {
+        // From: https://github.com/giscus/giscus/issues/336
+        const sendMessage = (message) => {
+          const iframe = document.querySelector('iframe.giscus-frame');
+          if (!iframe) return;
+          iframe.contentWindow.postMessage({ giscus: message }, 'https://giscus.app');
+        }
+        sendMessage({
+          setConfig: {
+            theme: newTheme
+          }
+        });
+      }
+      const isGiscussLoaded = window.document.querySelector('iframe.giscus-frame') !== null;
+      if (isGiscussLoaded) {
+        changeGiscusTheme();
+      }
+    };
+    const authorPrefersDark = true;
+    const darkModeDefault = authorPrefersDark;
+    let localAlternateSentinel = darkModeDefault ? 'alternate' : 'default';
+    // Dark / light mode switch
+    window.quartoToggleColorScheme = () => {
+      // Read the current dark / light value
+      let toAlternate = !hasAlternateSentinel();
+      toggleColorMode(toAlternate);
+      refreshSafariScrollbar();
+      setStyleSentinel(toAlternate);
+      toggleGiscusIfUsed(toAlternate, darkModeDefault);
+      window.dispatchEvent(new Event('resize'));
+    };
+    // Switch to dark mode if need be
+    if (hasAlternateSentinel()) {
+      toggleColorMode(true);
+    } else {
+      toggleColorMode(false);
+    }
+  </script>
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav" aria-label="Toolbar">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../book/appendix-tools.html">Appendices</a></li><li class="breadcrumb-item"><a href="../lab/00_data.html">D · Lab notebooks</a></li><li class="breadcrumb-item"><a href="../lab/01b_training_toolkit.html"><span class="chapter-title">Notebook 01b · the training toolkit (sections 1.5-1.10)</span></a></li></ol></nav>
+        <a class="flex-grow-1" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto" aria-label="Site">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="../">Training CNNs, one change at a time</a> 
+        <div class="sidebar-tools-main">
+  <button type="button" role="switch" aria-checked="false" class="quarto-color-scheme-toggle quarto-navigation-tool  px-1" onclick="window.quartoToggleColorScheme(); return false;" title="Toggle dark mode" aria-label="Toggle dark mode"><i class="bi"></i></button>
+</div>
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../index.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">Home</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a href="../book/c0.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text" id="quarto-sidebar-section-1-label">Chapter 0 · Before the first network</span></a>
+            <button type="button" class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="false" aria-label="Toggle section: Chapter 0 · Before the first network">
+              <i class="bi bi-chevron-right ms-2" aria-hidden="true"></i>
+            </button> 
+      </div>
+      <ul id="quarto-sidebar-section-1" aria-labelledby="quarto-sidebar-section-1-label" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c0-1-learning.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">0.1 How a network learns</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c0-2-cnn.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">0.2 How a CNN sees</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c0-3-data.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">0.3 The data and its preparation</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c0-4-rule.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">0.4 How a change is judged</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a href="../book/c1.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text" id="quarto-sidebar-section-2-label">Chapter 1 · A CNN from scratch</span></a>
+            <button type="button" class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="false" aria-label="Toggle section: Chapter 1 · A CNN from scratch">
+              <i class="bi bi-chevron-right ms-2" aria-hidden="true"></i>
+            </button> 
+      </div>
+      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c1-1-first.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">1.1 The first network</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c1-2-learning.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">1.2 Learning faster?</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c1-3-bigger.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">1.3 A bigger network and augmentation</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c1-4-finish.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">1.4 Finishing the first network</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c1-5-start.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">1.5 Starting again, better</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c1-6-budget.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">1.6 Longer, scheduled, bigger</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c1-7-weights.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">1.7 Weights, optimizer and dropout</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c1-8-data.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">1.8 Changing the data</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c1-9-after.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">1.9 After training</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c1-10-review.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">1.10 Chapter 1 in review</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a href="../book/c2.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text" id="quarto-sidebar-section-3-label">Chapter 2 · Residual networks</span></a>
+            <button type="button" class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="false" aria-label="Toggle section: Chapter 2 · Residual networks">
+              <i class="bi bi-chevron-right ms-2" aria-hidden="true"></i>
+            </button> 
+      </div>
+      <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c2-1-depth.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">2.1 Why depth fails, and the shortcut</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c2-2-build.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">2.2 Building the final network</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c2-3-compare.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">2.3 The comparison</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a href="../book/c3.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text" id="quarto-sidebar-section-4-label">Chapter 3 · Fine-tuning a pretrained network</span></a>
+            <button type="button" class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" aria-controls="quarto-sidebar-section-4" aria-expanded="false" aria-label="Toggle section: Chapter 3 · Fine-tuning a pretrained network">
+              <i class="bi bi-chevron-right ms-2" aria-hidden="true"></i>
+            </button> 
+      </div>
+      <ul id="quarto-sidebar-section-4" aria-labelledby="quarto-sidebar-section-4-label" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c3-1-borrowed.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">3.1 Borrowed weights</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c3-2-fine-tuning.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">3.2 Fine-tuning</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c3-3-weights.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">3.3 Is it the weights?</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" aria-controls="quarto-sidebar-section-5" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-5-label">Appendices</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-5" aria-labelledby="quarto-sidebar-section-5-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/appendix-tools.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">A · Tools at a glance</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/glossary.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">B · Glossary</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/running.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">C · Running the code</span></a>
+  </div>
+</li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" aria-controls="quarto-sidebar-section-6" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-6-label">D · Lab notebooks</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-6" aria-labelledby="quarto-sidebar-section-6-label" class="collapse list-unstyled sidebar-section depth2 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../lab/00_data.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">Notebook 00 · data and tools (chapter 0)</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../lab/01_cnn_from_scratch.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">Notebook 01 · a CNN from scratch (sections 1.1-1.4)</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../lab/01b_training_toolkit.html" class="sidebar-item-text sidebar-link active"><span class="chapter-title">Notebook 01b · the training toolkit (sections 1.5-1.10)</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../lab/02_resnet.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">Notebook 02 · residual networks (chapter 2)</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../lab/03_fine_tuning.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">Notebook 03 · fine-tuning a pretrained network (chapter 3)</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">E · References</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" aria-labelledby="toc-title" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#chapter-1.5-the-training-toolkitin-chapter-1-we-built-a-small-convolutional-network-for-cifar-100-one-change-at-a-time.-it-ended-at-67.4-coarse-labels-and-53.9-fine-labels-on-the-validation-set-and-66.9-and-54.5-on-the-test-set.its-curves-said-something-precise-training-accuracy-about-0.77-against-0.67-for-validation-on-the-coarse-labels-and-validation-still-rising-at-epoch-40.-the-network-was-no-longer-mainly-memorizing-it-was-limited-by-its-size-and-its-budget.this-chapter-asks-how-far-the-same-kind-of-network-can-go.-it-stays-a-plain-stack-of-convolutions-with-no-residual-connections-and-no-pretrained-weights-and-it-stays-handmade-at-most-about-5-million-parameters-and-9-convolution-layers.-we-call-this-the-size-cap.inside-the-cap-we-build-a-toolkit.-every-training-tool-we-can-think-of-gets-a-step-or-failing-that-a-line-in-the-catalog-and-each-step-says-which-part-of-the-pipeline-it-changes-the-input-data-the-network-the-optimization-how-the-weights-are-updated-or-the-prediction-what-we-do-with-the-trained-network-when-it-answers." id="toc-chapter-1.5-the-training-toolkitin-chapter-1-we-built-a-small-convolutional-network-for-cifar-100-one-change-at-a-time.-it-ended-at-67.4-coarse-labels-and-53.9-fine-labels-on-the-validation-set-and-66.9-and-54.5-on-the-test-set.its-curves-said-something-precise-training-accuracy-about-0.77-against-0.67-for-validation-on-the-coarse-labels-and-validation-still-rising-at-epoch-40.-the-network-was-no-longer-mainly-memorizing-it-was-limited-by-its-size-and-its-budget.this-chapter-asks-how-far-the-same-kind-of-network-can-go.-it-stays-a-plain-stack-of-convolutions-with-no-residual-connections-and-no-pretrained-weights-and-it-stays-handmade-at-most-about-5-million-parameters-and-9-convolution-layers.-we-call-this-the-size-cap.inside-the-cap-we-build-a-toolkit.-every-training-tool-we-can-think-of-gets-a-step-or-failing-that-a-line-in-the-catalog-and-each-step-says-which-part-of-the-pipeline-it-changes-the-input-data-the-network-the-optimization-how-the-weights-are-updated-or-the-prediction-what-we-do-with-the-trained-network-when-it-answers." class="nav-link active" data-scroll-target="#chapter-1.5-the-training-toolkitin-chapter-1-we-built-a-small-convolutional-network-for-cifar-100-one-change-at-a-time.-it-ended-at-67.4-coarse-labels-and-53.9-fine-labels-on-the-validation-set-and-66.9-and-54.5-on-the-test-set.its-curves-said-something-precise-training-accuracy-about-0.77-against-0.67-for-validation-on-the-coarse-labels-and-validation-still-rising-at-epoch-40.-the-network-was-no-longer-mainly-memorizing-it-was-limited-by-its-size-and-its-budget.this-chapter-asks-how-far-the-same-kind-of-network-can-go.-it-stays-a-plain-stack-of-convolutions-with-no-residual-connections-and-no-pretrained-weights-and-it-stays-handmade-at-most-about-5-million-parameters-and-9-convolution-layers.-we-call-this-the-size-cap.inside-the-cap-we-build-a-toolkit.-every-training-tool-we-can-think-of-gets-a-step-or-failing-that-a-line-in-the-catalog-and-each-step-says-which-part-of-the-pipeline-it-changes-the-input-data-the-network-the-optimization-how-the-weights-are-updated-or-the-prediction-what-we-do-with-the-trained-network-when-it-answers.">CHAPTER 1.5: THE TRAINING TOOLKITIn chapter 1 we built a small convolutional network for CIFAR-100, one change at a time. It ended at 67.4% (coarse labels) and 53.9% (fine labels) on the validation set, and 66.9% and 54.5% on the test set.Its curves said something precise: training accuracy about 0.77 against 0.67 for validation on the coarse labels, and validation still rising at epoch 40. The network was no longer mainly memorizing; it was limited by its size and its budget.This chapter asks how far the same kind of network can go. It stays a plain stack of convolutions, with no residual connections and no pretrained weights, and it stays handmade: at most about 5 million parameters and 9 convolution layers. We call this the size cap.Inside the cap we build a toolkit. Every training tool we can think of gets a step or, failing that, a line in the catalog, and each step says which part of the pipeline it changes: the input data, the network, the optimization (how the weights are updated) or the prediction (what we do with the trained network when it answers).</a></li>
+  <li><a href="#setup" id="toc-setup" class="nav-link" data-scroll-target="#setup">SETUP</a></li>
+  <li><a href="#data" id="toc-data" class="nav-link" data-scroll-target="#data">DATA</a></li>
+  <li><a href="#the-plan-and-the-rules" id="toc-the-plan-and-the-rules" class="nav-link" data-scroll-target="#the-plan-and-the-rules">THE PLAN AND THE RULES</a></li>
+  <li><a href="#the-factories" id="toc-the-factories" class="nav-link" data-scroll-target="#the-factories">THE FACTORIES</a></li>
+  <li><a href="#step-0-start" id="toc-step-0-start" class="nav-link" data-scroll-target="#step-0-start">STEP 0: START</a></li>
+  <li><a href="#step-1-he-initialization" id="toc-step-1-he-initialization" class="nav-link" data-scroll-target="#step-1-he-initialization">STEP 1: HE INITIALIZATION</a></li>
+  <li><a href="#step-2-batch-normalization-second-look" id="toc-step-2-batch-normalization-second-look" class="nav-link" data-scroll-target="#step-2-batch-normalization-second-look">STEP 2: BATCH NORMALIZATION (SECOND LOOK)</a></li>
+  <li><a href="#step-3-learning-rate-second-look" id="toc-step-3-learning-rate-second-look" class="nav-link" data-scroll-target="#step-3-learning-rate-second-look">STEP 3: LEARNING RATE (SECOND LOOK)</a></li>
+  <li><a href="#step-4-epochs-a-protocol-change" id="toc-step-4-epochs-a-protocol-change" class="nav-link" data-scroll-target="#step-4-epochs-a-protocol-change">STEP 4: EPOCHS (A PROTOCOL CHANGE)</a></li>
+  <li><a href="#step-5-cosine-schedule-with-warmup-second-look" id="toc-step-5-cosine-schedule-with-warmup-second-look" class="nav-link" data-scroll-target="#step-5-cosine-schedule-with-warmup-second-look">STEP 5: COSINE SCHEDULE WITH WARMUP (SECOND LOOK)</a></li>
+  <li><a href="#step-6-network-size" id="toc-step-6-network-size" class="nav-link" data-scroll-target="#step-6-network-size">STEP 6: NETWORK SIZE</a></li>
+  <li><a href="#step-7-weight-decay-second-look" id="toc-step-7-weight-decay-second-look" class="nav-link" data-scroll-target="#step-7-weight-decay-second-look">STEP 7: WEIGHT DECAY (SECOND LOOK)</a></li>
+  <li><a href="#step-8-optimizer" id="toc-step-8-optimizer" class="nav-link" data-scroll-target="#step-8-optimizer">STEP 8: OPTIMIZER</a></li>
+  <li><a href="#step-9-dropout-second-look" id="toc-step-9-dropout-second-look" class="nav-link" data-scroll-target="#step-9-dropout-second-look">STEP 9: DROPOUT (SECOND LOOK)</a></li>
+  <li><a href="#step-10-cutout" id="toc-step-10-cutout" class="nav-link" data-scroll-target="#step-10-cutout">STEP 10: CUTOUT</a></li>
+  <li><a href="#step-11-trivialaugment" id="toc-step-11-trivialaugment" class="nav-link" data-scroll-target="#step-11-trivialaugment">STEP 11: TRIVIALAUGMENT</a></li>
+  <li><a href="#step-12-mixing-images-and-labels" id="toc-step-12-mixing-images-and-labels" class="nav-link" data-scroll-target="#step-12-mixing-images-and-labels">STEP 12: MIXING IMAGES AND LABELS</a></li>
+  <li><a href="#step-13-exponential-moving-average-of-the-weights" id="toc-step-13-exponential-moving-average-of-the-weights" class="nav-link" data-scroll-target="#step-13-exponential-moving-average-of-the-weights">STEP 13: EXPONENTIAL MOVING AVERAGE OF THE WEIGHTS</a></li>
+  <li><a href="#step-14-test-time-augmentation" id="toc-step-14-test-time-augmentation" class="nav-link" data-scroll-target="#step-14-test-time-augmentation">STEP 14: TEST-TIME AUGMENTATION</a></li>
+  <li><a href="#step-15-ensemble-of-the-seeds-an-extra" id="toc-step-15-ensemble-of-the-seeds-an-extra" class="nav-link" data-scroll-target="#step-15-ensemble-of-the-seeds-an-extra">STEP 15: ENSEMBLE OF THE SEEDS (AN EXTRA)</a></li>
+  <li><a href="#the-final-model-on-the-test-set" id="toc-the-final-model-on-the-test-set" class="nav-link" data-scroll-target="#the-final-model-on-the-test-set">THE FINAL MODEL ON THE TEST SET</a></li>
+  <li><a href="#summary" id="toc-summary" class="nav-link" data-scroll-target="#summary">SUMMARY</a></li>
+  <li><a href="#the-catalog" id="toc-the-catalog" class="nav-link" data-scroll-target="#the-catalog">THE CATALOG</a></li>
+  <li><a href="#what-we-learned" id="toc-what-we-learned" class="nav-link" data-scroll-target="#what-we-learned">WHAT WE LEARNED</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content" tabindex="-1">
+
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../book/appendix-tools.html">Appendices</a></li><li class="breadcrumb-item"><a href="../lab/00_data.html">D · Lab notebooks</a></li><li class="breadcrumb-item"><a href="../lab/01b_training_toolkit.html"><span class="chapter-title">Notebook 01b · the training toolkit (sections 1.5-1.10)</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title">Notebook 01b · the training toolkit (sections 1.5-1.10)</h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<blockquote class="blockquote">
+<p><strong>Raw lab record: not part of the reading path.</strong> The text keeps the first person of the working notebook; its step numbers are the notebook’s own. The book text for this notebook: <a href="../book/c1-5-start.html">section 1.5</a> to <a href="../book/c1-10-review.html">section 1.10</a>.</p>
+</blockquote>
+<section id="chapter-1.5-the-training-toolkitin-chapter-1-we-built-a-small-convolutional-network-for-cifar-100-one-change-at-a-time.-it-ended-at-67.4-coarse-labels-and-53.9-fine-labels-on-the-validation-set-and-66.9-and-54.5-on-the-test-set.its-curves-said-something-precise-training-accuracy-about-0.77-against-0.67-for-validation-on-the-coarse-labels-and-validation-still-rising-at-epoch-40.-the-network-was-no-longer-mainly-memorizing-it-was-limited-by-its-size-and-its-budget.this-chapter-asks-how-far-the-same-kind-of-network-can-go.-it-stays-a-plain-stack-of-convolutions-with-no-residual-connections-and-no-pretrained-weights-and-it-stays-handmade-at-most-about-5-million-parameters-and-9-convolution-layers.-we-call-this-the-size-cap.inside-the-cap-we-build-a-toolkit.-every-training-tool-we-can-think-of-gets-a-step-or-failing-that-a-line-in-the-catalog-and-each-step-says-which-part-of-the-pipeline-it-changes-the-input-data-the-network-the-optimization-how-the-weights-are-updated-or-the-prediction-what-we-do-with-the-trained-network-when-it-answers." class="level2">
+<h2 class="anchored" data-anchor-id="chapter-1.5-the-training-toolkitin-chapter-1-we-built-a-small-convolutional-network-for-cifar-100-one-change-at-a-time.-it-ended-at-67.4-coarse-labels-and-53.9-fine-labels-on-the-validation-set-and-66.9-and-54.5-on-the-test-set.its-curves-said-something-precise-training-accuracy-about-0.77-against-0.67-for-validation-on-the-coarse-labels-and-validation-still-rising-at-epoch-40.-the-network-was-no-longer-mainly-memorizing-it-was-limited-by-its-size-and-its-budget.this-chapter-asks-how-far-the-same-kind-of-network-can-go.-it-stays-a-plain-stack-of-convolutions-with-no-residual-connections-and-no-pretrained-weights-and-it-stays-handmade-at-most-about-5-million-parameters-and-9-convolution-layers.-we-call-this-the-size-cap.inside-the-cap-we-build-a-toolkit.-every-training-tool-we-can-think-of-gets-a-step-or-failing-that-a-line-in-the-catalog-and-each-step-says-which-part-of-the-pipeline-it-changes-the-input-data-the-network-the-optimization-how-the-weights-are-updated-or-the-prediction-what-we-do-with-the-trained-network-when-it-answers.">CHAPTER 1.5: THE TRAINING TOOLKITIn chapter 1 we built a small convolutional network for CIFAR-100, one change at a time. It ended at 67.4% (coarse labels) and 53.9% (fine labels) on the validation set, and 66.9% and 54.5% on the test set.Its curves said something precise: training accuracy about 0.77 against 0.67 for validation on the coarse labels, and validation still rising at epoch 40. The network was no longer mainly memorizing; it was limited by its size and its budget.This chapter asks how far the same kind of network can go. It stays a plain stack of convolutions, with no residual connections and no pretrained weights, and it stays handmade: at most about 5 million parameters and 9 convolution layers. We call this the size cap.Inside the cap we build a toolkit. Every training tool we can think of gets a step or, failing that, a line in the catalog, and each step says which part of the pipeline it changes: the input data, the network, the optimization (how the weights are updated) or the prediction (what we do with the trained network when it answers).</h2>
+</section>
+<section id="setup" class="level2">
+<h2 class="anchored" data-anchor-id="setup">SETUP</h2>
+<p>The setup is the one of chapters 0 and 1: Keras 3 on the PyTorch backend, the <code>channels_first</code> image layout, and the backend chosen before Keras is imported. Environment variables let us run the notebook without editing it: they set the runs folder, the experiment prefix and the two epoch budgets (40 for steps 0 to 3, 100 from step 4).</p>
+<div id="ch15-setup" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:34:19.643488Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:34:19.643425Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:34:20.885530Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:34:20.885062Z&quot;}}" data-execution_count="1">
+<div class="cell-output cell-output-stdout">
+<pre><code>GPU: NVIDIA GeForce RTX 5080
+python 3.14.4 | torch 2.15.0+cu132 | keras 3.16.0 | torchvision 0.29.2+cu132
+keras backend: torch | image data format: channels_first
+DATA_DIR: /home/drippingsoup/data/cnn-tutorial
+RUNS_DIR: /home/drippingsoup/data/cnn-tutorial/runs
+experiment prefix: 15 | epochs: 40 (steps 0-3) and 100 (from step 4) | warmup: 5</code></pre>
+</div>
+</div>
+</section>
+<section id="data" class="level2">
+<h2 class="anchored" data-anchor-id="data">DATA</h2>
+<p>The data is the one of chapters 0 and 1: the same stratified split (45,000 training, 5,000 validation and 10,000 test images), channel statistics from the training images only, and both label sets, coarse (20 classes) and fine (100). The training pipeline now depends on the configuration, so each dataset is built when a step needs it.</p>
+<div id="ch15-data" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:34:20.886439Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:34:20.886301Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:34:22.086878Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:34:22.086546Z&quot;}}" data-execution_count="2">
+<div class="cell-output cell-output-stdout">
+<pre><code>coarse: 20 classes, images per split: {'train': 45000, 'validation': 5000, 'test': 10000}
+  fine: 100 classes, images per split: {'train': 45000, 'validation': 5000, 'test': 10000}
+updates per epoch: 351 | total updates per run: 14040 at 40 epochs, 35100 at 100</code></pre>
+</div>
+</div>
+</section>
+<section id="the-plan-and-the-rules" class="level2">
+<h2 class="anchored" data-anchor-id="the-plan-and-the-rules">THE PLAN AND THE RULES</h2>
+<p>We start from chapter 1’s final network and change one thing at a time. Step 0 trains it again; steps 1 to 14 are: 1. He initialization (the network: its starting weights); 2. batch normalization, second look (the network); 3. learning rate, second look (the optimization); 4. epochs, 40 to 100 (the optimization; a protocol change, see below); 5. cosine schedule with warmup, second look (the optimization); 6. network size, width and depth together (the network); 7. weight decay, second look (the optimization); 8. SGD with Nesterov momentum instead of Adam (the optimization); 9. dropout, second look (the network); 10. Cutout (the input data); 11. TrivialAugment (the input data); 12. MixUp or CutMix (the input data); 13. an exponential moving average of the weights (the optimization); 14. test-time augmentation (the prediction). After step 14 comes an extra, the ensemble of the three seeds (also the prediction). The rule is the one of chapter 0: 3 seeds on both label sets, compared with the last change we kept, which we keep if it is better than the noise (two pooled standard deviations) on at least one label set and worse on none. Some things are new, fixed before we saw any result. Every tool with a knob gets a pilot: each candidate value, fixed in advance, is trained once (seed 100, used by no main experiment) on the fine labels only, and the best final validation accuracy wins. One seed is noisy, so this is a rough choice: the main experiment runs the pick with 3 seeds and the rule decides. The epochs step is a protocol change, not a tool: the budget goes from 40 to 100 epochs and stays. A candidate outside the size cap is never run.</p>
+</section>
+<section id="the-factories" class="level2">
+<h2 class="anchored" data-anchor-id="the-factories">THE FACTORIES</h2>
+<p>The factories are those of chapter 1, grown to hold the new tools: a configuration is still a plain dictionary, and <code>START_CONFIG</code> is chapter 1’s final network. <code>build_cnn</code> takes a <code>size</code> (widths, convolutions per block) and an <code>initialization</code>; the optimizer factory builds Adam or Nesterov SGD with an optional cosine schedule, warmup, weight decay and moving average; MixUp and CutMix mix each training batch.</p>
+</section>
+<section id="step-0-start" class="level2">
+<h2 class="anchored" data-anchor-id="step-0-start">STEP 0: START</h2>
+<p>We start from chapter 1’s final configuration, trained again under a new name so that each chapter can run alone: three blocks of two convolutions with widths (32, 64, 128), global average pooling, a dense layer of 128 units, crop and flip, label smoothing 0.1, Adam at a constant 0.001, 40 epochs, no batch normalization. It is the reference of step 1, and we expect it to reproduce chapter 1 within the noise. The starting-loss check is the one of chapter 1: an untrained network spreads its probability evenly, so its loss should be about ln K, 3.00 for 20 classes and 4.61 for 100.</p>
+<div id="ch15-starting-loss" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:34:22.096385Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:34:22.096324Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:34:23.237904Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:34:23.237542Z&quot;}}" data-execution_count="4">
+<div class="cell-output cell-output-stdout">
+<pre><code>coarse: ln(20) = 3.00 | loss of the untrained model = 3.00
+  fine: ln(100) = 4.61 | loss of the untrained model = 4.61</code></pre>
+</div>
+</div>
+<div id="cell-ch15-step-start" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:34:23.238675Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:34:23.238519Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:34:25.193572Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:34:25.193078Z&quot;}}" data-execution_count="5">
+<div class="cell-output cell-output-stdout">
+<pre><code>parameters (coarse / fine): 306,100 / 316,420
+validation accuracy: coarse 67.2%, fine 53.1% (mean of 3 seeds)
+chapter 1 reported 67.4% and 53.9% for the same configuration</code></pre>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><a href="01b_training_toolkit_files/figure-html/ch15-step-start-output-2.png" class="lightbox" data-gallery="quarto-lightbox-gallery-1"><img src="01b_training_toolkit_files/figure-html/ch15-step-start-output-2.png" id="ch15-step-start" class="img-fluid figure-img"></a></p>
+</figure>
+</div>
+</div>
+</div>
+<p>The check passes: the untrained loss is 3.00 and 4.61. The network has 306,100 parameters (coarse) and 316,420 (fine) and reaches 67.2% and 53.1%, against 67.4% and 53.9% in chapter 1. The differences, -0.2 and -0.8 points, are inside the noise (the seed-to-seed standard deviation is 1.1 and 0.8 points), as expected: GPU arithmetic is not exactly repeatable, as chapter 0 showed. The figure repeats the opening diagnosis: training accuracy near 0.77 (coarse) and 0.66 (fine) against 0.67 and 0.53 for validation, which is still creeping up at epoch 40. The gap is moderate, so we try the cheapest change first, the starting weights.</p>
+</section>
+<section id="step-1-he-initialization" class="level2">
+<h2 class="anchored" data-anchor-id="step-1-he-initialization">STEP 1: HE INITIALIZATION</h2>
+<p>This step changes the network, but only its starting values. He et al.&nbsp;(2015) chose the scale for ReLU networks: normally distributed weights with variance 2 / fan_in, where fan_in is the number of inputs of a unit. Keras defaults to Glorot initialization, made for symmetric activations such as tanh. Here the convolutions and the hidden dense layer go from <code>glorot_uniform</code> to <code>he_normal</code>. A trial run showed that He weights with a Glorot output layer started at a loss of 5.38 (coarse) and 8.13 (fine) instead of ln K, so the step pairs He weights with a zero output layer: all logits start at 0 and the loss is exactly ln K. This is one scheme, not two changes. The change: <code>initialization</code> goes from “glorot” to “he”. The weights changed, so we check the starting loss again.</p>
+<div id="cell-ch15-step-he-init" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:34:25.194366Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:34:25.194294Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:34:27.739573Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:34:27.739200Z&quot;}}" data-execution_count="6">
+<div class="cell-output cell-output-stdout">
+<pre><code>he_init: change {'initialization': 'he'}
+coarse: ln(20) = 3.00 | loss of the untrained model = 3.00
+  fine: ln(100) = 4.61 | loss of the untrained model = 4.61
+parameters (fine): 316,420 -&gt; 316,420 (+0)
+coarse -0.3 points (threshold 1.6): same; fine -0.6 points (threshold 1.9): same → drop
+DROPPED (the next step builds on the unchanged reference)</code></pre>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><a href="01b_training_toolkit_files/figure-html/ch15-step-he-init-output-2.png" class="lightbox" data-gallery="quarto-lightbox-gallery-2"><img src="01b_training_toolkit_files/figure-html/ch15-step-he-init-output-2.png" id="ch15-step-he-init" class="img-fluid figure-img"></a></p>
+</figure>
+</div>
+</div>
+</div>
+<p>The check passes: 3.00 and 4.61, exactly ln K. The result is the same: coarse -0.3 points (threshold 1.6), fine -0.6 (threshold 1.9). Dropped. Validation ends at 66.9% and 52.5%, against 67.2% and 53.1%, and in the figure the curves lie on the grey ones from the first epoch to the last. This is a neutral result, and the network goes on with the Keras default. Next, batch normalization, which chapter 1 dropped.</p>
+</section>
+<section id="step-2-batch-normalization-second-look" class="level2">
+<h2 class="anchored" data-anchor-id="step-2-batch-normalization-second-look">STEP 2: BATCH NORMALIZATION (SECOND LOOK)</h2>
+<p>This step changes the network. Batch normalization (Ioffe &amp; Szegedy 2015) recenters and rescales each channel after a convolution to mean 0 and spread 1 over the current batch, then applies a learned scale and shift, which usually makes training steadier. Chapter 1 dropped it on a network of 45,000 parameters (coarse -1.9 points, worse; fine the same): it learned faster and then overfit sooner. We guessed it might help a bigger network, and this one is seven times larger with twice the convolutions. It goes after each convolution and before the ReLU, and we drop the convolution’s bias because the learned shift replaces it. The cell below repeats the axis check of chapter 1: Keras normalizes the last axis by default, the image width in our <code>channels_first</code> layout, so we pass <code>axis=1</code> and assert it. The change: <code>batch_norm</code> goes from False to True.</p>
+<div id="ch15-batch-norm-check" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:34:27.740284Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:34:27.740218Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:34:27.753342Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:34:27.753003Z&quot;}}" data-execution_count="7">
+<div class="cell-output cell-output-stdout">
+<pre><code>6 BatchNormalization layers, all with axis = 1; gamma shapes: [(32,), (64,), (128,)]</code></pre>
+</div>
+</div>
+<div id="cell-ch15-step-batch-norm" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:34:27.754042Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:34:27.753977Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:34:29.781551Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:34:29.781047Z&quot;}}" data-execution_count="8">
+<div class="cell-output cell-output-stdout">
+<pre><code>batch_norm: change {'batch_norm': True}
+parameters (fine): 316,420 -&gt; 317,764 (+1,344)
+coarse +0.4 points (threshold 1.5): same; fine +2.7 points (threshold 1.7): better → keep
+KEPT
+batch normalization in the configuration: True</code></pre>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><a href="01b_training_toolkit_files/figure-html/ch15-step-batch-norm-output-2.png" class="lightbox" data-gallery="quarto-lightbox-gallery-3"><img src="01b_training_toolkit_files/figure-html/ch15-step-batch-norm-output-2.png" id="ch15-step-batch-norm" class="img-fluid figure-img"></a></p>
+</figure>
+</div>
+</div>
+</div>
+<p>Batch normalization is kept this time: fine +2.7 points (threshold 1.7), better; coarse +0.4 (threshold 1.5), the same. Validation goes to 67.6% and 55.8%. An epoch is slower, 2.20 s against 1.64 s, and 1,344 parameters are added. The figure shows the pattern of chapter 1. The network learns faster: the validation curve is above the grey one for the first 12 to 20 epochs (coarse about 12, fine about 20), and the training accuracy ends higher, about 0.82 against 0.77 (coarse) and 0.72 against 0.66 (fine). The validation curve zigzags more. What changed is the end. In chapter 1 the reference caught up and passed it; now the new curve stays level on the coarse labels and ends above on the fine ones. The verdict went from dropped to kept. Our guess is that the bigger, deeper network gains more from having its signal kept in range. Ioffe and Szegedy’s main claim is that batch normalization allows much higher learning rates (their section 4.2.1). That is the next question.</p>
+</section>
+<section id="step-3-learning-rate-second-look" class="level2">
+<h2 class="anchored" data-anchor-id="step-3-learning-rate-second-look">STEP 3: LEARNING RATE (SECOND LOOK)</h2>
+<p>This step changes the optimization. The learning rate is the size of the step Adam takes at each update: too small and training is slow, too large and it overshoots or diverges. We have used 0.001 since chapter 1. Chapter 1 dropped 0.003 on a network that overfit sooner. Now the network is bigger and has batch normalization, which should tolerate larger steps. The pilot tries 0.002, 0.004 and 0.008 (the current 0.001 is not in it: the rule decides about that one), and the main experiment runs the pick. The change: <code>optimizer</code> goes from (“adam”, 0.001) to (“adam”, the pick).</p>
+<div id="ch15-pilot-learning-rate" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:34:29.782372Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:34:29.782303Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:34:30.684712Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:34:30.684292Z&quot;}}" data-execution_count="9">
+<div class="cell-output cell-output-stdout">
+<pre><code>pilot learning_rate = adam-0.002: fine validation 56.6% | 317,764 parameters, 2.21 s/epoch
+pilot learning_rate = adam-0.004: fine validation 55.1% | 317,764 parameters, 2.19 s/epoch
+pilot learning_rate = adam-0.008: fine validation 54.0% | 317,764 parameters, 2.21 s/epoch
+picked learning_rate: adam-0.002 (one seed, fine labels: a rough choice, not a decision)</code></pre>
+</div>
+</div>
+<div id="cell-ch15-step-learning-rate" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:34:30.685537Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:34:30.685469Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:34:32.704594Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:34:32.704194Z&quot;}}" data-execution_count="10">
+<div class="cell-output cell-output-stdout">
+<pre><code>learning_rate: change {'optimizer': ('adam', 0.002)}
+parameters (fine): 317,764 -&gt; 317,764 (+0)
+coarse +2.3 points (threshold 1.3): better; fine +0.1 points (threshold 2.3): same → keep
+KEPT</code></pre>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><a href="01b_training_toolkit_files/figure-html/ch15-step-learning-rate-output-2.png" class="lightbox" data-gallery="quarto-lightbox-gallery-4"><img src="01b_training_toolkit_files/figure-html/ch15-step-learning-rate-output-2.png" id="ch15-step-learning-rate" class="img-fluid figure-img"></a></p>
+</figure>
+</div>
+</div>
+</div>
+<p>The pilot ranks the values opposite to what we hoped: the smaller, the better. 0.002 gives 56.6%, 0.004 gives 55.1% and 0.008 gives 54.0%. We take 0.002. So batch normalization did not allow a higher rate here: the pilot’s best is the smallest of the three. With 3 seeds it is kept: coarse +2.3 points (threshold 1.3), better; fine +0.1 (threshold 2.3), the same. Validation goes to 69.9% and 55.9%. The verdict changed since chapter 1, where 0.003 was dropped, but the value is different (0.002), the context is bigger (a longer pilot budget and batch normalization), and the gain is on the coarse labels only. In the figure the training accuracy is higher (about 0.83 on the coarse labels) and the noisy validation curve is a little above the grey one.</p>
+</section>
+<section id="step-4-epochs-a-protocol-change" class="level2">
+<h2 class="anchored" data-anchor-id="step-4-epochs-a-protocol-change">STEP 4: EPOCHS (A PROTOCOL CHANGE)</h2>
+<p>This step is a change of protocol, not a tool. The budget goes from 40 to 100 epochs, here and in every later step. We always keep it: the result becomes the new reference whatever the rule says, and the comparison with the 40-epoch reference is printed only for information. We do not judge it because at a constant rate a longer budget may simply plateau; it pays when the rate is lowered along the way, which is the next step. 100 is chosen for cost: a pilot over the budget would always pick the longest value. We run it on the small network, where it is cheap. The change: <code>epochs</code> goes from 40 to 100.</p>
+<div id="cell-ch15-step-epochs" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:34:32.705528Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:34:32.705463Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:34:34.727487Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:34:34.727052Z&quot;}}" data-execution_count="11">
+<div class="cell-output cell-output-stdout">
+<pre><code>epochs: change {'epochs': 100}
+parameters (fine): 317,764 -&gt; 317,764 (+0)
+for information (not judged, a protocol change): coarse +1.1 points (threshold 1.4): same; fine +2.0 points (threshold 2.5): same → drop
+KEPT (protocol change: the new experiment is the reference from here on)</code></pre>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><a href="01b_training_toolkit_files/figure-html/ch15-step-epochs-output-2.png" class="lightbox" data-gallery="quarto-lightbox-gallery-5"><img src="01b_training_toolkit_files/figure-html/ch15-step-epochs-output-2.png" id="ch15-step-epochs" class="img-fluid figure-img"></a></p>
+</figure>
+</div>
+</div>
+</div>
+<p>For information, the 100-epoch runs are +1.1 points (coarse, threshold 1.4) and +2.0 (fine, threshold 2.5) above the 40-epoch reference: the same, within the noise. Validation goes to 70.9% and 57.9%, and this experiment is the reference from here on. The figure says why the gain is small: the validation curve follows the grey one until epoch 40 and then goes almost flat (about 0.70 to 0.71 on the coarse labels and 0.57 to 0.58 on the fine ones from epoch 45 to 100), while the training accuracy keeps rising, to about 0.91 (coarse) and 0.84 (fine), so the gap widens.</p>
+</section>
+<section id="step-5-cosine-schedule-with-warmup-second-look" class="level2">
+<h2 class="anchored" data-anchor-id="step-5-cosine-schedule-with-warmup-second-look">STEP 5: COSINE SCHEDULE WITH WARMUP (SECOND LOOK)</h2>
+<p>This step changes the optimization. The cosine schedule (Loshchilov &amp; Hutter 2017) follows half a cosine wave from the peak rate down to 0 at the last update: large steps early, tiny steps late. An optional warmup starts the rate at 0 and raises it linearly to the peak over the first updates. Goyal et al.&nbsp;(2017) used a warmup for SGD at large rates (with very large batches); we keep the 5 epochs without testing them again for SGD, which inherits this schedule in step 8. Chapter 1 dropped the cosine schedule at 40 epochs (coarse -1.1 points, worse; fine the same) and guessed that a schedule pays when the budget is long. Now it is, and we have just seen a plateau. The peak is the current rate, 0.002; the pilot compares no warmup with 5 epochs. The cell below checks it on a toy case. The change: <code>schedule</code> goes from “constant” to (“cosine”, the pick).</p>
+<div id="ch15-schedule-check" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:34:34.728303Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:34:34.728236Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:34:34.731815Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:34:34.731549Z&quot;}}" data-execution_count="12">
+<div class="cell-output cell-output-stdout">
+<pre><code>learning rate at updates 0, 50, 100, 550, 1000: [0.0, 0.05, 0.1, 0.05, 0.0]</code></pre>
+</div>
+</div>
+<div id="ch15-pilot-schedule" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:34:34.732589Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:34:34.732527Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:34:35.341786Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:34:35.341349Z&quot;}}" data-execution_count="13">
+<div class="cell-output cell-output-stdout">
+<pre><code>pilot schedule = cosine-0: fine validation 62.1% | 317,764 parameters, 2.21 s/epoch
+pilot schedule = cosine-5: fine validation 62.3% | 317,764 parameters, 2.32 s/epoch
+picked schedule: cosine-5 (one seed, fine labels: a rough choice, not a decision)</code></pre>
+</div>
+</div>
+<div id="cell-ch15-step-schedule" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:34:35.342659Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:34:35.342589Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:34:37.387319Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:34:37.386731Z&quot;}}" data-execution_count="14">
+<div class="cell-output cell-output-stdout">
+<pre><code>schedule: change {'schedule': ('cosine', 5)}
+parameters (fine): 317,764 -&gt; 317,764 (+0)
+coarse +4.2 points (threshold 0.9): better; fine +4.5 points (threshold 1.8): better → keep
+KEPT</code></pre>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><a href="01b_training_toolkit_files/figure-html/ch15-step-schedule-output-2.png" class="lightbox" data-gallery="quarto-lightbox-gallery-6"><img src="01b_training_toolkit_files/figure-html/ch15-step-schedule-output-2.png" id="ch15-step-schedule" class="img-fluid figure-img"></a></p>
+</figure>
+</div>
+</div>
+</div>
+<p>The pilot cannot tell the two apart: 62.1% with no warmup and 62.3% with 5 epochs. We take 5 epochs, as the pilot rule says. The main result is the largest gain so far: coarse +4.2 points (threshold 0.9), fine +4.5 (threshold 1.8). Validation goes to 75.2% and 62.3%, and an epoch takes 2.33 s. In the figure the new validation curve follows the grey one for about 40 epochs, then keeps rising while the grey one is flat; it is smooth, and it settles as the rate goes to 0. The training accuracy reaches 0.94 (coarse) and 0.88 (fine). So the verdict has changed since chapter 1, for the reason we guessed there: the budget is long enough for the small steps at the end to pay. The gap between training and validation is still 19 points on the coarse labels. Before regularizing it, we give the network more room.</p>
+</section>
+<section id="step-6-network-size" class="level2">
+<h2 class="anchored" data-anchor-id="step-6-network-size">STEP 6: NETWORK SIZE</h2>
+<p>This step changes the network. Chapter 1 added depth and width and found that more room helped every time. Now the network has batch normalization, a long budget and a schedule that lets it settle, so the right size may differ. This one step re-tunes width and depth together: a tuning of a tool we already have, not a second addition. We grow the network up to the size cap. The candidates, (widths, convolutions per block) and fixed in advance, are (64, 128, 256) with 2 convolutions per block; (48, 96, 192) with 3; (64, 128, 256) with 3; and (64, 128, 256, 512) with 2. The hidden dense layer stays at 128 units. The first two have about the same number of parameters, so they ask a clean question: deeper or wider? The pilot trains each candidate for 100 epochs with the schedule we kept, and the best accuracy wins: we want the highest accuracy the cap allows. The change: <code>size</code> goes from ((32, 64, 128), 2) to the pick.</p>
+<div id="ch15-pilot-size" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:34:37.388207Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:34:37.388132Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:34:38.661541Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:34:38.661026Z&quot;}}" data-execution_count="15">
+<div class="cell-output cell-output-stdout">
+<pre><code>pilot size = 64-128-256x2: fine validation 66.1% | 1,193,892 parameters, 3.10 s/epoch
+pilot size = 48-96-192x3: fine validation 68.0% | 1,121,204 parameters, 3.70 s/epoch
+pilot size = 64-128-256x3: fine validation 70.7% | 1,969,828 parameters, 4.42 s/epoch
+pilot size = 64-128-256-512x2: fine validation 71.7% | 4,769,700 parameters, 3.78 s/epoch
+picked size: 64-128-256-512x2 (one seed, fine labels: a rough choice, not a decision)</code></pre>
+</div>
+</div>
+<div id="cell-ch15-step-size" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:34:38.662349Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:34:38.662281Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:34:41.256392Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:34:41.256063Z&quot;}}" data-execution_count="16">
+<div class="cell-output cell-output-stdout">
+<pre><code>size: change {'size': ((64, 128, 256, 512), 2)}
+parameters (fine): 317,764 -&gt; 4,769,700 (+4,451,936)
+coarse +6.4 points (threshold 0.8): better; fine +9.4 points (threshold 0.9): better → keep
+KEPT</code></pre>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><a href="01b_training_toolkit_files/figure-html/ch15-step-size-output-2.png" class="lightbox" data-gallery="quarto-lightbox-gallery-7"><img src="01b_training_toolkit_files/figure-html/ch15-step-size-output-2.png" id="ch15-step-size" class="img-fluid figure-img"></a></p>
+</figure>
+</div>
+</div>
+</div>
+<p>The pilot ranks the candidates roughly by size: 66.1% for (64, 128, 256) x 2 (1.19 million parameters), 68.0% for (48, 96, 192) x 3 (1.12 million), 70.7% for (64, 128, 256) x 3 (1.97 million) and 71.7% for (64, 128, 256, 512) x 2 (4.77 million). There is one exception: the deeper 1.12 million network beat the wider 1.19 million one, by 1.9 points (one seed, so a hint, not a result). The pick is the biggest network, with 8 convolutions. It is a one-seed choice at the edge of the grid: a larger value was not tried, and nothing larger was allowed, so a bigger network might do better. The main experiment gives the largest single gain of the chapter: coarse +6.4 points (threshold 0.8), fine +9.4 (threshold 0.9). Validation goes to 81.6% and 71.8%. The parameters grow from 317,764 to 4,769,700, about 15 times, and an epoch takes 3.78 s instead of 2.33 s. The figure shows the other side: the training accuracy is close to 1.00 from about epoch 60 on both label sets, while validation is at 0.82 (coarse) and 0.72 (fine). The network now memorizes the training set. Capacity worked, and the regularizers finally have something to do. Weight decay comes first.</p>
+</section>
+<section id="step-7-weight-decay-second-look" class="level2">
+<h2 class="anchored" data-anchor-id="step-7-weight-decay-second-look">STEP 7: WEIGHT DECAY (SECOND LOOK)</h2>
+<p>This step changes the optimization. Weight decay (Loshchilov &amp; Hutter 2019) keeps the weights small by shrinking every weight a little at each update, so a large weight survives only if the gradient keeps pushing it up. Adam’s decay is decoupled: it is applied to the weight directly, not mixed into the gradient. Chapter 1 dropped one untuned value (S = 1, see below), on a network that was not memorizing. Now it does. We set the strength by the total shrink S: if nothing pushed back, a weight would shrink over the run to exp(-S) of its size, so exp(-S) is the shrink with no gradient. The decay is wd = S divided by the sum of the learning rates over the run, from the actual schedule, and the printed lines show wd and exp(-S). Keras decays every trainable variable (biases, batch normalization scale and shift, the zero output layer), and we leave that as it is. The pilot tries S = 1, 3 and 10. At our 100-epoch cosine schedule, the standard SGD recipe (rate 0.1, a coupled decay of 5e-4, momentum 0.9 amplifying it about 10 times) corresponds to an S of about 9, and the range recommended for AdamW to an S of about 2 to 5, so the grid brackets both. The change: <code>weight_decay_shrink</code> goes from None to the pick.</p>
+<div id="ch15-pilot-weight-decay" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:34:41.257466Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:34:41.257357Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:34:42.550629Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:34:42.550324Z&quot;}}" data-execution_count="17">
+<div class="cell-output cell-output-stdout">
+<pre><code>pilot weight_decay = 1: fine validation 72.5% | 4,769,700 parameters, 3.83 s/epoch | weight decay 0.0285, exp(-S) = 0.37
+pilot weight_decay = 3: fine validation 72.1% | 4,769,700 parameters, 3.82 s/epoch | weight decay 0.0855, exp(-S) = 0.05
+pilot weight_decay = 10: fine validation 74.0% | 4,769,700 parameters, 3.82 s/epoch | weight decay 0.285, exp(-S) = 0.00
+picked weight_decay: 10 (one seed, fine labels: a rough choice, not a decision)</code></pre>
+</div>
+</div>
+<div id="cell-ch15-step-weight-decay" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:34:42.551920Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:34:42.551822Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:34:45.163173Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:34:45.162757Z&quot;}}" data-execution_count="18">
+<div class="cell-output cell-output-stdout">
+<pre><code>weight_decay: change {'weight_decay_shrink': 10} | weight decay 0.285, exp(-S) = 0.00
+parameters (fine): 4,769,700 -&gt; 4,769,700 (+0)
+coarse +1.7 points (threshold 0.7): better; fine +1.9 points (threshold 0.5): better → keep
+KEPT</code></pre>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><a href="01b_training_toolkit_files/figure-html/ch15-step-weight-decay-output-2.png" class="lightbox" data-gallery="quarto-lightbox-gallery-8"><img src="01b_training_toolkit_files/figure-html/ch15-step-weight-decay-output-2.png" id="ch15-step-weight-decay" class="img-fluid figure-img"></a></p>
+</figure>
+</div>
+</div>
+</div>
+<p>The pilot gives 72.5% for S = 1 (wd 0.0285), 72.1% for S = 3 (wd 0.0855) and 74.0% for S = 10 (wd 0.285). S = 10 is a very strong decay (with no gradient a weight would shrink to 0.00005 of its size). We pick it, the edge of the grid. The main result is kept: coarse +1.7 points (threshold 0.7), fine +1.9 (threshold 0.5). Validation goes to 83.3% and 73.7%. The figure has an unusual shape. For about 60 epochs the validation curve lies well below the reference and is noisy; then it climbs, crosses the grey curve near epoch 80 and ends above it, and the training accuracy reaches 1.00 only near epoch 85, instead of 60. Our guess: while the rate is high, the strong decay keeps the weights small and moving, and only when the cosine brings the rate down do they settle. The verdict has changed since chapter 1, which used S = 1, probably because the network memorizes now and the value is much stronger (we did not test S = 1 on 3 seeds here; its pilot scored 72.5% against 71.8% for the reference).</p>
+</section>
+<section id="step-8-optimizer" class="level2">
+<h2 class="anchored" data-anchor-id="step-8-optimizer">STEP 8: OPTIMIZER</h2>
+<p>This step changes the optimization. Adam gives every weight its own step size, adapted from the history of its gradients. SGD with momentum takes one global step along a smoothed gradient, and often generalizes a little better when its rate is tuned. Here Adam is replaced by SGD with Nesterov momentum 0.9 (Keras docs), fixed and not tuned. The cosine schedule with its 5-epoch warmup applies unchanged: Goyal et al.&nbsp;(2017) used a warmup for SGD at large rates (with very large batches), and we keep our 5 epochs without testing them again. The total shrink S = 10 is kept, and wd is recomputed for each rate so that S stays the same. The pilot tries rates 0.05, 0.1 and 0.2. The change: <code>optimizer</code> goes from (“adam”, 0.002) to (“sgd”, the pick).</p>
+<div id="ch15-pilot-optimizer" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:34:45.164034Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:34:45.163959Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:34:46.104461Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:34:46.104100Z&quot;}}" data-execution_count="19">
+<div class="cell-output cell-output-stdout">
+<pre><code>pilot optimizer = sgd-0.05: fine validation 72.7% | 4,769,700 parameters, 3.76 s/epoch | weight decay 0.0114, exp(-S) = 0.00
+pilot optimizer = sgd-0.1: fine validation 73.5% | 4,769,700 parameters, 3.75 s/epoch | weight decay 0.0057, exp(-S) = 0.00
+pilot optimizer = sgd-0.2: fine validation 74.4% | 4,769,700 parameters, 3.75 s/epoch | weight decay 0.00285, exp(-S) = 0.00
+picked optimizer: sgd-0.2 (one seed, fine labels: a rough choice, not a decision)</code></pre>
+</div>
+</div>
+<div id="cell-ch15-step-optimizer" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:34:46.105365Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:34:46.105295Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:34:48.144799Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:34:48.144416Z&quot;}}" data-execution_count="20">
+<div class="cell-output cell-output-stdout">
+<pre><code>optimizer: change {'optimizer': ('sgd', 0.2)} | weight decay 0.00285, exp(-S) = 0.00
+parameters (fine): 4,769,700 -&gt; 4,769,700 (+0)
+coarse +0.0 points (threshold 0.7): same; fine +0.5 points (threshold 0.6): same → drop
+DROPPED (the next step builds on the unchanged reference)</code></pre>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><a href="01b_training_toolkit_files/figure-html/ch15-step-optimizer-output-2.png" class="lightbox" data-gallery="quarto-lightbox-gallery-9"><img src="01b_training_toolkit_files/figure-html/ch15-step-optimizer-output-2.png" id="ch15-step-optimizer" class="img-fluid figure-img"></a></p>
+</figure>
+</div>
+</div>
+</div>
+<p>The pilot says the bigger the rate, the better: 72.7% for 0.05, 73.5% for 0.1 and 74.4% for 0.2 (the decay values 0.0114, 0.0057 and 0.00285 keep S at 10). We pick 0.2, the edge of the grid. The main result is the same: coarse +0.0 points (threshold 0.7), fine +0.5 (threshold 0.6), just below its threshold. Dropped. Validation ends at 83.3% and 74.2%, against 83.3% and 73.7%, and an epoch takes 3.73 s. In the figure the two curves are nearly on top of each other, down to the 1.00 training accuracy: with the schedule and the weight decay in place, the optimizer makes little difference here. We keep Adam. The gap is still large, 17 points on the coarse labels and 26 on the fine ones, and the head is the cheapest place to try to close it.</p>
+</section>
+<section id="step-9-dropout-second-look" class="level2">
+<h2 class="anchored" data-anchor-id="step-9-dropout-second-look">STEP 9: DROPOUT (SECOND LOOK)</h2>
+<p>This step changes the network. Dropout (Srivastava et al.&nbsp;2014) switches off a random fraction of the units of a layer at every training update, so no unit can count on a particular partner and the network has to spread what it knows. At prediction time all units are on. Chapter 1 dropped a rate of 0.3 on a small network that did not memorize. Now it does, which is the situation dropout was made for. We place it after the hidden dense layer, as before. The grid is low (0.1 and 0.3) because the head has only 128 units: 0.5 would leave about 64 for 100 classes. The change: <code>dropout_rate</code> goes from 0.0 to the pick.</p>
+<div id="ch15-pilot-dropout" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:34:48.145620Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:34:48.145552Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:34:48.761585Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:34:48.761248Z&quot;}}" data-execution_count="21">
+<div class="cell-output cell-output-stdout">
+<pre><code>pilot dropout = 0.1: fine validation 72.9% | 4,769,700 parameters, 3.86 s/epoch | weight decay 0.285, exp(-S) = 0.00
+pilot dropout = 0.3: fine validation 74.2% | 4,769,700 parameters, 3.84 s/epoch | weight decay 0.285, exp(-S) = 0.00
+picked dropout: 0.3 (one seed, fine labels: a rough choice, not a decision)</code></pre>
+</div>
+</div>
+<div id="cell-ch15-step-dropout" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:34:48.762351Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:34:48.762282Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:34:51.411199Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:34:51.410816Z&quot;}}" data-execution_count="22">
+<div class="cell-output cell-output-stdout">
+<pre><code>dropout: change {'dropout_rate': 0.3} | weight decay 0.285, exp(-S) = 0.00
+coarse: ln(20) = 3.00 | loss of the untrained model = 3.00
+  fine: ln(100) = 4.61 | loss of the untrained model = 4.61
+parameters (fine): 4,769,700 -&gt; 4,769,700 (+0)
+coarse +0.0 points (threshold 0.8): same; fine -0.2 points (threshold 0.5): same → drop
+DROPPED (the next step builds on the unchanged reference)</code></pre>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><a href="01b_training_toolkit_files/figure-html/ch15-step-dropout-output-2.png" class="lightbox" data-gallery="quarto-lightbox-gallery-10"><img src="01b_training_toolkit_files/figure-html/ch15-step-dropout-output-2.png" id="ch15-step-dropout" class="img-fluid figure-img"></a></p>
+</figure>
+</div>
+</div>
+</div>
+<p>The pilot gives 72.9% for 0.1 and 74.2% for 0.3. We pick 0.3, the top of the grid and the value of chapter 1. The starting-loss check passes: 3.00 and 4.61. The main result is the same: coarse +0.0 points (threshold 0.8), fine -0.2 (threshold 0.5). Dropped. Validation ends at 83.3% and 73.4%. In the figure the training accuracy is a little lower for most of the run, but it still reaches 1.00 and the validation curve lies on the grey one. The verdict is the same as in chapter 1, although the network memorizes now and the rate was tuned. Our guess is where the memorizing happens. The head holds about 79,000 of the 4.77 million parameters (fine labels). The rest is in the 8 convolutions, which dropout on the head does not reach, and perhaps weight decay already regularizes them (it acts on the head too). Dropout gave nothing more, and we turn to the input data.</p>
+</section>
+<section id="step-10-cutout" class="level2">
+<h2 class="anchored" data-anchor-id="step-10-cutout">STEP 10: CUTOUT</h2>
+<p>This step changes the input data. Cutout (DeVries &amp; Taylor 2017) erases a random square of each training image, so the network cannot rely on one telltale patch. Our version follows the paper: one square, its centre drawn uniformly over the image and clipped at the border (the paper says the clipping was critical, section 3.2), filled with the mean colour of the training images, which is zero after the normalization layer. The pilot tries sides of 8, 12 and 16 pixels in an image of 32 (the paper’s best for CIFAR-100 was 8, but our network and budget differ). The change: <code>cutout</code> goes from None to the pick.</p>
+<div id="ch15-pilot-cutout" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:34:51.411927Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:34:51.411843Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:34:52.395924Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:34:52.395572Z&quot;}}" data-execution_count="23">
+<div class="cell-output cell-output-stdout">
+<pre><code>pilot cutout = 8: fine validation 73.8% | 4,769,700 parameters, 3.84 s/epoch | weight decay 0.285, exp(-S) = 0.00
+pilot cutout = 12: fine validation 74.1% | 4,769,700 parameters, 3.83 s/epoch | weight decay 0.285, exp(-S) = 0.00
+pilot cutout = 16: fine validation 74.5% | 4,769,700 parameters, 3.83 s/epoch | weight decay 0.285, exp(-S) = 0.00
+picked cutout: 16 (one seed, fine labels: a rough choice, not a decision)</code></pre>
+</div>
+</div>
+<div id="cell-ch15-step-cutout" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:34:52.396611Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:34:52.396532Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:34:54.448893Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:34:54.448585Z&quot;}}" data-execution_count="24">
+<div class="cell-output cell-output-stdout">
+<pre><code>cutout: change {'cutout': 16} | weight decay 0.285, exp(-S) = 0.00
+parameters (fine): 4,769,700 -&gt; 4,769,700 (+0)
+coarse +0.6 points (threshold 0.5): better; fine +0.8 points (threshold 0.5): better → keep
+KEPT</code></pre>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><a href="01b_training_toolkit_files/figure-html/ch15-step-cutout-output-2.png" class="lightbox" data-gallery="quarto-lightbox-gallery-11"><img src="01b_training_toolkit_files/figure-html/ch15-step-cutout-output-2.png" id="ch15-step-cutout" class="img-fluid figure-img"></a></p>
+</figure>
+</div>
+</div>
+</div>
+<p>The pilot says the bigger the square, the better: 73.8% for 8, 74.1% for 12 and 74.5% for 16. The spread is 0.7 points, about what one seed can do. We pick 16, half the image width and the edge of the grid. The main result is kept, narrowly: coarse +0.6 points (threshold 0.5), fine +0.8 (threshold 0.5), both better. Validation goes to 83.9% and 74.4%. In the figure the training accuracy finally comes off the ceiling, to about 0.96 (coarse) and 0.94 (fine) at the end: the network can no longer recite every training image. The validation curves end a little above the grey ones. It is a small gain, and the exact size hardly matters. Is a richer augmentation any better?</p>
+</section>
+<section id="step-11-trivialaugment" class="level2">
+<h2 class="anchored" data-anchor-id="step-11-trivialaugment">STEP 11: TRIVIALAUGMENT</h2>
+<p>This step changes the input data. AutoAugment and RandAugment pick several image operations and their strengths by a policy that has to be searched or tuned. TrivialAugment (Müller &amp; Hutter 2021) removes the knobs: for each image it picks one operation at random (a shear, a rotation, a colour change, a solarization and a few others) and a random strength. We use its “wide” version, with the full range of strengths. It is reported to be competitive with the tuned policies, so it stands for the family. It is applied on the 8-bit image after the crop and the flip, before Cutout. It has no knob, so there is no pilot and no starting-loss check. The change: <code>trivial_augment</code> goes from False to True.</p>
+<div id="cell-ch15-step-trivial-augment" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:34:54.449712Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:34:54.449632Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:34:56.527402Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:34:56.527016Z&quot;}}" data-execution_count="25">
+<div class="cell-output cell-output-stdout">
+<pre><code>trivial_augment: change {'trivial_augment': True} | weight decay 0.285, exp(-S) = 0.00
+parameters (fine): 4,769,700 -&gt; 4,769,700 (+0)
+coarse +0.4 points (threshold 0.4): better; fine +0.0 points (threshold 0.7): same → keep
+KEPT</code></pre>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><a href="01b_training_toolkit_files/figure-html/ch15-step-trivial-augment-output-2.png" class="lightbox" data-gallery="quarto-lightbox-gallery-12"><img src="01b_training_toolkit_files/figure-html/ch15-step-trivial-augment-output-2.png" id="ch15-step-trivial-augment" class="img-fluid figure-img"></a></p>
+</figure>
+</div>
+</div>
+</div>
+<p>TrivialAugment is kept by the narrowest possible margin: coarse +0.4 points against a threshold of 0.4, better; fine +0.0 (threshold 0.7), the same. Validation goes to 84.3% and 74.4%, and an epoch takes 3.96 s against 3.83 s. With 3 seeds this is about as weak a keep as the rule can give. The figure shows a strong augmentation: the training accuracy falls to about 0.76 (coarse) and 0.68 (fine), below the validation accuracy for the first time, because the training images are now harder than the clean validation ones. The validation curve is behind the grey one for most of the run and catches up in the last 15 epochs or so. A network trained on harder images learns more slowly, so the 100-epoch budget may hold it back. We keep it because the rule says so.</p>
+</section>
+<section id="step-12-mixing-images-and-labels" class="level2">
+<h2 class="anchored" data-anchor-id="step-12-mixing-images-and-labels">STEP 12: MIXING IMAGES AND LABELS</h2>
+<p>This step changes the input data, and the labels with it. MixUp (Zhang et al.&nbsp;2018) takes a weighted average of two images in a batch and of their labels, with the weight drawn from a Beta distribution. CutMix (Yun et al.&nbsp;2019) pastes a rectangle of one image onto another and mixes the labels by the area. Both use alpha 1.0 and the pilot compares them. A warning for the figure: the training labels are now soft, so the training accuracy is measured against mixed labels and cannot be compared with earlier steps. Our guesses for why it may struggle here, none tested: the ablation of the MixUp paper prefers a smaller weight decay with MixUp, and ours is very strong; these papers train for 200 to 300 epochs, so at 100 the strong data tools are at a disadvantage; and the MixUp paper (Zhang et al.&nbsp;2018, section 3.1) notes that a large alpha leads to underfitting, while here MixUp is stacked on Cutout and TrivialAugment, three data tools at once. The change: <code>mixing</code> goes from None to the pick.</p>
+<div id="ch15-pilot-mixing" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:34:56.528127Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:34:56.528053Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:34:57.140588Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:34:57.140273Z&quot;}}" data-execution_count="26">
+<div class="cell-output cell-output-stdout">
+<pre><code>pilot mixing = mixup: fine validation 70.1% | 4,769,700 parameters, 3.94 s/epoch | weight decay 0.285, exp(-S) = 0.00
+pilot mixing = cutmix: fine validation 69.1% | 4,769,700 parameters, 3.94 s/epoch | weight decay 0.285, exp(-S) = 0.00
+picked mixing: mixup (one seed, fine labels: a rough choice, not a decision)</code></pre>
+</div>
+</div>
+<div id="cell-ch15-step-mixing" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:34:57.141490Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:34:57.141412Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:34:59.206003Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:34:59.205757Z&quot;}}" data-execution_count="27">
+<div class="cell-output cell-output-stdout">
+<pre><code>mixing: change {'mixing': 'mixup'} | weight decay 0.285, exp(-S) = 0.00
+parameters (fine): 4,769,700 -&gt; 4,769,700 (+0)
+coarse -3.3 points (threshold 0.4): worse; fine -4.3 points (threshold 0.7): worse → drop
+DROPPED (the next step builds on the unchanged reference)</code></pre>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><a href="01b_training_toolkit_files/figure-html/ch15-step-mixing-output-2.png" class="lightbox" data-gallery="quarto-lightbox-gallery-13"><img src="01b_training_toolkit_files/figure-html/ch15-step-mixing-output-2.png" id="ch15-step-mixing" class="img-fluid figure-img"></a></p>
+</figure>
+</div>
+</div>
+</div>
+<p>The pilot prefers MixUp, 70.1% against 69.1% for CutMix, and both are far below the 74 or so of the reference. The main result confirms it: coarse -3.3 points (threshold 0.4), fine -4.3 (threshold 0.7), clearly worse. Dropped. Validation ends at 81.0% and 70.1%. In the figure the validation curve is below the grey one for the whole run, and it ends far below it. The verdict is narrow: MixUp is not shown useless in general, only worse here, under this budget and setup. It is the only clearly harmful step of the chapter.</p>
+</section>
+<section id="step-13-exponential-moving-average-of-the-weights" class="level2">
+<h2 class="anchored" data-anchor-id="step-13-exponential-moving-average-of-the-weights">STEP 13: EXPONENTIAL MOVING AVERAGE OF THE WEIGHTS</h2>
+<p>This step changes the optimization, in the sense that it changes which weights we evaluate. An exponential moving average (EMA) keeps a running average of the weights, updated at every step as <code>average = 0.999 * average + 0.001 * weights</code>, and predicts with the average. With 351 updates per epoch, 0.999 averages over about the last 3 epochs. In Keras it is <code>use_ema=True, ema_momentum=0.999</code> plus the <code>SwapEMAWeights</code> callback. The batch normalization moving statistics are not averaged, but gathered along the raw weights. There is no knob, so no pilot. We state the expectation before the run: with a cosine schedule that goes to 0 the weights barely move in the last epochs, so the average will be almost the same as the last weights and EMA will add nothing. The change: <code>ema_momentum</code> goes from None to 0.999.</p>
+<div id="cell-ch15-step-ema" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:34:59.207164Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:34:59.207083Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:35:01.331293Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:35:01.330940Z&quot;}}" data-execution_count="28">
+<div class="cell-output cell-output-stdout">
+<pre><code>ema: change {'ema_momentum': 0.999} | weight decay 0.285, exp(-S) = 0.00
+parameters (fine): 4,769,700 -&gt; 4,769,700 (+0)
+coarse -0.4 points (threshold 0.7): same; fine -0.3 points (threshold 0.7): same → drop
+DROPPED (the next step builds on the unchanged reference)</code></pre>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><a href="01b_training_toolkit_files/figure-html/ch15-step-ema-output-2.png" class="lightbox" data-gallery="quarto-lightbox-gallery-14"><img src="01b_training_toolkit_files/figure-html/ch15-step-ema-output-2.png" id="ch15-step-ema" class="img-fluid figure-img"></a></p>
+</figure>
+</div>
+</div>
+</div>
+<p>As predicted, it adds nothing: coarse -0.4 points (threshold 0.7), fine -0.3 (threshold 0.7), the same. Dropped. Validation ends at 83.9% and 74.2%, against 84.3% and 74.4%. It costs 4.61 s per epoch against 3.96 s, about 16% more. The middle of the figure is interesting. From about epoch 20 the EMA validation curve is far above the grey one, and at the end the two curves meet. Our reading: averaging smooths the noise of the weights while the rate is high, which is what the cosine schedule does for us at the end. There is also a spike in the validation loss around epoch 10 (to about 8 and 11), gone by epoch 25. We have two guesses. One is a mismatch between the averaged weights and the unaveraged batch normalization statistics while the weights move fast. The other is simpler: the average starts from the random initial weights without bias correction, so 0.999^351 = 0.70 of it is still the initial weights after the first epoch, and about 0.37 after 1,000 updates. The optimization has run out of easy gains too. What is left is in the prediction.</p>
+</section>
+<section id="step-14-test-time-augmentation" class="level2">
+<h2 class="anchored" data-anchor-id="step-14-test-time-augmentation">STEP 14: TEST-TIME AUGMENTATION</h2>
+<p>This step changes the prediction, and it needs no training. We ask the network twice, once for the image and once for its mirror image, and average the two softmax outputs: two slightly different opinions, usually a little better averaged. The final model is the last configuration we kept, the one of the TrivialAugment step. We apply the tool to the same 3 seeds of that model on the validation set and compare with the same models without it. The rule treats the two sets of accuracies as independent, although they come from the same models; a paired comparison would be sharper, so the rule is conservative here. It has no knob and no pilot. It doubles the cost of a prediction.</p>
+<div id="ch15-final-tta" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:35:01.332187Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:35:01.332119Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:35:04.611200Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:35:04.610860Z&quot;}}" data-execution_count="29">
+<div class="cell-output cell-output-stdout">
+<pre><code>final experiment: 15_trivial_augment | configuration: {'initialization': 'glorot', 'batch_norm': True, 'optimizer': ('adam', 0.002), 'epochs': 100, 'schedule': ('cosine', 5), 'size': ((64, 128, 256, 512), 2), 'weight_decay_shrink': 10, 'dropout_rate': 0.0, 'cutout': 16, 'trivial_augment': True, 'mixing': None, 'ema_momentum': None}
+without TTA: {'coarse': '84.3%', 'fine': '74.4%'}
+with TTA:    {'coarse': '85.1%', 'fine': '75.4%'}
+coarse +0.8 points (threshold 0.5): better; fine +1.0 points (threshold 0.8): better → keep
+KEPT</code></pre>
+</div>
+</div>
+<p>Test-time augmentation helps on both label sets: validation goes from 84.3% to 85.1% (coarse, +0.8 points, threshold 0.5) and from 74.4% to 75.4% (fine, +1.0, threshold 0.8). Kept. This is slightly more than Cutout gave (+0.6 and +0.8) and more than TrivialAugment (+0.4 and +0.0), for no training at all, so it is the best of the tools after step 7.</p>
+</section>
+<section id="step-15-ensemble-of-the-seeds-an-extra" class="level2">
+<h2 class="anchored" data-anchor-id="step-15-ensemble-of-the-seeds-an-extra">STEP 15: ENSEMBLE OF THE SEEDS (AN EXTRA)</h2>
+<p>This step changes the prediction as well. An ensemble averages the softmax outputs of several models, whose different mistakes partly cancel. Here the models are the 3 seeds of the final model, with the mirror trick on top. The result is one number per label set with no spread, so the rule cannot judge it and we report it as an extra. It costs three trained networks and three times the prediction time.</p>
+<div id="ch15-final-ensemble" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:35:04.612020Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:35:04.611934Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:35:07.829173Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:35:07.828768Z&quot;}}" data-execution_count="30">
+<div class="cell-output cell-output-stdout">
+<pre><code>ensemble of the 3 seeds, validation: {'coarse': '86.4%', 'fine': '77.2%'} | TTA: True</code></pre>
+</div>
+</div>
+<p>The ensemble reaches 86.4% (coarse) and 77.2% (fine) on the validation set, against 85.1% and 75.4% for a single model with the mirror trick: +1.3 and +1.8 points. That is more than any of the late tools gave, at three times the training and prediction cost. It is not part of the single network we are building, so it stays a reference for what averaging can add.</p>
+</section>
+<section id="the-final-model-on-the-test-set" class="level2">
+<h2 class="anchored" data-anchor-id="the-final-model-on-the-test-set">THE FINAL MODEL ON THE TEST SET</h2>
+<p>The final model is the last configuration we kept: 4 blocks of 2 convolutions with widths (64, 128, 256, 512), so 8 convolutions and 4.77 million parameters, with batch normalization after each. It trains for 100 epochs with Adam (peak rate 0.002, 5 warmup epochs, cosine decay), weight decay S = 10 and label smoothing 0.1, on crop, flip, TrivialAugment and Cutout of 16, and predicts with the mirror trick. The test set is touched once, here, for the 3 seeds of this model and for their ensemble. The decisions and pilots of the chapter shared the validation set, so its score is a little optimistic, and the test score is the honest one. With 5,000 and 10,000 images, the standard error of the difference between two scores is about 0.9 points at 50%, so a difference of a point or less between the validation and the test score is noise; comparisons inside the chapter use the same images and the rule.</p>
+<div id="ch15-final-test" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:35:07.830102Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:35:07.830020Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:35:14.344600Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:35:14.344195Z&quot;}}" data-execution_count="31">
+<div class="cell-output cell-output-stdout">
+<pre><code>accuracy as mean ± std over 3 seeds, with TTA: True (fine_as_coarse: the fine model's prediction mapped to its superclass)
+                            validation %      test %  test - validation (points)
+coarse                        85.1 ± 0.2  84.9 ± 0.1                        -0.2
+fine                          75.4 ± 0.4  75.4 ± 0.2                         0.0
+fine_as_coarse                85.2 ± 0.4  85.4 ± 0.2                         0.2
+ensemble of 3 seeds, coarse         86.4        86.2                        -0.1
+ensemble of 3 seeds, fine           77.2        77.1                        -0.1
+chapter 1 final model: {'validation': {'coarse': 67.4, 'fine': 53.9}, 'test': {'coarse': 66.9, 'fine': 54.5}}</code></pre>
+</div>
+</div>
+<p>The test accuracy is 84.9% on the coarse labels and 75.4% on the fine labels, and the ensemble of the 3 seeds reaches 86.2% and 77.1%. Chapter 1’s final model scored 66.9% and 54.5%, so the single model gains +18.0 points (coarse) and +20.9 (fine). The test score is within 0.2 points of the validation score everywhere (-0.2, 0.0 and +0.2 for the single models, -0.1 and -0.1 for the ensemble), so we see no sign that the many decisions of the chapter inflated the validation numbers. One small observation: asked the 20-class question, the fine model scores 85.4%, above the 84.9% of the model trained for it. It is a half-point gap with three seeds, so we build nothing on it.</p>
+</section>
+<section id="summary" class="level2">
+<h2 class="anchored" data-anchor-id="summary">SUMMARY</h2>
+<p>We started at 67.2% (coarse) and 53.1% (fine) on the validation set and ended at 84.3% and 74.4%, or 85.1% and 75.4% with the mirror trick. The chapter took about 106 runs and 8 hours 36 minutes of GPU time. 9 of the 14 steps were kept and 5 dropped. The table has one row per step, and the figure shows each step’s validation accuracy, filled for kept changes and hollow for dropped ones.</p>
+<div id="ch15-steps-table" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:35:14.345692Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:35:14.345628Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:35:14.348204Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:35:14.347940Z&quot;}}" data-execution_count="32">
+<div class="cell-output cell-output-stdout">
+<pre><code>               step      category                              change        pilot pick coarse val acc % fine val acc %  parameters (fine)  s/epoch                 verdict
+0             start             -                                   -                 -       67.2 ± 1.1     53.1 ± 0.8             316420     1.64                   start
+1           he_init       network            {'initialization': 'he'}                 -       66.9 ± 0.4     52.5 ± 1.0             316420     1.65                 dropped
+2        batch_norm       network                {'batch_norm': True}                 -       67.6 ± 0.2     55.8 ± 0.9             317764     2.20                    kept
+3     learning_rate  optimization      {'optimizer': ('adam', 0.002)}        adam-0.002       69.9 ± 0.9     55.9 ± 1.4             317764     2.19                    kept
+4            epochs  optimization                     {'epochs': 100}                 -       70.9 ± 0.5     57.9 ± 1.1             317764     2.20  kept (protocol change)
+5          schedule  optimization         {'schedule': ('cosine', 5)}          cosine-5       75.2 ± 0.4     62.3 ± 0.6             317764     2.33                    kept
+6              size       network  {'size': ((64, 128, 256, 512), 2)}  64-128-256-512x2       81.6 ± 0.4     71.8 ± 0.3            4769700     3.78                    kept
+7      weight_decay  optimization         {'weight_decay_shrink': 10}                10       83.3 ± 0.3     73.7 ± 0.2            4769700     3.82                    kept
+8         optimizer  optimization         {'optimizer': ('sgd', 0.2)}           sgd-0.2       83.3 ± 0.4     74.2 ± 0.3            4769700     3.73                 dropped
+9           dropout       network               {'dropout_rate': 0.3}               0.3       83.3 ± 0.5     73.4 ± 0.2            4769700     3.85                 dropped
+10           cutout          data                      {'cutout': 16}                16       83.9 ± 0.1     74.4 ± 0.3            4769700     3.83                    kept
+11  trivial_augment          data           {'trivial_augment': True}                 -       84.3 ± 0.2     74.4 ± 0.4            4769700     3.96                    kept
+12           mixing          data                 {'mixing': 'mixup'}             mixup       81.0 ± 0.2     70.1 ± 0.3            4769700     3.97                 dropped
+13              ema  optimization             {'ema_momentum': 0.999}                 -       83.9 ± 0.4     74.2 ± 0.3            4769700     4.61                 dropped</code></pre>
+</div>
+</div>
+<div id="cell-ch15-summary-plot" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:35:14.348911Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:35:14.348855Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:35:14.446902Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:35:14.446650Z&quot;}}" data-execution_count="33">
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><a href="01b_training_toolkit_files/figure-html/ch15-summary-plot-output-1.png" class="lightbox" data-gallery="quarto-lightbox-gallery-15"><img src="01b_training_toolkit_files/figure-html/ch15-summary-plot-output-1.png" id="ch15-summary-plot" class="img-fluid figure-img"></a></p>
+</figure>
+</div>
+</div>
+</div>
+</section>
+<section id="the-catalog" class="level2">
+<h2 class="anchored" data-anchor-id="the-catalog">THE CATALOG</h2>
+<p>The table below lists every tool we can think of for training this network: its category, what it does in general, where it was tested and the verdict. The tools tested here carry the value their pilot picked.</p>
+<div id="ch15-catalog" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:35:14.447665Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:35:14.447600Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:35:14.451668Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:35:14.451380Z&quot;}}" data-execution_count="34">
+<div class="cell-output cell-output-stdout">
+<pre><code>                                                          tool     category                                                 what it does           where tested                                                                                                     verdict
+                                             He initialization      network                         scales the starting weights for ReLU                 step 1                                                                                                     dropped
+                                           Batch normalization      network                          renormalizes each channel per batch chapter 1; step 2 here                                                                                                        kept
+                                                 Learning rate optimization                               the step size of the optimizer chapter 1; step 3 here                                                                                kept (pilot pick adam-0.002)
+                                              Number of epochs optimization                                          the training budget                 step 4                                                                                      kept (protocol change)
+                                   Cosine schedule with warmup optimization lowers the learning rate along the run, after a linear start chapter 1; step 5 here                                                                                  kept (pilot pick cosine-5)
+                                   Network size (width, depth)      network                                      capacity of the network chapter 1; step 6 here                                                                          kept (pilot pick 64-128-256-512x2)
+                                                  Weight decay optimization                          shrinks the weights at every update chapter 1; step 7 here                                                                                        kept (pilot pick 10)
+                                    SGD with Nesterov momentum optimization                    one global step along a smoothed gradient                 step 8                                                                                dropped (pilot pick sgd-0.2)
+                                                       Dropout      network                 switches off random units of the dense layer chapter 1; step 9 here                                                                                    dropped (pilot pick 0.3)
+                                                        Cutout         data                          erases a random square of the image                step 10                                                                                        kept (pilot pick 16)
+                                                TrivialAugment         data              one random operation per image, random strength                step 11                                                                                                        kept
+                                                MixUp / CutMix         data                             mixes pairs of images and labels                step 12                                                                                  dropped (pilot pick mixup)
+                                            EMA of the weights optimization                   evaluates a running average of the weights                step 13                                                                                                     dropped
+                                 Test-time augmentation (flip)    inference         averages the predictions of the image and its mirror                step 14                                                             kept (judged on the 3 seeds of the final model)
+                                         Ensemble of the seeds    inference                   averages the predictions of several models                step 15                                                                              reported as an extra (no rule)
+                                           Input normalization         data                                centres and scales the pixels              chapter 0                                                                                                        kept
+                                    Crop and flip augmentation         data             random shifts and mirrors of the training images              chapter 1                                                                                           kept in chapter 1
+                                               Label smoothing optimization                               softens the target of the loss              chapter 1                                                                                           kept in chapter 1
+                                        Global average pooling      network                averages each channel before the dense layers              chapter 1                                                                                           kept in chapter 1
+                                               Depth and width      network                                      capacity of the network              chapter 1                                                                       kept in chapter 1; re-tuned in step 6
+                             Activation functions (SiLU, GELU)      network                      the nonlinearity after each convolution             not tested             an architecture detail with small, inconsistent gains at this size; would cost a 100-epoch step
+                                                    Batch size optimization                                            images per update             not tested mostly a speed knob; its effect on accuracy is tied to the learning rate (Goyal et al. 2017), already tuned
+                                               Mixed precision optimization                                  16-bit arithmetic for speed             not tested                                   no speed-up measured on the 1.97M network (4.27 against 4.29 s per epoch)
+                                     AutoAugment / RandAugment         data                    learned or searched augmentation policies             not tested                                                          TrivialAugment represents the family with no knobs
+                                   Early stopping / best epoch optimization                             stops or restores the best epoch             not tested                                                   deliberately not used: the protocol scores the last epoch
+              Other schedules (step decay, plateau, one-cycle) optimization                        other ways to lower the learning rate             not tested                                                                                cosine represents the family
+                                         GroupNorm / LayerNorm      network                       normalization without batch statistics             not tested                                                                         made for small batches; ours is 128
+                                    SpatialDropout / DropBlock      network                                 dropout for convolution maps             not tested                                                                         the convolutional cousins of step 9
+                             SWA (stochastic weight averaging) optimization                               averages weights along the run             not tested                                                                                           the cousin of EMA
+                                        Knowledge distillation optimization                                learns from a trained teacher             not tested                                                                                     needs a trained teacher
+   Input resolution / max pooling against strided convolutions      network                                         architecture choices             not tested                                                                    architecture choices outside the toolkit
+                                                Multi-crop TTA    inference                      averages predictions over several crops             not tested                                                                        the flip is the cheap representative
+                               SGD momentum value and Nesterov optimization                                the smoothing of the gradient             not tested                                                                         fixed at the standard 0.9, Nesterov
+                             Gradient clipping, SAM, lookahead optimization                                            optimizer add-ons             not tested                                                                                      beyond a first toolkit
+Residual connections, stochastic depth, squeeze-and-excitation      network                       ways to build deeper or smarter blocks             not tested                                                                                     residual era: chapter 2</code></pre>
+</div>
+</div>
+</section>
+<section id="what-we-learned" class="level2">
+<h2 class="anchored" data-anchor-id="what-we-learned">WHAT WE LEARNED</h2>
+<p>By part of the pipeline, the validation gains from the start add up as follows (sums of the differences between consecutive rows of the table). The network (batch normalization, size) gave about +6.8 points (coarse) and +12.1 (fine); the optimization (learning rate, epochs, cosine schedule, weight decay) about +9.3 and +8.4; the input data tools (Cutout, TrivialAugment) about +1.0 and +0.7; the prediction (the mirror trick) +0.8 and +1.0. Nearly all the gain came from the network and the optimization; the input data tools together gave about one point, and the prediction about another. 1. Every tool seems to have a regime where it pays. This is our reading, not tested tool by tool: the cosine schedule was dropped at 40 epochs and paid at 100, and weight decay paid once the network memorized. 2. A tuned retest can change a verdict, and the reason is probably what changed since chapter 1. Batch normalization, the learning rate, the cosine schedule and weight decay went from dropped to kept, probably because of a bigger network, a longer budget and a tuned value. Dropout stayed dropped. 3. Late tools give little. After the size, the schedule and the decay, SGD, dropout and EMA gave nothing, Cutout and TrivialAugment a little, and MixUp lost. 4. The budget and the size are part of every verdict. MixUp may work with 300 epochs. Five of our pilot picks sit at the edge of their grid (the size, S = 10, SGD at 0.2, dropout 0.3, Cutout of 16), so a larger value was not tried and may be better; each pilot is one seed. 5. The test set is the honest number, and ours is within 0.2 points of the validation score.</p>
+<p>The cap now binds: 4.77 million parameters and 8 convolutions. The network memorizes the training set, and after weight decay the regularizers we tried gave little or nothing more. The natural next move is a bigger and deeper network: in the size pilot, the bigger networks did better. But the cap is there for a reason. Plain stacks of convolutions get harder to train as they get deeper: on CIFAR-10, He et al.&nbsp;(2016) found a 56-layer plain network worse than a 20-layer one, even on the training set. In chapter 2 we add residual connections, the change that removes that obstacle, and we test them with the same rule.</p>
+<p>The numbers of this chapter are saved to small CSV files in <code>book/data/</code>, which the book pages read.</p>
+<div id="ch15-save-results" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:35:14.452330Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:35:14.452271Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:35:14.461978Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:35:14.461724Z&quot;}}" data-execution_count="35">
+<div class="cell-output cell-output-stdout">
+<pre><code>saved ['ch15_catalog.csv', 'ch15_final.csv', 'ch15_pilots.csv', 'ch15_steps.csv', 'ch15_summary.csv']</code></pre>
+</div>
+</div>
+
+
+</section>
+
+</main> <!-- /main -->
+<script>
+/* A labelled light / dark control. It replaces Quarto's unlabelled switch (hidden by styles.css) but uses its function
+   and its stored preference: window.quartoToggleColorScheme(). The state is read from the class of <body>. */
+(function () {
+  // the tools table sits in the page column with a little outset, not in a full-width `column-page` box: Quarto would fold
+  // the right margin (and the theme control in it) into a dropdown whenever such a box is in view
+  var table = document.getElementById("tools-table");
+  var wideBox = table && table.closest(".column-page");
+  if (wideBox) { wideBox.classList.remove("column-page"); wideBox.classList.add("table-outset"); }
+  function isDark() { return document.body.classList.contains("quarto-dark"); }
+  function option(mode, icon, word) {
+    return '<button type="button" class="theme-opt" data-mode="' + mode + '" title="Switch to ' + mode + ' theme">' +
+      '<span aria-hidden="true">' + icon + '</span> ' + word + '</button>';
+  }
+  function group(extraClass, inner) {
+    var box = document.createElement("div");
+    box.className = "theme-switch " + extraClass;
+    box.setAttribute("role", "group");
+    box.setAttribute("aria-label", "Colour theme");
+    box.innerHTML = inner;
+    return box;
+  }
+  var wide = group("theme-margin", '<span class="theme-name">Theme</span><span class="theme-options">' +
+    option("light", "\u2600", "Light") + option("dark", "\u263E", "Dark") + "</span>");
+  var bar = group("theme-bar", '<button type="button" class="theme-opt" data-mode="switch">' +
+    '<span class="theme-icon" aria-hidden="true"></span> Theme<span class="theme-state"></span></button>');
+  var margin = document.getElementById("quarto-margin-sidebar");
+  var secondary = document.querySelector(".quarto-secondary-nav .container-fluid");
+  wide.id = "theme-control";
+  if (margin) { margin.insertBefore(wide, margin.firstChild); }
+  else { wide.classList.remove("theme-margin"); wide.classList.add("theme-float"); document.body.appendChild(wide); }
+  if (secondary) {
+    var search = secondary.querySelector(".quarto-search-button");
+    secondary.insertBefore(bar, search);
+  }
+  // keyboard users: a link as the first stop of the page jumps to the control, which sits late in the page order
+  var skip = document.createElement("a");
+  skip.className = "skip-theme"; skip.href = "#theme-control"; skip.textContent = "Skip to the theme control";
+  skip.addEventListener("click", function () { var first = wide.querySelector("button"); if (first) { setTimeout(function () { first.focus(); }, 0); } });
+  document.body.insertBefore(skip, document.body.firstChild);
+  // phone: the top bar names where the page sits in a few words ("Chapter 1 \u00B7 1.3") in place of the whole breadcrumb
+  var crumbs = secondary ? secondary.querySelectorAll(".quarto-page-breadcrumbs .breadcrumb-item") : [];
+  var heading = document.querySelector("h1.title");
+  if (crumbs.length && heading) {
+    var parent = crumbs[0].textContent.trim().split(" \u00B7 ")[0];
+    var number = heading.textContent.trim().split(/\s+/)[0].replace(/[^0-9A-E.]/g, "");
+    var where = document.createElement("div");
+    where.className = "where";
+    where.textContent = crumbs.length > 1 && /^([0-9]+\.[0-9]+|[A-E])$/.test(number) ? parent + " \u00B7 " + number : parent;
+    var holder = secondary.querySelector(".quarto-page-breadcrumbs");
+    secondary.insertBefore(where, holder);
+    secondary.classList.add("has-where");
+  }
+  function refresh() {
+    var dark = isDark();
+    document.querySelectorAll(".theme-icon").forEach(function (icon) { icon.textContent = dark ? "\u263E" : "\u2600"; });
+    document.querySelectorAll(".theme-switch .theme-opt").forEach(function (button) {
+      var mode = button.dataset.mode;
+      if (mode === "switch") {
+        button.title = "Theme is " + (dark ? "dark" : "light") + ". Switch to " + (dark ? "light" : "dark") + " theme";
+        button.setAttribute("aria-pressed", dark ? "true" : "false");
+        button.querySelector(".theme-state").textContent = "\u00B7 " + (dark ? "Dark" : "Light");
+      } else {
+        var active = (mode === "dark") === dark;
+        button.setAttribute("aria-pressed", active ? "true" : "false");
+        button.title = active ? mode.charAt(0).toUpperCase() + mode.slice(1) + " theme (current)" : "Switch to " + mode + " theme";
+      }
+    });
+  }
+  document.querySelectorAll(".theme-switch .theme-opt").forEach(function (button) {
+    button.addEventListener("click", function () {
+      var mode = button.dataset.mode;
+      if (mode === "switch" || (mode === "dark") !== isDark()) { window.quartoToggleColorScheme(); }
+      refresh();
+    });
+  });
+  new MutationObserver(refresh).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+  refresh();
+})();
+</script>
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    // Ensure there is a toggle, if there isn't float one in the top right
+    if (window.document.querySelector('.quarto-color-scheme-toggle') === null) {
+      const toggle = window.document.createElement('button');
+      toggle.type = "button";
+      toggle.setAttribute("role", "switch");
+      toggle.setAttribute("aria-checked", "false");
+      toggle.classList.add('top-right');
+      toggle.classList.add('quarto-color-scheme-toggle');
+      toggle.setAttribute("aria-label", "Toggle dark mode");
+      toggle.onclick = function() { try { window.quartoToggleColorScheme(); } catch {} return false; };
+      const i = window.document.createElement("i");
+      i.classList.add('bi');
+      toggle.appendChild(i);
+      // Put the toggle in a landmark of its own, so that landmark navigation
+      // can reach it.
+      //
+      // The container is always a fresh direct child of body, and the toggle is
+      // never moved into page furniture that the theme or the author controls.
+      // The toggle is positioned against the page, so any ancestor that
+      // establishes a containing block captures it: a positioned element or a
+      // grid for position: absolute, and transform, filter, will-change or
+      // contain for position: fixed. A direct child of body has none of these
+      // to inherit, and the shift when one appears is silent and visual.
+      //
+      // ARIA says a document should have at most one banner, and axe reports a
+      // duplicate whether or not the banners carry distinct labels. So use a
+      // header when the page has no banner yet, and a named region otherwise.
+      //
+      // A header is a banner wherever it sits, unless it is inside sectioning
+      // content, so this cannot just look at the children of body: a custom
+      // page layout wraps the title block header in a plain div. An explicit
+      // role="banner" always counts.
+      const sectioning = 'article, aside, main, nav, section, [role="article"], [role="complementary"], [role="main"], [role="navigation"], [role="region"]';
+      const hasBanner = Array.from(
+        window.document.querySelectorAll('header:not([role]), [role="banner"]')
+      ).some(function(el) {
+        return el.hasAttribute("role") || el.closest(sectioning) === null;
+      });
+      const container = window.document.createElement(hasBanner ? "div" : "header");
+      if (hasBanner) {
+        container.setAttribute("role", "region");
+        container.setAttribute("aria-label", "Toggle dark mode");
+      }
+      container.classList.add('quarto-color-scheme-toggle-container');
+      container.appendChild(toggle);
+      window.document.body.appendChild(container);
+    }
+    setColorSchemeToggle(hasAlternateSentinel())
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+      window.quartoDecorateExternalLinks = function (root) {
+     var links = (root || window.document).querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+          if (!link.classList.contains('no-external-icon')) {
+          }
+        }
+      }
+      };
+      window.quartoDecorateExternalLinks(window.document);
+    // Esc closes the popup (WCAG 1.4.13) and focus leaving both trigger and
+    // popup closes it (WCAG 2.4.11); tippy handles neither for interactive popups.
+    const hideOnEscAndFocusOut = {
+      name: 'hideOnEscAndFocusOut',
+      defaultValue: true,
+      fn(instance) {
+        const dismiss = () => {
+          // A show scheduled by the trigger delay would otherwise reopen it
+          instance.clearDelayTimeouts();
+          instance.hide();
+        };
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape') {
+            return;
+          }
+          // Keep Esc from also reaching page handlers (e.g. reveal.js overview),
+          // except an open reveal.js slide menu, which Esc should close too.
+          // The menu handles keys only when its keyboard option is on.
+          const menuHandlesEsc = window.Reveal?.getPlugin?.('menu')?.isOpen() &&
+            window.Reveal.getConfig().menu?.keyboard !== false;
+          if (!menuHandlesEsc) {
+            event.stopPropagation();
+          }
+          if (instance.popper.contains(window.document.activeElement)) {
+            // Disabled while refocusing so the focus trigger does not reopen it
+            instance.disable();
+            instance.reference.focus();
+            instance.enable();
+          }
+          dismiss();
+        };
+        const onFocusOut = (event) => {
+          const target = event.relatedTarget;
+          if (target && !instance.reference.contains(target) &&
+              !instance.popper.contains(target)) {
+            dismiss();
+          }
+        };
+        // On the trigger too: a click trigger (code-annotations: select) has no
+        // blur handling. Attached for the instance's lifetime so leaving the
+        // trigger also cancels a show still pending on the trigger delay.
+        instance.reference.addEventListener('focusout', onFocusOut);
+        return {
+          onShow() {
+            window.document.addEventListener('keydown', onKeyDown, true);
+            instance.popper.addEventListener('focusout', onFocusOut);
+          },
+          onHide() {
+            window.document.removeEventListener('keydown', onKeyDown, true);
+            instance.popper.removeEventListener('focusout', onFocusOut);
+          },
+          onDestroy() {
+            instance.reference.removeEventListener('focusout', onFocusOut);
+          },
+        };
+      },
+    };
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+        plugins: [hideOnEscAndFocusOut],
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          // Each band is positioned against its own containing block, which is
+          // not the offsetParent of the lines, so place it from client rects.
+          const placeBand = (band, firstEl, lastEl, codeBlock) => {
+            const container = band.offsetParent;
+            if (container === null) {
+              return;
+            }
+            const containerRect = container.getBoundingClientRect();
+            // Reveal.js scales slides with a transform, so convert client
+            // pixels back to the CSS pixels of the container.
+            const scale = containerRect.height / container.offsetHeight || 1;
+            const firstRect = firstEl.getBoundingClientRect();
+            const lastRect = lastEl.getBoundingClientRect();
+            const top = (firstRect.top - containerRect.top) / scale - container.clientTop + container.scrollTop;
+            const height = (lastRect.bottom - firstRect.top) / scale;
+            band.style.top = top - 2 + "px";
+            band.style.height = height + 4 + "px";
+            if (codeBlock) {
+              // Without the copy button wrapper, the containing block is wider
+              // than the code block, so span the code block explicitly.
+              const blockRect = codeBlock.getBoundingClientRect();
+              band.style.left = (blockRect.left - containerRect.left) / scale - container.clientLeft + container.scrollLeft + "px";
+              band.style.width = blockRect.width / scale + "px";
+            }
+          };
+          if (lineIds.length > 0) {
+            const el = window.document.getElementById(lineIds[0]);
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const parent = el.parentElement.parentElement;
+            // cook up a div (if necessary) and position it
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            placeBand(div, el, lastEl, parent.closest("div.sourceCode") || parent);
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            placeBand(gutterDiv, el, lastEl);
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+  <script type="application/javascript">
+  window.quartoScrollableRegionsLabels = {"code":"Scrollable code","output":"Scrollable output"};
+  </script>
+<nav class="page-navigation" aria-label="Page">
+  <div class="nav-page nav-page-previous">
+      <a href="../lab/01_cnn_from_scratch.html" class="pagination-link" aria-label="Notebook 01 · a CNN from scratch (sections 1.1-1.4)">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-title">Notebook 01 · a CNN from scratch (sections 1.1-1.4)</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="../lab/02_resnet.html" class="pagination-link" aria-label="Notebook 02 · residual networks (chapter 2)">
+        <span class="nav-page-text"><span class="chapter-title">Notebook 02 · residual networks (chapter 2)</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+<script>var lightboxQuarto = GLightbox({"closeEffect":"zoom","descPosition":"bottom","loop":false,"openEffect":"zoom","selector":".lightbox"});
+(function() {
+  let previousOnload = window.onload;
+  window.onload = () => {
+    if (previousOnload) {
+      previousOnload();
+    }
+    lightboxQuarto.on('slide_before_load', (data) => {
+      const { slideIndex, slideNode, slideConfig, player, trigger } = data;
+      const href = trigger.getAttribute('href');
+      if (href !== null) {
+        const imgEl = window.document.querySelector(`a[href="${href}"] img`);
+        if (imgEl !== null) {
+          const srcAttr = imgEl.getAttribute("src");
+          if (srcAttr && srcAttr.startsWith("data:")) {
+            slideConfig.href = srcAttr;
+          }
+        }
+      } 
+    });
+  
+    lightboxQuarto.on('slide_after_load', (data) => {
+      const { slideIndex, slideNode, slideConfig, player, trigger } = data;
+      if (window.Quarto?.typesetMath) {
+        window.Quarto.typesetMath(slideNode);
+      }
+    });
+  
+  };
+  
+})();
+          </script>
+
+
+
+
+<script src="../site_libs/quarto-html/zenscroll-min.js"></script>
+</body></html>

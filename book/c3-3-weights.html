@@ -1,0 +1,1722 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.11.9">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>3.3 Is it the weights? – Training CNNs, one change at a time</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="https://cdn.jsdelivr.net/npm/jquery@3.5.1/dist/jquery.min.js" integrity="sha384-ZvpUoO/+PpLXR1lu4jmpXWu80pZlYUAfxl5NsBMWOEPSjUn/6Z/hRTt8+pR6L4N2" crossorigin="anonymous"></script><script src="../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../">
+<link href="../book/appendix-tools.html" rel="next">
+<link href="../book/c3-2-fine-tuning.html" rel="prev">
+<script src="../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
+<script src="../site_libs/quarto-html/popper.min.js"></script>
+<script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-dark-447e42e69aaa9833c0ba1b986f430b20.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<script src="../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../site_libs/bootstrap/bootstrap-273c79046ea87ce8ac74df161b6f460f.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-dark-4d3a079ed99a2a97b665afb8ee31ab9a.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<script src="../site_libs/quarto-contrib/glightbox/glightbox.min.js"></script>
+<link href="../site_libs/quarto-contrib/glightbox/glightbox.min.css" rel="stylesheet">
+<link href="../site_libs/quarto-contrib/glightbox/lightbox.css" rel="stylesheet">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<style>html{ scroll-behavior: smooth; }</style>
+<script src="https://cdn.jsdelivr.net/npm/requirejs@2.3.6/require.min.js" integrity="sha384-c9c+LnTbwQ3aujuU7ULEPVvgLs+Fn6fJUvIGTsuu1ZcCf11fiEubah0ttpca4ntM sha384-6V1/AdqZRWk1KAlWbKBlGhN7VG4iE/yAZcO6NZPMF8od0vukrvr0tg4qY6NSrItx" crossorigin="anonymous"></script>
+
+<script type="application/javascript">define('jquery', [],function() {return window.jQuery;})</script>
+<meta name="color-scheme" content="light">
+<meta name="claude:search" content="A beginner's illustrated tutorial book on training convolutional neural networks (CNNs) to classify small colour images, CIFAR-100. Each idea is explained with a diagram of the network and a learning curve, followed by the measured result; closed boxes hold the details, code and paper links. Looks like an online textbook with a sidebar, chapters and collapsible sections.">
+
+
+<link rel="stylesheet" href="../book/styles.css">
+</head>
+
+<body class="nav-sidebar floating quarto-dark"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a><script id="quarto-html-before-body" type="application/javascript">
+    const toggleBodyColorMode = (bsSheetEl) => {
+      const mode = bsSheetEl.getAttribute("data-mode");
+      const bodyEl = window.document.querySelector("body");
+      if (mode === "dark") {
+        bodyEl.classList.add("quarto-dark");
+        bodyEl.classList.remove("quarto-light");
+      } else {
+        bodyEl.classList.add("quarto-light");
+        bodyEl.classList.remove("quarto-dark");
+      }
+    }
+    const toggleBodyColorPrimary = () => {
+      const bsSheetEl = window.document.querySelector("link#quarto-bootstrap:not([rel=disabled-stylesheet])");
+      if (bsSheetEl) {
+        toggleBodyColorMode(bsSheetEl);
+      }
+    }
+    const setColorSchemeToggle = (alternate) => {
+      const toggles = window.document.querySelectorAll('.quarto-color-scheme-toggle');
+      for (let i=0; i < toggles.length; i++) {
+        const toggle = toggles[i];
+        if (toggle) {
+          toggle.setAttribute("aria-checked", alternate ? "true" : "false");
+          if (alternate) {
+            toggle.classList.add("alternate");
+          } else {
+            toggle.classList.remove("alternate");
+          }
+        }
+      }
+    };
+    const toggleColorMode = (alternate) => {
+      // Switch the stylesheets
+      const primaryStylesheets = window.document.querySelectorAll('link.quarto-color-scheme:not(.quarto-color-alternate)');
+      const alternateStylesheets = window.document.querySelectorAll('link.quarto-color-scheme.quarto-color-alternate');
+      manageTransitions('#quarto-margin-sidebar .nav-link', false);
+      if (alternate) {
+        // note: dark is layered on light, we don't disable primary!
+        enableStylesheet(alternateStylesheets);
+        for (const sheetNode of alternateStylesheets) {
+          if (sheetNode.id === "quarto-bootstrap") {
+            toggleBodyColorMode(sheetNode);
+          }
+        }
+      } else {
+        disableStylesheet(alternateStylesheets);
+        enableStylesheet(primaryStylesheets)
+        toggleBodyColorPrimary();
+      }
+      manageTransitions('#quarto-margin-sidebar .nav-link', true);
+      // Switch the toggles
+      setColorSchemeToggle(alternate)
+    }
+    // Hack to workaround the fact that safari doesn't
+    // properly recolor the scrollbar when toggling (#1455).
+    // Not run on load: stylesheets are set before first paint there, and
+    // scrolling would undo the scroll to a URL fragment (#14973).
+    // The one pixel nudge keeps the reader where they were.
+    const refreshSafariScrollbar = () => {
+      if (navigator.userAgent.indexOf('Safari') > 0 && navigator.userAgent.indexOf('Chrome') == -1) {
+        manageTransitions("body", false);
+        const scrollY = window.scrollY;
+        window.scrollTo(0, scrollY > 0 ? scrollY - 1 : 1);
+        setTimeout(() => {
+          window.scrollTo(0, scrollY);
+          manageTransitions("body", true);
+        }, 40);
+      }
+    }
+    const disableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        stylesheet.rel = 'disabled-stylesheet';
+      }
+    }
+    const enableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        if(stylesheet.rel !== 'stylesheet') { // for Chrome, which will still FOUC without this check
+          stylesheet.rel = 'stylesheet';
+        }
+      }
+    }
+    const manageTransitions = (selector, allowTransitions) => {
+      const els = window.document.querySelectorAll(selector);
+      for (let i=0; i < els.length; i++) {
+        const el = els[i];
+        if (allowTransitions) {
+          el.classList.remove('notransition');
+        } else {
+          el.classList.add('notransition');
+        }
+      }
+    }
+    const isFileUrl = () => {
+      return window.location.protocol === 'file:';
+    }
+    const hasAlternateSentinel = () => {
+      let styleSentinel = getColorSchemeSentinel();
+      if (styleSentinel !== null) {
+        return styleSentinel === "alternate";
+      } else {
+        return false;
+      }
+    }
+    const setStyleSentinel = (alternate) => {
+      const value = alternate ? "alternate" : "default";
+      if (!isFileUrl()) {
+        window.localStorage.setItem("quarto-color-scheme", value);
+      } else {
+        localAlternateSentinel = value;
+      }
+    }
+    const getColorSchemeSentinel = () => {
+      if (!isFileUrl()) {
+        const storageValue = window.localStorage.getItem("quarto-color-scheme");
+        return storageValue != null ? storageValue : localAlternateSentinel;
+      } else {
+        return localAlternateSentinel;
+      }
+    }
+    const toggleGiscusIfUsed = (isAlternate, darkModeDefault) => {
+      const baseTheme = document.querySelector('#giscus-base-theme')?.value ?? 'light';
+      const alternateTheme = document.querySelector('#giscus-alt-theme')?.value ?? 'dark';
+      let newTheme = '';
+      if(authorPrefersDark) {
+        newTheme = isAlternate ? baseTheme : alternateTheme;
+      } else {
+        newTheme = isAlternate ? alternateTheme : baseTheme;
+      }
+      const changeGiscusTheme = () => {
+        // From: https://github.com/giscus/giscus/issues/336
+        const sendMessage = (message) => {
+          const iframe = document.querySelector('iframe.giscus-frame');
+          if (!iframe) return;
+          iframe.contentWindow.postMessage({ giscus: message }, 'https://giscus.app');
+        }
+        sendMessage({
+          setConfig: {
+            theme: newTheme
+          }
+        });
+      }
+      const isGiscussLoaded = window.document.querySelector('iframe.giscus-frame') !== null;
+      if (isGiscussLoaded) {
+        changeGiscusTheme();
+      }
+    };
+    const authorPrefersDark = true;
+    const darkModeDefault = authorPrefersDark;
+    let localAlternateSentinel = darkModeDefault ? 'alternate' : 'default';
+    // Dark / light mode switch
+    window.quartoToggleColorScheme = () => {
+      // Read the current dark / light value
+      let toAlternate = !hasAlternateSentinel();
+      toggleColorMode(toAlternate);
+      refreshSafariScrollbar();
+      setStyleSentinel(toAlternate);
+      toggleGiscusIfUsed(toAlternate, darkModeDefault);
+      window.dispatchEvent(new Event('resize'));
+    };
+    // Switch to dark mode if need be
+    if (hasAlternateSentinel()) {
+      toggleColorMode(true);
+    } else {
+      toggleColorMode(false);
+    }
+  </script>
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav" aria-label="Toolbar">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../book/c3.html">Chapter 3 · Fine-tuning a pretrained network</a></li><li class="breadcrumb-item"><a href="../book/c3-3-weights.html"><span class="chapter-title">3.3 Is it the weights?</span></a></li></ol></nav>
+        <a class="flex-grow-1" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto" aria-label="Site">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="../">Training CNNs, one change at a time</a> 
+        <div class="sidebar-tools-main">
+  <button type="button" role="switch" aria-checked="false" class="quarto-color-scheme-toggle quarto-navigation-tool  px-1" onclick="window.quartoToggleColorScheme(); return false;" title="Toggle dark mode" aria-label="Toggle dark mode"><i class="bi"></i></button>
+</div>
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../index.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">Home</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a href="../book/c0.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text" id="quarto-sidebar-section-1-label">Chapter 0 · Before the first network</span></a>
+            <button type="button" class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="false" aria-label="Toggle section: Chapter 0 · Before the first network">
+              <i class="bi bi-chevron-right ms-2" aria-hidden="true"></i>
+            </button> 
+      </div>
+      <ul id="quarto-sidebar-section-1" aria-labelledby="quarto-sidebar-section-1-label" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c0-1-learning.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">0.1 How a network learns</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c0-2-cnn.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">0.2 How a CNN sees</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c0-3-data.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">0.3 The data and its preparation</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c0-4-rule.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">0.4 How a change is judged</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a href="../book/c1.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text" id="quarto-sidebar-section-2-label">Chapter 1 · A CNN from scratch</span></a>
+            <button type="button" class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="false" aria-label="Toggle section: Chapter 1 · A CNN from scratch">
+              <i class="bi bi-chevron-right ms-2" aria-hidden="true"></i>
+            </button> 
+      </div>
+      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c1-1-first.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">1.1 The first network</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c1-2-learning.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">1.2 Learning faster?</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c1-3-bigger.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">1.3 A bigger network and augmentation</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c1-4-finish.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">1.4 Finishing the first network</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c1-5-start.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">1.5 Starting again, better</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c1-6-budget.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">1.6 Longer, scheduled, bigger</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c1-7-weights.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">1.7 Weights, optimizer and dropout</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c1-8-data.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">1.8 Changing the data</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c1-9-after.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">1.9 After training</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c1-10-review.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">1.10 Chapter 1 in review</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a href="../book/c2.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text" id="quarto-sidebar-section-3-label">Chapter 2 · Residual networks</span></a>
+            <button type="button" class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="false" aria-label="Toggle section: Chapter 2 · Residual networks">
+              <i class="bi bi-chevron-right ms-2" aria-hidden="true"></i>
+            </button> 
+      </div>
+      <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c2-1-depth.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">2.1 Why depth fails, and the shortcut</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c2-2-build.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">2.2 Building the final network</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c2-3-compare.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">2.3 The comparison</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a href="../book/c3.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text" id="quarto-sidebar-section-4-label">Chapter 3 · Fine-tuning a pretrained network</span></a>
+            <button type="button" class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" aria-controls="quarto-sidebar-section-4" aria-expanded="true" aria-label="Toggle section: Chapter 3 · Fine-tuning a pretrained network">
+              <i class="bi bi-chevron-right ms-2" aria-hidden="true"></i>
+            </button> 
+      </div>
+      <ul id="quarto-sidebar-section-4" aria-labelledby="quarto-sidebar-section-4-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c3-1-borrowed.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">3.1 Borrowed weights</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c3-2-fine-tuning.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">3.2 Fine-tuning</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c3-3-weights.html" class="sidebar-item-text sidebar-link active"><span class="chapter-title">3.3 Is it the weights?</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" aria-controls="quarto-sidebar-section-5" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-5-label">Appendices</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-5" aria-labelledby="quarto-sidebar-section-5-label" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/appendix-tools.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">A · Tools at a glance</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/glossary.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">B · Glossary</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/running.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">C · Running the code</span></a>
+  </div>
+</li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" aria-controls="quarto-sidebar-section-6" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-6-label">D · Lab notebooks</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-6" aria-labelledby="quarto-sidebar-section-6-label" class="collapse list-unstyled sidebar-section depth2 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../lab/00_data.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">Notebook 00 · data and tools (chapter 0)</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../lab/01_cnn_from_scratch.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">Notebook 01 · a CNN from scratch (sections 1.1-1.4)</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../lab/01b_training_toolkit.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">Notebook 01b · the training toolkit (sections 1.5-1.10)</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../lab/02_resnet.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">Notebook 02 · residual networks (chapter 2)</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../lab/03_fine_tuning.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">Notebook 03 · fine-tuning a pretrained network (chapter 3)</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">E · References</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" aria-labelledby="toc-title" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#step-scratch" id="toc-step-scratch" class="nav-link active" data-scroll-target="#step-scratch">Step 5 · The control: the same network from random weights</a>
+  <ul class="collapse">
+  <li><a href="#pilot-scratch" id="toc-pilot-scratch" class="nav-link" data-scroll-target="#pilot-scratch">Pilot: the learning rate of the control</a></li>
+  <li><a href="#long-control" id="toc-long-control" class="nav-link" data-scroll-target="#long-control">Two long controls: do the weights add accuracy, or only save time?</a></li>
+  </ul></li>
+  <li><a href="#step-final-test" id="toc-step-final-test" class="nav-link" data-scroll-target="#step-final-test">Step 6 · The final test</a>
+  <ul class="collapse">
+  <li><a href="#whole-book" id="toc-whole-book" class="nav-link" data-scroll-target="#whole-book">The table of the whole book</a></li>
+  <li><a href="#choose" id="toc-choose" class="nav-link" data-scroll-target="#choose">What to choose for a new project</a></li>
+  </ul></li>
+  <li><a href="#what-was-learned" id="toc-what-was-learned" class="nav-link" data-scroll-target="#what-was-learned">What was learned</a></li>
+  <li><a href="#key-points" id="toc-key-points" class="nav-link" data-scroll-target="#key-points">Key points</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content page-columns page-full" id="quarto-document-content" tabindex="-1">
+
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../book/c3.html">Chapter 3 · Fine-tuning a pretrained network</a></li><li class="breadcrumb-item"><a href="../book/c3-3-weights.html"><span class="chapter-title">3.3 Is it the weights?</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span class="chapter-title">3.3 Is it the weights?</span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<div class="page-meta">
+<p>Chapter 3 · section 3 of 3 · steps 5 and 6 · about 13 minutes</p>
+</div>
+<p>The chain of section 3.2 ends with a fine-tuned ResNet-50 that is far above the frozen head. Its accuracy could come from three places: the borrowed weights, the ResNet-50 architecture, or the larger images. Step 5 separates them with a control, the same network trained from random weights. Step 6 then runs the final test against chapter 2’s network and touches the test images, once. The section ends with the table of the whole book, what to choose for a new project, and what the chapter showed.</p>
+<section id="step-scratch" class="level2">
+<h2 class="anchored" data-anchor-id="step-scratch">Step 5 · The control: the same network from random weights</h2>
+<p><strong>What it is.</strong> The control trains the same ResNet-50 at the same image size for the same 10 epochs, but from random weights, and so tests whether the borrowed weights are what made the difference. Batch normalization is in training mode, because a random network has no statistics worth keeping. The notebook prints every setting that differs from the chain’s final network. The control has its own learning rate, because the best rate for borrowed weights need not be the best for random ones, and a pilot of three rates picks it. The weight decay is the chain’s (a total shrink of 0.05) and was not tuned for the control.</p>
+<p><strong>Why people use it.</strong> A result without a control has several possible explanations. The comparison with chapter 2 cannot say which, because the networks differ in size, image size and epochs. The control keeps the architecture, the image size, the epochs and the recipe, and changes the weights. It also differs in three settings that a random network needs: batch statistics, its own tuned learning rate and one speed for the head. A large gap is then most plausibly due to the weights.</p>
+<p><strong>Why this and not something else.</strong> The alternative is a smaller network from random weights, such as chapter 2’s, but that changes the architecture and the size again. The control keeps everything except the weights. Its claim is limited to what was tested: within 10 epochs. The two long controls below train it for 100.</p>
+<section id="pilot-scratch" class="level3">
+<h3 class="anchored" data-anchor-id="pilot-scratch">Pilot: the learning rate of the control</h3>
+<div id="15a98c55" class="cell" data-execution_count="2">
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><a href="c3-3-weights_files/figure-html/cell-3-output-1.png" class="lightbox" data-gallery="quarto-lightbox-gallery-1"><img src="c3-3-weights_files/figure-html/cell-3-output-1.png" alt="Bar chart of the fine validation accuracy of the control for three learning rates: about 32 percent at 0.0003, orange, 27 at 0.001 and 24 at 0.003." width="913" height="319" class="figure-img"></a></p>
+</figure>
+</div>
+</div>
+</div>
+<p>The pilot picked the <strong>lowest</strong> rate tried, 0.0003 (31.9%, against 27.4% and 24.2%). A still lower rate might suit the control better.</p>
+<p><strong>What it did here.</strong> The control is far below the borrowed weights.</p>
+<div id="ce67fa6c" class="cell" data-execution_count="3">
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><a href="c3-3-weights_files/figure-html/cell-4-output-1.png" class="lightbox" data-gallery="quarto-lightbox-gallery-2"><img src="c3-3-weights_files/figure-html/cell-4-output-1.png" alt="Diagram of the ResNet-50 with an orange backbone, followed by the validation accuracy of the control from random weights against the fine-tuned network with the faster head: the control is far below and still climbing at epoch 10." width="935" height="373" class="figure-img"></a></p>
+</figure>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><a href="c3-3-weights_files/figure-html/cell-4-output-2.png" class="lightbox" data-gallery="quarto-lightbox-gallery-3"><img src="c3-3-weights_files/figure-html/cell-4-output-2.png" alt="Diagram of the ResNet-50 with an orange backbone, followed by the validation accuracy of the control from random weights against the fine-tuned network with the faster head: the control is far below and still climbing at epoch 10." width="1001" height="363" class="figure-img"></a></p>
+</figure>
+</div>
+</div>
+</div>
+<div id="a021ac8d" class="cell" data-execution_count="4">
+<div class="cell-output cell-output-display">
+<div class="result-strip"><span class="metric">coarse labels: <b>89.5%</b> (<span class="gain-up">+43.2 points, better</span> against 46.3%; a change counts above ±0.4)</span><span class="metric">fine labels: <b>82.1%</b> (<span class="gain-up">+46.6 points, better</span> against 35.5%; a change counts above ±1.5)</span> (the control against the chain's final network; the borrowed weights are the main difference)</div>
+</div>
+</div>
+<p>With the same architecture, image size and number of epochs, the control reaches 46.3% (coarse) and 35.5% (fine), against 89.5% and 82.1% with the borrowed weights. The gap is +43.2 and +46.6 points, far beyond the noise (thresholds 0.4 and 1.5). The control starts lower (about 5% against 60% on the fine labels after one epoch) and is still climbing when the training ends. An epoch costs about the same (11.5 s against 10.5 s).</p>
+<p>One caution applies: the control’s pilot picked the lowest of its three rates, so a lower rate could suit the control better. It would have to recover more than 40 points to change the reading.</p>
+<div class="in-example">
+<p><strong>In this example.</strong> The control is not a step of the chain and decides no tool. Its reading was fixed in advance: the borrowed weights add accuracy within 10 epochs. The claim stops there; what happens with more epochs is the next question.</p>
+</div>
+</section>
+<section id="long-control" class="level3">
+<h3 class="anchored" data-anchor-id="long-control">Two long controls: do the weights add accuracy, or only save time?</h3>
+<p>A network from random weights may only be slower, not worse. So the control was trained for 100 epochs, once per label set. This is <strong>one seed</strong>, an illustration outside the rule: with a single run there is no estimate of the noise. It uses chapter 2’s weight decay strength (a total shrink of 10, tuned there for 100 epochs from random weights; the gentle 0.05 that protects borrowed weights would leave this network with too little regularization), and its learning rate is the pick of the 10-epoch pilot, <strong>not tuned again for 100 epochs</strong>. If it caught up with the pretrained network’s 10 epochs, the borrowed weights would only have saved time; if it stays below, they added accuracy.</p>
+<div id="0be03afb" class="cell" data-execution_count="5">
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><a href="c3-3-weights_files/figure-html/cell-6-output-1.png" class="lightbox" data-gallery="quarto-lightbox-gallery-4"><img src="c3-3-weights_files/figure-html/cell-6-output-1.png" alt="Validation accuracy per epoch, coarse and fine labels. A grey curve for the control trained 100 epochs wanders low for the first half and ends below a short blue curve for the borrowed weights, which reaches its final level in 10 epochs and has a dotted line at its final value." width="1001" height="384" class="figure-img"></a></p>
+</figure>
+</div>
+</div>
+</div>
+<p>Ten times more epochs do not close the gap. The control ends at 84.3% (coarse) and 76.0% (fine), still 5.1 and 6.1 points below the pretrained network’s 10 epochs, and it never reaches them at any point of its training. In this example the borrowed weights did more than save time.</p>
+<p>How much more is uncertain. This is one seed, with a learning rate picked for 10 epochs, and the validation accuracy swings widely until the rate has decayed. <strong>Chapter 2’s much smaller network, trained from random weights with a recipe that was tuned, scored higher</strong> than this control, 86.7% and 79.0%, so a better recipe would probably lift this control too.</p>
+<div class="callout callout-style-simple callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-1-contents" aria-controls="callout-1" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Go deeper: what the control changes
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-1" class="callout-1-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="tabset-margin-container"></div><div class="panel-tabset">
+<ul class="nav nav-tabs" role="tablist"><li class="nav-item" role="presentation"><a class="nav-link active" id="tabset-1-1-tab" data-bs-toggle="tab" data-bs-target="#tabset-1-1" role="tab" aria-controls="tabset-1-1" aria-selected="true" href="">How it works</a></li><li class="nav-item" role="presentation"><a class="nav-link" id="tabset-1-2-tab" data-bs-toggle="tab" data-bs-target="#tabset-1-2" role="tab" aria-controls="tabset-1-2" aria-selected="false" href="">Experiment</a></li></ul>
+<div class="tab-content">
+<div id="tabset-1-1" class="tab-pane active" role="tabpanel" aria-labelledby="tabset-1-1-tab">
+<p>The control differs from the chain’s final network in three settings, and the cell of the notebook prints them: the weights are random (<code>pretrained=False</code>), batch normalization is in training mode, and the learning rate is the control’s own. Everything else is the same: the architecture, the image size, the preprocessing (kept, so that the weights are the main difference), the augmentation, the 10 epochs and the weight decay.</p>
+<p>Random weights in a ResNet-50 are those that Keras uses by default. The borrowed weights are the Keras ImageNet weights, one source only; other sources of weights (self-supervised, or ImageNet with more classes) were not tested.</p>
+</div>
+<div id="tabset-1-2" class="tab-pane" role="tabpanel" aria-labelledby="tabset-1-2-tab">
+<div id="d53f8bbe" class="cell" data-execution_count="6">
+<div class="cell-output cell-output-display cell-output-markdown">
+<table class="caption-top table table-sm table-striped small">
+<colgroup>
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>learning rate</th>
+<th>parameters</th>
+<th>seconds per epoch</th>
+<th>fine validation (one seed)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>0.0003 (picked)</td>
+<td>23,792,612</td>
+<td>11.6</td>
+<td>31.9 %</td>
+</tr>
+<tr class="even">
+<td>0.001</td>
+<td>23,792,612</td>
+<td>11.5</td>
+<td>27.4 %</td>
+</tr>
+<tr class="odd">
+<td>0.003</td>
+<td>23,792,612</td>
+<td>11.6</td>
+<td>24.2 %</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<div class="quarto-embed-nb-cell" data-notebook="/home/drippingsoup/projects/cnn-tutorial/chapters/03_fine_tuning.ipynb" data-notebook-title="CNN TUTORIAL:<br>TRAINING CONVOLUTIONAL NETWORKS ONE CHANGE AT A TIME" data-notebook-cellid="cell-ch3-step-scratch">
+<div id="cell-ch3-step-scratch" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-22T17:44:36.275860Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-22T17:44:36.275793Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-22T17:44:39.030278Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-22T17:44:39.029773Z&quot;}}" data-execution_count="15">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>scratch_result <span class="op">=</span> train_experiment(<span class="ss">f"</span><span class="sc">{</span>PREFIX<span class="sc">}</span><span class="ss">_scratch"</span>, scratch_settings)</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"scratch: </span><span class="sc">{</span>parameter_count(scratch_result)<span class="sc">:,}</span><span class="ss"> parameters (fine) | </span><span class="sc">{</span>speed_note(scratch_result)<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>plot_training_curves(scratch_result, reference<span class="op">=</span>chain_result)</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>control_decision <span class="op">=</span> decide_keep(chain_result, scratch_result)  <span class="co"># the chain's final network against the control</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>verdicts <span class="op">=</span> {label_type: comparison.verdict <span class="cf">for</span> label_type, comparison <span class="kw">in</span> control_decision.comparisons.items()}</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(control_decision.reason.replace(<span class="st">"→ keep"</span>, <span class="st">""</span>).replace(<span class="st">"→ drop"</span>, <span class="st">""</span>))</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> control_decision.keep:</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    control_reading <span class="op">=</span> <span class="st">"the borrowed weights add accuracy within 10 epochs"</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="cf">elif</span> <span class="st">"worse"</span> <span class="kw">in</span> verdicts.values():</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>    control_reading <span class="op">=</span> <span class="st">"the control is better: the borrowed weights did not help here"</span></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="cf">else</span>:</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>    control_reading <span class="op">=</span> <span class="st">"the borrowed weights are not shown to help within 10 epochs"</span></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"READING (fixed in advance):"</span>, control_reading)</span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>COMPARISON_LOG.append({<span class="st">"id"</span>: <span class="st">"C"</span>, <span class="st">"question"</span>: <span class="st">"Do the borrowed weights add accuracy, with the same network, size and epochs?"</span>,</span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>                       <span class="st">"change"</span>: <span class="st">"scratch -&gt; chain's final network (random weights replaced by ImageNet's)"</span>,</span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>                       <span class="st">"new"</span>: chain_result, <span class="st">"reference"</span>: scratch_result, <span class="st">"decision"</span>: control_decision,</span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>                       <span class="st">"kept"</span>: control_decision.keep})</span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>experiments.append({<span class="st">"name"</span>: <span class="st">"scratch"</span>, <span class="st">"part"</span>: <span class="st">"3.3"</span>, <span class="st">"change"</span>: <span class="st">"pretrained False"</span>, <span class="st">"result"</span>: scratch_result,</span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>                    <span class="st">"settings"</span>: scratch_settings, <span class="st">"build_model"</span>: model_builder(scratch_settings), <span class="st">"kept"</span>: <span class="va">False</span>,</span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a>                    <span class="st">"verdict"</span>: <span class="st">"control"</span>, <span class="st">"reference_name"</span>: chain_result.experiment_name})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>scratch: 23,792,612 parameters (fine) | 11.50 s/epoch, 240 s per run
+coarse +43.2 points (threshold 0.4): better; fine +46.6 points (threshold 1.5): better 
+READING (fixed in advance): the borrowed weights add accuracy within 10 epochs</code></pre>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><a href="c3-3-weights_files/figure-html/-chapters-03_fine_tuning-ch3-step-scratch-output-2.png" class="lightbox" data-gallery="quarto-lightbox-gallery-5"><img src="c3-3-weights_files/figure-html/-chapters-03_fine_tuning-ch3-step-scratch-output-2.png" id="ch3-step-scratch" class="img-fluid figure-img"></a></p>
+</figure>
+</div>
+</div>
+</div>
+</div>
+<p>The two long controls (one seed each, a total shrink of 10, the 10-epoch pilot’s rate) are in the cell <code>ch3-long-control</code>. Their time was 11.6 s per epoch.</p>
+<p>Notebook sections: <a href="../lab/03_fine_tuning.html#step-5-the-control-the-same-network-from-random-weights">step 5</a> and <a href="../lab/03_fine_tuning.html#two-long-controls-do-the-weights-add-accuracy-or-only-save-time">the two long controls</a>.</p>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</section>
+</section>
+<section id="step-final-test" class="level2 page-columns page-full">
+<h2 class="anchored" data-anchor-id="step-final-test">Step 6 · The final test</h2>
+<p><strong>What it is.</strong> The chain’s final network (the last configuration that was used, after steps 1 to 4) against chapter 2’s final network, the best network trained from random weights in this book. Both are predicted with the <a href="../book/c1-9-after.html#step-tta">mirror average</a> (kept in chapter 1 and not judged again), and the rule decides, with readings fixed before the run (the same as chapter 2’s final comparison): if the pretrained network is used against chapter 2’s (better on one label set, worse on none), it beats the best network trained from scratch; if it is the same on both or mixed with none worse, it is not shown to beat it; if it is worse on one, the network from scratch is still better.</p>
+<p><strong>Why compare.</strong> It is the question a new project asks: which of the two recipes to use. The two differ in many things at once (network, image size, epochs), so the comparison says which to use and not which difference made it better.</p>
+<p><strong>What it did here.</strong> With the mirror average on both sides, the pretrained network is better on both label sets.</p>
+<div id="b367049b" class="cell" data-execution_count="7">
+<div class="cell-output cell-output-display">
+<div class="result-strip"><span class="metric">coarse labels: <b>90.1%</b> (<span class="gain-up">+2.6 points, better</span> against 87.5%; a change counts above ±0.6)</span><span class="metric">fine labels: <b>82.7%</b> (<span class="gain-up">+3.0 points, better</span> against 79.7%; a change counts above ±0.3)</span> (validation, both with the mirror average)</div>
+</div>
+</div>
+<p>On the validation set the pretrained network reaches 90.1% (coarse) and 82.7% (fine), against 87.5% and 79.7% for chapter 2’s network: +2.6 and +3.0 points, beyond the thresholds of 0.6 and 0.3. The reading fixed in advance applies: it beats the best network trained from scratch in this book, as a comparison of two complete recipes.</p>
+<p>Then the test set is touched, once, for these two networks:</p>
+<div id="d183b9b2" class="cell" data-execution_count="8">
+<div class="cell-output cell-output-display cell-output-markdown">
+<table class="caption-top table table-sm table-striped small">
+<colgroup>
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>network</th>
+<th>coarse, validation</th>
+<th>coarse, test</th>
+<th>fine, validation</th>
+<th>fine, test</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>chapter 2, residual network</td>
+<td>87.5 %</td>
+<td>87.4 %</td>
+<td>79.7 %</td>
+<td>79.9 %</td>
+</tr>
+<tr class="even">
+<td>chapter 2, ensemble of 3 seeds</td>
+<td>–</td>
+<td>88.6 %</td>
+<td>–</td>
+<td>81.8 %</td>
+</tr>
+<tr class="odd">
+<td>chapter 3, fine-tuned ResNet-50</td>
+<td>90.1 %</td>
+<td>89.7 %</td>
+<td>82.7 %</td>
+<td>82.3 %</td>
+</tr>
+<tr class="even">
+<td>chapter 3, ensemble of 3 seeds</td>
+<td>–</td>
+<td>90.2 %</td>
+<td>–</td>
+<td>83.0 %</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<p>On the test set the pretrained network scores 89.7% (coarse) and 82.3% (fine), against 87.4% and 79.9% for chapter 2’s: +2.2 and +2.4 points. Averaging the predictions of the three seeds gives 90.2% and 83.0%, as an extra. The test accuracy is about 0.5 points below the validation accuracy, a small and expected drop: the validation set was used to make the choices, the test set was not.</p>
+<div class="in-example">
+<p><strong>In this example.</strong> Step 6 compares two recipes and decides no tool. The fine-tuned ResNet-50 is the best network of the book, after 10 epochs instead of 100.</p>
+</div>
+<section id="whole-book" class="level3 page-columns page-full">
+<h3 class="anchored" data-anchor-id="whole-book">The table of the whole book</h3>
+<p>Every final network of the book in one table. The rows of chapter 1 are quoted from its pages (no test is run again); chapters 2 and 3 were computed here. All rows but the first use the <a href="../book/c1-9-after.html#step-tta">mirror average</a>. The minutes are the seconds per epoch of the final network times its epochs, <strong>without</strong> the compilation, measured on the same GPU for the last three rows.</p>
+<div class="column-page">
+<div id="054d7cad" class="cell" data-execution_count="9">
+<div class="cell-output cell-output-display cell-output-markdown">
+<table class="caption-top table table-sm table-striped small">
+<colgroup>
+<col style="width: 11%">
+<col style="width: 11%">
+<col style="width: 11%">
+<col style="width: 11%">
+<col style="width: 11%">
+<col style="width: 11%">
+<col style="width: 11%">
+<col style="width: 11%">
+<col style="width: 11%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>network</th>
+<th>parameters</th>
+<th>image size</th>
+<th>epochs</th>
+<th>minutes (epochs only)</th>
+<th>test, coarse</th>
+<th>test, fine</th>
+<th>3-seed ensemble, coarse</th>
+<th>3-seed ensemble, fine</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>chapter 1, first network</td>
+<td>316,420</td>
+<td>32</td>
+<td>40</td>
+<td>1.1</td>
+<td>66.9 %</td>
+<td>54.5 %</td>
+<td>–</td>
+<td>–</td>
+</tr>
+<tr class="even">
+<td>chapter 1, final network</td>
+<td>4,769,700</td>
+<td>32</td>
+<td>100</td>
+<td>6.6</td>
+<td>84.9 %</td>
+<td>75.4 %</td>
+<td>86.2 %</td>
+<td>77.1 %</td>
+</tr>
+<tr class="odd">
+<td>chapter 2, residual network</td>
+<td>4,314,660</td>
+<td>32</td>
+<td>100</td>
+<td>12.3</td>
+<td>87.4 %</td>
+<td>79.9 %</td>
+<td>88.6 %</td>
+<td>81.8 %</td>
+</tr>
+<tr class="even">
+<td>chapter 3, fine-tuned ResNet-50</td>
+<td>23,792,612</td>
+<td>128</td>
+<td>10</td>
+<td>1.7</td>
+<td>89.7 %</td>
+<td>82.3 %</td>
+<td>90.2 %</td>
+<td>83.0 %</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+<p>A <strong>complete run</strong>, compilation included, took <strong>3.7 minutes</strong> in this chapter and <strong>13.1 minutes</strong> for chapter 2’s network: 3.5 times faster. The epochs alone, as in the table, took 1.7 minutes against 12.3; compiling adds about two minutes to every run of this chapter.</p>
+</section>
+<section id="choose" class="level3">
+<h3 class="anchored" data-anchor-id="choose">What to choose for a new project</h3>
+<p>For a new project with photographs, borrowed weights are the first thing to try. Here they gave the best accuracy of the book after 10 epochs instead of 100. Four cautions go with that.</p>
+<ul>
+<li><strong>Size.</strong> The price is a network 5.5 times bigger than chapter 2’s, which also has to process enlarged images every time it is used. Where the network must be small, chapter 2’s is only 2.4 points behind on the fine labels.</li>
+<li><strong>Images unlike ImageNet’s.</strong> The gain can be smaller on images such as medical scans. 24 of the 100 fine classes of CIFAR-100 share their name with an ImageNet class (not always the same object: ImageNet’s mouse is a computer mouse), which probably makes this example a favourable one.</li>
+<li><strong>Preparation.</strong> The images must be prepared exactly as the borrowed weights expect (here BGR order, values from 0 to 255, the ImageNet channel means removed). Nothing fails when they are not; the accuracy is just lower.</li>
+<li><strong>Batch statistics.</strong> They made no difference here (step 3), but a new project with images unlike ImageNet’s, or with large batches, can still test them.</li>
+</ul>
+</section>
+</section>
+<section id="what-was-learned" class="level2 unnumbered">
+<h2 class="unnumbered anchored" data-anchor-id="what-was-learned">What was learned</h2>
+<p>The chapter went from a network trained on CIFAR-100 alone to one that starts from ImageNet. With the mirror average, the validation accuracy rose from 87.5% and 79.7% to 90.1% and 82.7% (coarse, fine). The figure shows the validation accuracy of every network without the mirror average; the bar is one standard deviation over the seeds.</p>
+<div id="07912cf7" class="cell" data-execution_count="10">
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><a href="c3-3-weights_files/figure-html/cell-11-output-1.png" class="lightbox" data-gallery="quarto-lightbox-gallery-6"><img src="c3-3-weights_files/figure-html/cell-11-output-1.png" alt="Validation accuracy of six networks, coarse labels above and fine below. Chapter 2's final network is high, the frozen head lower, the fine-tuned network and the faster head, with filled dots, highest, the batch-statistics network equal to the fine-tuned one and the control from random weights far lower." width="935" height="559" class="figure-img"></a></p>
+</figure>
+</div>
+</div>
+</div>
+<ol type="1">
+<li><strong>Borrowed features alone go a long way, but not all the way.</strong> A new last layer on a frozen ResNet-50 reached 77.1% (coarse) and 69.1% (fine), about 10 points below chapter 2’s network. The size of the images mattered most: 32.1% at 32 pixels, 68.8% at 128.</li>
+<li><strong>Fine-tuning every layer was the biggest gain:</strong> +11.7 and +11.5 points. The learning rate decides whether it works: 0.0001 gave 80.2% in the pilot, 0.001 only 68.5%.</li>
+<li><strong>Batch normalization with batch statistics made no measurable difference here:</strong> +0.2 and +0.2 points, within the noise.</li>
+<li><strong>A head that learns 10 times faster than the backbone helped:</strong> +0.7 and +1.5 points.</li>
+<li><strong>The gain comes with the weights.</strong> The same network from random weights reached 46.3% and 35.5% in 10 epochs, and 84.3% and 76.0% in 100 (one seed). On the test set the fine-tuned network scored 89.7% and 82.3%, against 87.4% and 79.9% for chapter 2’s: the best result of the book.</li>
+</ol>
+<div class="callout callout-style-simple callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-2-contents" aria-controls="callout-2" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>The networks of the chapter side by side
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-2" class="callout-2-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>Parameters, speed and accuracy (seconds per epoch as trained, with compiled training; 10 epochs for every network of this chapter and 100 for chapter 2’s):</p>
+<div id="9941c9a0" class="cell" data-execution_count="11">
+<div class="cell-output cell-output-display cell-output-markdown">
+<table class="caption-top table table-sm table-striped small">
+<colgroup>
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>network</th>
+<th>parameters</th>
+<th>image size</th>
+<th>epochs</th>
+<th>seconds per epoch</th>
+<th>validation, coarse</th>
+<th>validation, fine</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>chapter 2 final (reference)</td>
+<td>4,314,660</td>
+<td>32</td>
+<td>100</td>
+<td>7.4</td>
+<td>86.7 ± 0.4 %</td>
+<td>79.0 ± 0.2 %</td>
+</tr>
+<tr class="even">
+<td>step 1, frozen head</td>
+<td>23,792,612</td>
+<td>128</td>
+<td>10</td>
+<td>3.5</td>
+<td>77.1 ± 0.1 %</td>
+<td>69.1 ± 0.8 %</td>
+</tr>
+<tr class="odd">
+<td>step 2, fine-tuned</td>
+<td>23,792,612</td>
+<td>128</td>
+<td>10</td>
+<td>10.1</td>
+<td>88.8 ± 0.3 %</td>
+<td>80.7 ± 0.3 %</td>
+</tr>
+<tr class="even">
+<td>step 3, batch statistics</td>
+<td>23,792,612</td>
+<td>128</td>
+<td>10</td>
+<td>11.5</td>
+<td>89.0 ± 0.1 %</td>
+<td>80.8 ± 0.4 %</td>
+</tr>
+<tr class="odd">
+<td>step 4, faster head</td>
+<td>23,792,612</td>
+<td>128</td>
+<td>10</td>
+<td>10.5</td>
+<td>89.5 ± 0.1 %</td>
+<td>82.1 ± 0.3 %</td>
+</tr>
+<tr class="even">
+<td>step 5, control from random weights</td>
+<td>23,792,612</td>
+<td>128</td>
+<td>10</td>
+<td>11.5</td>
+<td>46.3 ± 0.3 %</td>
+<td>35.5 ± 1.1 %</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+</div>
+</div>
+<p><strong>Not said above.</strong></p>
+<ul>
+<li>Every pilot used one seed, and the pick of the learning rate (0.0001) cannot be separated from 0.0003 by one seed.</li>
+<li>The mirror average, bfloat16 and compiled training are settings used throughout and not judged here. A 50-images-per-class experiment is in the notebook as an option and was not run.</li>
+<li>Batch normalization with batch statistics was tested once, with this rate and this batch size.</li>
+</ul>
+<p>The tools of transfer learning, tested and not tested, are in the <a href="../book/appendix-tools.html">catalog of tools</a>, next to those of chapters 1 and 2.</p>
+</section>
+<section id="key-points" class="level2 unnumbered">
+<h2 class="unnumbered anchored" data-anchor-id="key-points">Key points</h2>
+<ul>
+<li>The control from random weights is far below the borrowed weights after 10 epochs (35.5% against 82.1% on the fine labels), and after 100 epochs it is still below, in one seed.</li>
+<li>The fine-tuned ResNet-50 beats chapter 2’s network on both label sets, validation and test, in about 3.5 times less time per complete run; it is a bigger network and a comparison of two recipes.</li>
+<li>For a new project with photographs, borrowed weights are the first thing to try; prepare the images exactly as the weights expect.</li>
+</ul>
+<div class="next-section">
+<p>Next: <a href="../book/appendix-tools.html">A · Tools at a glance</a>. The appendix lists every tool of chapters 1 to 3 with its result in one table.</p>
+</div>
+
+
+</section>
+
+</main> <!-- /main -->
+<script>
+/* A labelled light / dark control. It replaces Quarto's unlabelled switch (hidden by styles.css) but uses its function
+   and its stored preference: window.quartoToggleColorScheme(). The state is read from the class of <body>. */
+(function () {
+  // the tools table sits in the page column with a little outset, not in a full-width `column-page` box: Quarto would fold
+  // the right margin (and the theme control in it) into a dropdown whenever such a box is in view
+  var table = document.getElementById("tools-table");
+  var wideBox = table && table.closest(".column-page");
+  if (wideBox) { wideBox.classList.remove("column-page"); wideBox.classList.add("table-outset"); }
+  function isDark() { return document.body.classList.contains("quarto-dark"); }
+  function option(mode, icon, word) {
+    return '<button type="button" class="theme-opt" data-mode="' + mode + '" title="Switch to ' + mode + ' theme">' +
+      '<span aria-hidden="true">' + icon + '</span> ' + word + '</button>';
+  }
+  function group(extraClass, inner) {
+    var box = document.createElement("div");
+    box.className = "theme-switch " + extraClass;
+    box.setAttribute("role", "group");
+    box.setAttribute("aria-label", "Colour theme");
+    box.innerHTML = inner;
+    return box;
+  }
+  var wide = group("theme-margin", '<span class="theme-name">Theme</span><span class="theme-options">' +
+    option("light", "\u2600", "Light") + option("dark", "\u263E", "Dark") + "</span>");
+  var bar = group("theme-bar", '<button type="button" class="theme-opt" data-mode="switch">' +
+    '<span class="theme-icon" aria-hidden="true"></span> Theme<span class="theme-state"></span></button>');
+  var margin = document.getElementById("quarto-margin-sidebar");
+  var secondary = document.querySelector(".quarto-secondary-nav .container-fluid");
+  wide.id = "theme-control";
+  if (margin) { margin.insertBefore(wide, margin.firstChild); }
+  else { wide.classList.remove("theme-margin"); wide.classList.add("theme-float"); document.body.appendChild(wide); }
+  if (secondary) {
+    var search = secondary.querySelector(".quarto-search-button");
+    secondary.insertBefore(bar, search);
+  }
+  // keyboard users: a link as the first stop of the page jumps to the control, which sits late in the page order
+  var skip = document.createElement("a");
+  skip.className = "skip-theme"; skip.href = "#theme-control"; skip.textContent = "Skip to the theme control";
+  skip.addEventListener("click", function () { var first = wide.querySelector("button"); if (first) { setTimeout(function () { first.focus(); }, 0); } });
+  document.body.insertBefore(skip, document.body.firstChild);
+  // phone: the top bar names where the page sits in a few words ("Chapter 1 \u00B7 1.3") in place of the whole breadcrumb
+  var crumbs = secondary ? secondary.querySelectorAll(".quarto-page-breadcrumbs .breadcrumb-item") : [];
+  var heading = document.querySelector("h1.title");
+  if (crumbs.length && heading) {
+    var parent = crumbs[0].textContent.trim().split(" \u00B7 ")[0];
+    var number = heading.textContent.trim().split(/\s+/)[0].replace(/[^0-9A-E.]/g, "");
+    var where = document.createElement("div");
+    where.className = "where";
+    where.textContent = crumbs.length > 1 && /^([0-9]+\.[0-9]+|[A-E])$/.test(number) ? parent + " \u00B7 " + number : parent;
+    var holder = secondary.querySelector(".quarto-page-breadcrumbs");
+    secondary.insertBefore(where, holder);
+    secondary.classList.add("has-where");
+  }
+  function refresh() {
+    var dark = isDark();
+    document.querySelectorAll(".theme-icon").forEach(function (icon) { icon.textContent = dark ? "\u263E" : "\u2600"; });
+    document.querySelectorAll(".theme-switch .theme-opt").forEach(function (button) {
+      var mode = button.dataset.mode;
+      if (mode === "switch") {
+        button.title = "Theme is " + (dark ? "dark" : "light") + ". Switch to " + (dark ? "light" : "dark") + " theme";
+        button.setAttribute("aria-pressed", dark ? "true" : "false");
+        button.querySelector(".theme-state").textContent = "\u00B7 " + (dark ? "Dark" : "Light");
+      } else {
+        var active = (mode === "dark") === dark;
+        button.setAttribute("aria-pressed", active ? "true" : "false");
+        button.title = active ? mode.charAt(0).toUpperCase() + mode.slice(1) + " theme (current)" : "Switch to " + mode + " theme";
+      }
+    });
+  }
+  document.querySelectorAll(".theme-switch .theme-opt").forEach(function (button) {
+    button.addEventListener("click", function () {
+      var mode = button.dataset.mode;
+      if (mode === "switch" || (mode === "dark") !== isDark()) { window.quartoToggleColorScheme(); }
+      refresh();
+    });
+  });
+  new MutationObserver(refresh).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+  refresh();
+})();
+</script>
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    // Ensure there is a toggle, if there isn't float one in the top right
+    if (window.document.querySelector('.quarto-color-scheme-toggle') === null) {
+      const toggle = window.document.createElement('button');
+      toggle.type = "button";
+      toggle.setAttribute("role", "switch");
+      toggle.setAttribute("aria-checked", "false");
+      toggle.classList.add('top-right');
+      toggle.classList.add('quarto-color-scheme-toggle');
+      toggle.setAttribute("aria-label", "Toggle dark mode");
+      toggle.onclick = function() { try { window.quartoToggleColorScheme(); } catch {} return false; };
+      const i = window.document.createElement("i");
+      i.classList.add('bi');
+      toggle.appendChild(i);
+      // Put the toggle in a landmark of its own, so that landmark navigation
+      // can reach it.
+      //
+      // The container is always a fresh direct child of body, and the toggle is
+      // never moved into page furniture that the theme or the author controls.
+      // The toggle is positioned against the page, so any ancestor that
+      // establishes a containing block captures it: a positioned element or a
+      // grid for position: absolute, and transform, filter, will-change or
+      // contain for position: fixed. A direct child of body has none of these
+      // to inherit, and the shift when one appears is silent and visual.
+      //
+      // ARIA says a document should have at most one banner, and axe reports a
+      // duplicate whether or not the banners carry distinct labels. So use a
+      // header when the page has no banner yet, and a named region otherwise.
+      //
+      // A header is a banner wherever it sits, unless it is inside sectioning
+      // content, so this cannot just look at the children of body: a custom
+      // page layout wraps the title block header in a plain div. An explicit
+      // role="banner" always counts.
+      const sectioning = 'article, aside, main, nav, section, [role="article"], [role="complementary"], [role="main"], [role="navigation"], [role="region"]';
+      const hasBanner = Array.from(
+        window.document.querySelectorAll('header:not([role]), [role="banner"]')
+      ).some(function(el) {
+        return el.hasAttribute("role") || el.closest(sectioning) === null;
+      });
+      const container = window.document.createElement(hasBanner ? "div" : "header");
+      if (hasBanner) {
+        container.setAttribute("role", "region");
+        container.setAttribute("aria-label", "Toggle dark mode");
+      }
+      container.classList.add('quarto-color-scheme-toggle-container');
+      container.appendChild(toggle);
+      window.document.body.appendChild(container);
+    }
+    setColorSchemeToggle(hasAlternateSentinel())
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+      window.quartoDecorateExternalLinks = function (root) {
+     var links = (root || window.document).querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+          if (!link.classList.contains('no-external-icon')) {
+          }
+        }
+      }
+      };
+      window.quartoDecorateExternalLinks(window.document);
+    // Esc closes the popup (WCAG 1.4.13) and focus leaving both trigger and
+    // popup closes it (WCAG 2.4.11); tippy handles neither for interactive popups.
+    const hideOnEscAndFocusOut = {
+      name: 'hideOnEscAndFocusOut',
+      defaultValue: true,
+      fn(instance) {
+        const dismiss = () => {
+          // A show scheduled by the trigger delay would otherwise reopen it
+          instance.clearDelayTimeouts();
+          instance.hide();
+        };
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape') {
+            return;
+          }
+          // Keep Esc from also reaching page handlers (e.g. reveal.js overview),
+          // except an open reveal.js slide menu, which Esc should close too.
+          // The menu handles keys only when its keyboard option is on.
+          const menuHandlesEsc = window.Reveal?.getPlugin?.('menu')?.isOpen() &&
+            window.Reveal.getConfig().menu?.keyboard !== false;
+          if (!menuHandlesEsc) {
+            event.stopPropagation();
+          }
+          if (instance.popper.contains(window.document.activeElement)) {
+            // Disabled while refocusing so the focus trigger does not reopen it
+            instance.disable();
+            instance.reference.focus();
+            instance.enable();
+          }
+          dismiss();
+        };
+        const onFocusOut = (event) => {
+          const target = event.relatedTarget;
+          if (target && !instance.reference.contains(target) &&
+              !instance.popper.contains(target)) {
+            dismiss();
+          }
+        };
+        // On the trigger too: a click trigger (code-annotations: select) has no
+        // blur handling. Attached for the instance's lifetime so leaving the
+        // trigger also cancels a show still pending on the trigger delay.
+        instance.reference.addEventListener('focusout', onFocusOut);
+        return {
+          onShow() {
+            window.document.addEventListener('keydown', onKeyDown, true);
+            instance.popper.addEventListener('focusout', onFocusOut);
+          },
+          onHide() {
+            window.document.removeEventListener('keydown', onKeyDown, true);
+            instance.popper.removeEventListener('focusout', onFocusOut);
+          },
+          onDestroy() {
+            instance.reference.removeEventListener('focusout', onFocusOut);
+          },
+        };
+      },
+    };
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+        plugins: [hideOnEscAndFocusOut],
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          // Each band is positioned against its own containing block, which is
+          // not the offsetParent of the lines, so place it from client rects.
+          const placeBand = (band, firstEl, lastEl, codeBlock) => {
+            const container = band.offsetParent;
+            if (container === null) {
+              return;
+            }
+            const containerRect = container.getBoundingClientRect();
+            // Reveal.js scales slides with a transform, so convert client
+            // pixels back to the CSS pixels of the container.
+            const scale = containerRect.height / container.offsetHeight || 1;
+            const firstRect = firstEl.getBoundingClientRect();
+            const lastRect = lastEl.getBoundingClientRect();
+            const top = (firstRect.top - containerRect.top) / scale - container.clientTop + container.scrollTop;
+            const height = (lastRect.bottom - firstRect.top) / scale;
+            band.style.top = top - 2 + "px";
+            band.style.height = height + 4 + "px";
+            if (codeBlock) {
+              // Without the copy button wrapper, the containing block is wider
+              // than the code block, so span the code block explicitly.
+              const blockRect = codeBlock.getBoundingClientRect();
+              band.style.left = (blockRect.left - containerRect.left) / scale - container.clientLeft + container.scrollLeft + "px";
+              band.style.width = blockRect.width / scale + "px";
+            }
+          };
+          if (lineIds.length > 0) {
+            const el = window.document.getElementById(lineIds[0]);
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const parent = el.parentElement.parentElement;
+            // cook up a div (if necessary) and position it
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            placeBand(div, el, lastEl, parent.closest("div.sourceCode") || parent);
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            placeBand(gutterDiv, el, lastEl);
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+  <script type="application/javascript">
+  window.quartoScrollableRegionsLabels = {"code":"Scrollable code","output":"Scrollable output"};
+  </script>
+<nav class="page-navigation" aria-label="Page">
+  <div class="nav-page nav-page-previous">
+      <a href="../book/c3-2-fine-tuning.html" class="pagination-link" aria-label="3.2 Fine-tuning">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-title">3.2 Fine-tuning</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="../book/appendix-tools.html" class="pagination-link" aria-label="A · Tools at a glance">
+        <span class="nav-page-text">A · Tools at a glance</span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+<script>var lightboxQuarto = GLightbox({"closeEffect":"zoom","descPosition":"bottom","loop":false,"openEffect":"zoom","selector":".lightbox"});
+(function() {
+  let previousOnload = window.onload;
+  window.onload = () => {
+    if (previousOnload) {
+      previousOnload();
+    }
+    lightboxQuarto.on('slide_before_load', (data) => {
+      const { slideIndex, slideNode, slideConfig, player, trigger } = data;
+      const href = trigger.getAttribute('href');
+      if (href !== null) {
+        const imgEl = window.document.querySelector(`a[href="${href}"] img`);
+        if (imgEl !== null) {
+          const srcAttr = imgEl.getAttribute("src");
+          if (srcAttr && srcAttr.startsWith("data:")) {
+            slideConfig.href = srcAttr;
+          }
+        }
+      } 
+    });
+  
+    lightboxQuarto.on('slide_after_load', (data) => {
+      const { slideIndex, slideNode, slideConfig, player, trigger } = data;
+      if (window.Quarto?.typesetMath) {
+        window.Quarto.typesetMath(slideNode);
+      }
+    });
+  
+  };
+  
+})();
+          </script>
+
+
+
+
+<script src="../site_libs/quarto-html/zenscroll-min.js"></script>
+</body></html>

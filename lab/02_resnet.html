@@ -1,0 +1,1749 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.11.9">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>Notebook 02 · residual networks (chapter 2) – Training CNNs, one change at a time</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+</style>
+
+
+<script src="../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../">
+<link href="../lab/03_fine_tuning.html" rel="next">
+<link href="../lab/01b_training_toolkit.html" rel="prev">
+<script src="../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
+<script src="../site_libs/quarto-html/popper.min.js"></script>
+<script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-dark-447e42e69aaa9833c0ba1b986f430b20.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<script src="../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../site_libs/bootstrap/bootstrap-273c79046ea87ce8ac74df161b6f460f.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-dark-4d3a079ed99a2a97b665afb8ee31ab9a.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<script src="../site_libs/quarto-contrib/glightbox/glightbox.min.js"></script>
+<link href="../site_libs/quarto-contrib/glightbox/glightbox.min.css" rel="stylesheet">
+<link href="../site_libs/quarto-contrib/glightbox/lightbox.css" rel="stylesheet">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<style>html{ scroll-behavior: smooth; }</style>
+<meta name="color-scheme" content="light">
+<meta name="claude:search" content="A beginner's illustrated tutorial book on training convolutional neural networks (CNNs) to classify small colour images, CIFAR-100. Each idea is explained with a diagram of the network and a learning curve, followed by the measured result; closed boxes hold the details, code and paper links. Looks like an online textbook with a sidebar, chapters and collapsible sections.">
+
+
+<link rel="stylesheet" href="../book/styles.css">
+</head>
+
+<body class="nav-sidebar floating quarto-dark"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a><script id="quarto-html-before-body" type="application/javascript">
+    const toggleBodyColorMode = (bsSheetEl) => {
+      const mode = bsSheetEl.getAttribute("data-mode");
+      const bodyEl = window.document.querySelector("body");
+      if (mode === "dark") {
+        bodyEl.classList.add("quarto-dark");
+        bodyEl.classList.remove("quarto-light");
+      } else {
+        bodyEl.classList.add("quarto-light");
+        bodyEl.classList.remove("quarto-dark");
+      }
+    }
+    const toggleBodyColorPrimary = () => {
+      const bsSheetEl = window.document.querySelector("link#quarto-bootstrap:not([rel=disabled-stylesheet])");
+      if (bsSheetEl) {
+        toggleBodyColorMode(bsSheetEl);
+      }
+    }
+    const setColorSchemeToggle = (alternate) => {
+      const toggles = window.document.querySelectorAll('.quarto-color-scheme-toggle');
+      for (let i=0; i < toggles.length; i++) {
+        const toggle = toggles[i];
+        if (toggle) {
+          toggle.setAttribute("aria-checked", alternate ? "true" : "false");
+          if (alternate) {
+            toggle.classList.add("alternate");
+          } else {
+            toggle.classList.remove("alternate");
+          }
+        }
+      }
+    };
+    const toggleColorMode = (alternate) => {
+      // Switch the stylesheets
+      const primaryStylesheets = window.document.querySelectorAll('link.quarto-color-scheme:not(.quarto-color-alternate)');
+      const alternateStylesheets = window.document.querySelectorAll('link.quarto-color-scheme.quarto-color-alternate');
+      manageTransitions('#quarto-margin-sidebar .nav-link', false);
+      if (alternate) {
+        // note: dark is layered on light, we don't disable primary!
+        enableStylesheet(alternateStylesheets);
+        for (const sheetNode of alternateStylesheets) {
+          if (sheetNode.id === "quarto-bootstrap") {
+            toggleBodyColorMode(sheetNode);
+          }
+        }
+      } else {
+        disableStylesheet(alternateStylesheets);
+        enableStylesheet(primaryStylesheets)
+        toggleBodyColorPrimary();
+      }
+      manageTransitions('#quarto-margin-sidebar .nav-link', true);
+      // Switch the toggles
+      setColorSchemeToggle(alternate)
+    }
+    // Hack to workaround the fact that safari doesn't
+    // properly recolor the scrollbar when toggling (#1455).
+    // Not run on load: stylesheets are set before first paint there, and
+    // scrolling would undo the scroll to a URL fragment (#14973).
+    // The one pixel nudge keeps the reader where they were.
+    const refreshSafariScrollbar = () => {
+      if (navigator.userAgent.indexOf('Safari') > 0 && navigator.userAgent.indexOf('Chrome') == -1) {
+        manageTransitions("body", false);
+        const scrollY = window.scrollY;
+        window.scrollTo(0, scrollY > 0 ? scrollY - 1 : 1);
+        setTimeout(() => {
+          window.scrollTo(0, scrollY);
+          manageTransitions("body", true);
+        }, 40);
+      }
+    }
+    const disableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        stylesheet.rel = 'disabled-stylesheet';
+      }
+    }
+    const enableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        if(stylesheet.rel !== 'stylesheet') { // for Chrome, which will still FOUC without this check
+          stylesheet.rel = 'stylesheet';
+        }
+      }
+    }
+    const manageTransitions = (selector, allowTransitions) => {
+      const els = window.document.querySelectorAll(selector);
+      for (let i=0; i < els.length; i++) {
+        const el = els[i];
+        if (allowTransitions) {
+          el.classList.remove('notransition');
+        } else {
+          el.classList.add('notransition');
+        }
+      }
+    }
+    const isFileUrl = () => {
+      return window.location.protocol === 'file:';
+    }
+    const hasAlternateSentinel = () => {
+      let styleSentinel = getColorSchemeSentinel();
+      if (styleSentinel !== null) {
+        return styleSentinel === "alternate";
+      } else {
+        return false;
+      }
+    }
+    const setStyleSentinel = (alternate) => {
+      const value = alternate ? "alternate" : "default";
+      if (!isFileUrl()) {
+        window.localStorage.setItem("quarto-color-scheme", value);
+      } else {
+        localAlternateSentinel = value;
+      }
+    }
+    const getColorSchemeSentinel = () => {
+      if (!isFileUrl()) {
+        const storageValue = window.localStorage.getItem("quarto-color-scheme");
+        return storageValue != null ? storageValue : localAlternateSentinel;
+      } else {
+        return localAlternateSentinel;
+      }
+    }
+    const toggleGiscusIfUsed = (isAlternate, darkModeDefault) => {
+      const baseTheme = document.querySelector('#giscus-base-theme')?.value ?? 'light';
+      const alternateTheme = document.querySelector('#giscus-alt-theme')?.value ?? 'dark';
+      let newTheme = '';
+      if(authorPrefersDark) {
+        newTheme = isAlternate ? baseTheme : alternateTheme;
+      } else {
+        newTheme = isAlternate ? alternateTheme : baseTheme;
+      }
+      const changeGiscusTheme = () => {
+        // From: https://github.com/giscus/giscus/issues/336
+        const sendMessage = (message) => {
+          const iframe = document.querySelector('iframe.giscus-frame');
+          if (!iframe) return;
+          iframe.contentWindow.postMessage({ giscus: message }, 'https://giscus.app');
+        }
+        sendMessage({
+          setConfig: {
+            theme: newTheme
+          }
+        });
+      }
+      const isGiscussLoaded = window.document.querySelector('iframe.giscus-frame') !== null;
+      if (isGiscussLoaded) {
+        changeGiscusTheme();
+      }
+    };
+    const authorPrefersDark = true;
+    const darkModeDefault = authorPrefersDark;
+    let localAlternateSentinel = darkModeDefault ? 'alternate' : 'default';
+    // Dark / light mode switch
+    window.quartoToggleColorScheme = () => {
+      // Read the current dark / light value
+      let toAlternate = !hasAlternateSentinel();
+      toggleColorMode(toAlternate);
+      refreshSafariScrollbar();
+      setStyleSentinel(toAlternate);
+      toggleGiscusIfUsed(toAlternate, darkModeDefault);
+      window.dispatchEvent(new Event('resize'));
+    };
+    // Switch to dark mode if need be
+    if (hasAlternateSentinel()) {
+      toggleColorMode(true);
+    } else {
+      toggleColorMode(false);
+    }
+  </script>
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav" aria-label="Toolbar">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../book/appendix-tools.html">Appendices</a></li><li class="breadcrumb-item"><a href="../lab/00_data.html">D · Lab notebooks</a></li><li class="breadcrumb-item"><a href="../lab/02_resnet.html"><span class="chapter-title">Notebook 02 · residual networks (chapter 2)</span></a></li></ol></nav>
+        <a class="flex-grow-1" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto" aria-label="Site">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="../">Training CNNs, one change at a time</a> 
+        <div class="sidebar-tools-main">
+  <button type="button" role="switch" aria-checked="false" class="quarto-color-scheme-toggle quarto-navigation-tool  px-1" onclick="window.quartoToggleColorScheme(); return false;" title="Toggle dark mode" aria-label="Toggle dark mode"><i class="bi"></i></button>
+</div>
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../index.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">Home</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a href="../book/c0.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text" id="quarto-sidebar-section-1-label">Chapter 0 · Before the first network</span></a>
+            <button type="button" class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="false" aria-label="Toggle section: Chapter 0 · Before the first network">
+              <i class="bi bi-chevron-right ms-2" aria-hidden="true"></i>
+            </button> 
+      </div>
+      <ul id="quarto-sidebar-section-1" aria-labelledby="quarto-sidebar-section-1-label" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c0-1-learning.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">0.1 How a network learns</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c0-2-cnn.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">0.2 How a CNN sees</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c0-3-data.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">0.3 The data and its preparation</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c0-4-rule.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">0.4 How a change is judged</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a href="../book/c1.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text" id="quarto-sidebar-section-2-label">Chapter 1 · A CNN from scratch</span></a>
+            <button type="button" class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="false" aria-label="Toggle section: Chapter 1 · A CNN from scratch">
+              <i class="bi bi-chevron-right ms-2" aria-hidden="true"></i>
+            </button> 
+      </div>
+      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c1-1-first.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">1.1 The first network</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c1-2-learning.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">1.2 Learning faster?</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c1-3-bigger.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">1.3 A bigger network and augmentation</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c1-4-finish.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">1.4 Finishing the first network</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c1-5-start.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">1.5 Starting again, better</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c1-6-budget.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">1.6 Longer, scheduled, bigger</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c1-7-weights.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">1.7 Weights, optimizer and dropout</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c1-8-data.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">1.8 Changing the data</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c1-9-after.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">1.9 After training</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c1-10-review.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">1.10 Chapter 1 in review</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a href="../book/c2.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text" id="quarto-sidebar-section-3-label">Chapter 2 · Residual networks</span></a>
+            <button type="button" class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="false" aria-label="Toggle section: Chapter 2 · Residual networks">
+              <i class="bi bi-chevron-right ms-2" aria-hidden="true"></i>
+            </button> 
+      </div>
+      <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c2-1-depth.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">2.1 Why depth fails, and the shortcut</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c2-2-build.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">2.2 Building the final network</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c2-3-compare.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">2.3 The comparison</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a href="../book/c3.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text" id="quarto-sidebar-section-4-label">Chapter 3 · Fine-tuning a pretrained network</span></a>
+            <button type="button" class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" aria-controls="quarto-sidebar-section-4" aria-expanded="false" aria-label="Toggle section: Chapter 3 · Fine-tuning a pretrained network">
+              <i class="bi bi-chevron-right ms-2" aria-hidden="true"></i>
+            </button> 
+      </div>
+      <ul id="quarto-sidebar-section-4" aria-labelledby="quarto-sidebar-section-4-label" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c3-1-borrowed.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">3.1 Borrowed weights</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c3-2-fine-tuning.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">3.2 Fine-tuning</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c3-3-weights.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">3.3 Is it the weights?</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" aria-controls="quarto-sidebar-section-5" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-5-label">Appendices</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-5" aria-labelledby="quarto-sidebar-section-5-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/appendix-tools.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">A · Tools at a glance</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/glossary.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">B · Glossary</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/running.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">C · Running the code</span></a>
+  </div>
+</li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" aria-controls="quarto-sidebar-section-6" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-6-label">D · Lab notebooks</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-6" aria-labelledby="quarto-sidebar-section-6-label" class="collapse list-unstyled sidebar-section depth2 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../lab/00_data.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">Notebook 00 · data and tools (chapter 0)</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../lab/01_cnn_from_scratch.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">Notebook 01 · a CNN from scratch (sections 1.1-1.4)</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../lab/01b_training_toolkit.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">Notebook 01b · the training toolkit (sections 1.5-1.10)</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../lab/02_resnet.html" class="sidebar-item-text sidebar-link active"><span class="chapter-title">Notebook 02 · residual networks (chapter 2)</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../lab/03_fine_tuning.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">Notebook 03 · fine-tuning a pretrained network (chapter 3)</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">E · References</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" aria-labelledby="toc-title" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#chapter-2-resnet-from-scratchin-chapter-1.5-we-pushed-a-plain-stack-of-convolutions-as-far-as-it-would-go.-it-ended-at-85.1-coarse-labels-and-75.4-fine-labels-on-the-validation-set-with-the-mirror-trick-averaging-the-prediction-of-each-image-and-its-mirror-image-flip-test-time-augmentation-tta-in-the-tables-and-at-84.9-and-75.4-on-the-test-set.-its-remaining-limit-was-generalization-the-gap-between-how-a-network-does-on-the-images-it-trains-on-and-on-new-ones-capacity-had-worked-the-regularizers-were-spent-and-the-size-cap-about-5-million-parameters-at-most-9-convolutions-was-binding.-in-the-size-pilot-the-biggest-network-won-so-the-next-gain-should-come-from-a-bigger-and-deeper-network.two-things-stand-in-the-way.-growing-a-plain-network-is-expensive-one-more-512-wide-convolution-costs-2.4-million-parameters.-and-plain-stacks-are-known-to-get-harder-to-train-as-they-get-much-deeper-on-cifar-10-he-et-al.-2016-fig.-1-and-6-found-a-56-layer-plain-network-with-a-higher-training-error-than-a-20-layer-one.-our-8-layer-network-never-met-that-problem.-its-trouble-was-generalization-not-training.the-question-of-this-chapter-is-whether-depth-can-pay-if-the-network-can-easily-do-nothing.-a-residual-connection-a-shortcut-adds-the-input-of-a-block-to-its-output-so-a-block-that-has-learned-nothing-useful-still-passes-its-input-on.-we-go-in-five-parts.-the-first-three-change-the-network-the-last-two-compare-it-with-chapter-1.5s-network-and-test-it1.-part-a-repeat-the-degradation-experiment-of-he-et-al.-on-our-data-with-plain-and-residual-networks-of-20-and-56-layers2.-part-b-step-1-pre-activation-blocks-a-rearranged-block3.-part-b-step-2-the-size-depth-against-width-up-to-the-size-cap4.-the-final-comparison-with-chapter-1.5s-network-with-two-checks-its-speed-at-equal-settings-and-the-plain-twin-of-our-final-network5.-the-ensemble-of-the-seeds-and-the-test-set." id="toc-chapter-2-resnet-from-scratchin-chapter-1.5-we-pushed-a-plain-stack-of-convolutions-as-far-as-it-would-go.-it-ended-at-85.1-coarse-labels-and-75.4-fine-labels-on-the-validation-set-with-the-mirror-trick-averaging-the-prediction-of-each-image-and-its-mirror-image-flip-test-time-augmentation-tta-in-the-tables-and-at-84.9-and-75.4-on-the-test-set.-its-remaining-limit-was-generalization-the-gap-between-how-a-network-does-on-the-images-it-trains-on-and-on-new-ones-capacity-had-worked-the-regularizers-were-spent-and-the-size-cap-about-5-million-parameters-at-most-9-convolutions-was-binding.-in-the-size-pilot-the-biggest-network-won-so-the-next-gain-should-come-from-a-bigger-and-deeper-network.two-things-stand-in-the-way.-growing-a-plain-network-is-expensive-one-more-512-wide-convolution-costs-2.4-million-parameters.-and-plain-stacks-are-known-to-get-harder-to-train-as-they-get-much-deeper-on-cifar-10-he-et-al.-2016-fig.-1-and-6-found-a-56-layer-plain-network-with-a-higher-training-error-than-a-20-layer-one.-our-8-layer-network-never-met-that-problem.-its-trouble-was-generalization-not-training.the-question-of-this-chapter-is-whether-depth-can-pay-if-the-network-can-easily-do-nothing.-a-residual-connection-a-shortcut-adds-the-input-of-a-block-to-its-output-so-a-block-that-has-learned-nothing-useful-still-passes-its-input-on.-we-go-in-five-parts.-the-first-three-change-the-network-the-last-two-compare-it-with-chapter-1.5s-network-and-test-it1.-part-a-repeat-the-degradation-experiment-of-he-et-al.-on-our-data-with-plain-and-residual-networks-of-20-and-56-layers2.-part-b-step-1-pre-activation-blocks-a-rearranged-block3.-part-b-step-2-the-size-depth-against-width-up-to-the-size-cap4.-the-final-comparison-with-chapter-1.5s-network-with-two-checks-its-speed-at-equal-settings-and-the-plain-twin-of-our-final-network5.-the-ensemble-of-the-seeds-and-the-test-set." class="nav-link active" data-scroll-target="#chapter-2-resnet-from-scratchin-chapter-1.5-we-pushed-a-plain-stack-of-convolutions-as-far-as-it-would-go.-it-ended-at-85.1-coarse-labels-and-75.4-fine-labels-on-the-validation-set-with-the-mirror-trick-averaging-the-prediction-of-each-image-and-its-mirror-image-flip-test-time-augmentation-tta-in-the-tables-and-at-84.9-and-75.4-on-the-test-set.-its-remaining-limit-was-generalization-the-gap-between-how-a-network-does-on-the-images-it-trains-on-and-on-new-ones-capacity-had-worked-the-regularizers-were-spent-and-the-size-cap-about-5-million-parameters-at-most-9-convolutions-was-binding.-in-the-size-pilot-the-biggest-network-won-so-the-next-gain-should-come-from-a-bigger-and-deeper-network.two-things-stand-in-the-way.-growing-a-plain-network-is-expensive-one-more-512-wide-convolution-costs-2.4-million-parameters.-and-plain-stacks-are-known-to-get-harder-to-train-as-they-get-much-deeper-on-cifar-10-he-et-al.-2016-fig.-1-and-6-found-a-56-layer-plain-network-with-a-higher-training-error-than-a-20-layer-one.-our-8-layer-network-never-met-that-problem.-its-trouble-was-generalization-not-training.the-question-of-this-chapter-is-whether-depth-can-pay-if-the-network-can-easily-do-nothing.-a-residual-connection-a-shortcut-adds-the-input-of-a-block-to-its-output-so-a-block-that-has-learned-nothing-useful-still-passes-its-input-on.-we-go-in-five-parts.-the-first-three-change-the-network-the-last-two-compare-it-with-chapter-1.5s-network-and-test-it1.-part-a-repeat-the-degradation-experiment-of-he-et-al.-on-our-data-with-plain-and-residual-networks-of-20-and-56-layers2.-part-b-step-1-pre-activation-blocks-a-rearranged-block3.-part-b-step-2-the-size-depth-against-width-up-to-the-size-cap4.-the-final-comparison-with-chapter-1.5s-network-with-two-checks-its-speed-at-equal-settings-and-the-plain-twin-of-our-final-network5.-the-ensemble-of-the-seeds-and-the-test-set.">CHAPTER 2: RESNET FROM SCRATCHIn chapter 1.5 we pushed a plain stack of convolutions as far as it would go. It ended at 85.1% (coarse labels) and 75.4% (fine labels) on the validation set with the mirror trick (averaging the prediction of each image and its mirror image: flip test-time augmentation, “TTA” in the tables), and at 84.9% and 75.4% on the test set. Its remaining limit was generalization, the gap between how a network does on the images it trains on and on new ones: capacity had worked, the regularizers were spent, and the size cap (about 5 million parameters, at most 9 convolutions) was binding. In the size pilot the biggest network won, so the next gain should come from a bigger and deeper network.Two things stand in the way. Growing a plain network is expensive: one more 512-wide convolution costs 2.4 million parameters. And plain stacks are known to get harder to train as they get much deeper: on CIFAR-10, He et al.&nbsp;(2016, Fig. 1 and 6) found a 56-layer plain network with a higher training error than a 20-layer one. Our 8-layer network never met that problem. Its trouble was generalization, not training.The question of this chapter is whether depth can pay if the network can easily do nothing. A residual connection (a shortcut) adds the input of a block to its output, so a block that has learned nothing useful still passes its input on. We go in five parts. The first three change the network; the last two compare it with chapter 1.5’s network and test it:1. Part A: repeat the degradation experiment of He et al.&nbsp;on our data, with plain and residual networks of 20 and 56 layers;2. Part B, step 1: pre-activation blocks, a rearranged block;3. Part B, step 2: the size, depth against width, up to the size cap;4. the final comparison with chapter 1.5’s network, with two checks: its speed at equal settings, and the plain twin of our final network;5. the ensemble of the seeds and the test set.</a></li>
+  <li><a href="#setup" id="toc-setup" class="nav-link" data-scroll-target="#setup">SETUP</a></li>
+  <li><a href="#data" id="toc-data" class="nav-link" data-scroll-target="#data">DATA</a></li>
+  <li><a href="#the-plan-and-the-rules" id="toc-the-plan-and-the-rules" class="nav-link" data-scroll-target="#the-plan-and-the-rules">THE PLAN AND THE RULES</a></li>
+  <li><a href="#the-recipe-and-the-factories" id="toc-the-recipe-and-the-factories" class="nav-link" data-scroll-target="#the-recipe-and-the-factories">THE RECIPE AND THE FACTORIES</a></li>
+  <li><a href="#the-network-family" id="toc-the-network-family" class="nav-link" data-scroll-target="#the-network-family">THE NETWORK FAMILY</a>
+  <ul class="collapse">
+  <li><a href="#the-shortcut-where-the-shape-changes" id="toc-the-shortcut-where-the-shape-changes" class="nav-link" data-scroll-target="#the-shortcut-where-the-shape-changes">The shortcut where the shape changes</a></li>
+  <li><a href="#the-shortcut-keeps-the-right-pixels" id="toc-the-shortcut-keeps-the-right-pixels" class="nav-link" data-scroll-target="#the-shortcut-keeps-the-right-pixels">The shortcut keeps the right pixels</a></li>
+  <li><a href="#the-configuration-and-the-parameter-counts" id="toc-the-configuration-and-the-parameter-counts" class="nav-link" data-scroll-target="#the-configuration-and-the-parameter-counts">The configuration and the parameter counts</a></li>
+  </ul></li>
+  <li><a href="#the-reference-chapter-1.5s-final-network" id="toc-the-reference-chapter-1.5s-final-network" class="nav-link" data-scroll-target="#the-reference-chapter-1.5s-final-network">THE REFERENCE: CHAPTER 1.5’S FINAL NETWORK</a></li>
+  <li><a href="#the-evaluation-guard" id="toc-the-evaluation-guard" class="nav-link" data-scroll-target="#the-evaluation-guard">THE EVALUATION GUARD</a></li>
+  <li><a href="#the-experiment-bookkeeping" id="toc-the-experiment-bookkeeping" class="nav-link" data-scroll-target="#the-experiment-bookkeeping">THE EXPERIMENT BOOKKEEPING</a></li>
+  <li><a href="#part-a-the-degradation-problem" id="toc-part-a-the-degradation-problem" class="nav-link" data-scroll-target="#part-a-the-degradation-problem">PART A: THE DEGRADATION PROBLEM</a>
+  <ul class="collapse">
+  <li><a href="#a1-plain20-the-cifar-layout" id="toc-a1-plain20-the-cifar-layout" class="nav-link" data-scroll-target="#a1-plain20-the-cifar-layout">A1: PLAIN20, THE CIFAR LAYOUT</a></li>
+  <li><a href="#a2-plain56-depth-without-shortcuts" id="toc-a2-plain56-depth-without-shortcuts" class="nav-link" data-scroll-target="#a2-plain56-depth-without-shortcuts">A2: PLAIN56, DEPTH WITHOUT SHORTCUTS</a></li>
+  <li><a href="#a3-resnet20-shortcuts-at-20-layers" id="toc-a3-resnet20-shortcuts-at-20-layers" class="nav-link" data-scroll-target="#a3-resnet20-shortcuts-at-20-layers">A3: RESNET20, SHORTCUTS AT 20 LAYERS</a></li>
+  <li><a href="#a4-resnet56-shortcuts-at-56-layers" id="toc-a4-resnet56-shortcuts-at-56-layers" class="nav-link" data-scroll-target="#a4-resnet56-shortcuts-at-56-layers">A4: RESNET56, SHORTCUTS AT 56 LAYERS</a></li>
+  <li><a href="#the-four-comparisons" id="toc-the-four-comparisons" class="nav-link" data-scroll-target="#the-four-comparisons">THE FOUR COMPARISONS</a></li>
+  <li><a href="#training-accuracy-without-augmentation" id="toc-training-accuracy-without-augmentation" class="nav-link" data-scroll-target="#training-accuracy-without-augmentation">TRAINING ACCURACY WITHOUT AUGMENTATION</a></li>
+  </ul></li>
+  <li><a href="#part-b-building-toward-the-best-residual-network" id="toc-part-b-building-toward-the-best-residual-network" class="nav-link" data-scroll-target="#part-b-building-toward-the-best-residual-network">PART B: BUILDING TOWARD THE BEST RESIDUAL NETWORK</a>
+  <ul class="collapse">
+  <li><a href="#b1-pre-activation" id="toc-b1-pre-activation" class="nav-link" data-scroll-target="#b1-pre-activation">B1: PRE-ACTIVATION</a>
+  <ul class="collapse">
+  <li><a href="#the-starting-loss-over-four-seeds" id="toc-the-starting-loss-over-four-seeds" class="nav-link" data-scroll-target="#the-starting-loss-over-four-seeds">The starting loss over four seeds</a></li>
+  </ul></li>
+  <li><a href="#b2-network-size-depth-against-width" id="toc-b2-network-size-depth-against-width" class="nav-link" data-scroll-target="#b2-network-size-depth-against-width">B2: NETWORK SIZE, DEPTH AGAINST WIDTH</a></li>
+  </ul></li>
+  <li><a href="#the-final-comparison" id="toc-the-final-comparison" class="nav-link" data-scroll-target="#the-final-comparison">THE FINAL COMPARISON</a>
+  <ul class="collapse">
+  <li><a href="#chapter-1.5s-network-compiled" id="toc-chapter-1.5s-network-compiled" class="nav-link" data-scroll-target="#chapter-1.5s-network-compiled">Chapter 1.5’s network, compiled</a></li>
+  <li><a href="#comparison-e-the-plain-twin-of-the-final-network" id="toc-comparison-e-the-plain-twin-of-the-final-network" class="nav-link" data-scroll-target="#comparison-e-the-plain-twin-of-the-final-network">Comparison (e): the plain twin of the final network</a></li>
+  <li><a href="#training-accuracy-without-augmentation-for-the-final-networks" id="toc-training-accuracy-without-augmentation-for-the-final-networks" class="nav-link" data-scroll-target="#training-accuracy-without-augmentation-for-the-final-networks">Training accuracy without augmentation, for the final networks</a></li>
+  <li><a href="#the-ensemble-of-the-seeds-an-extra" id="toc-the-ensemble-of-the-seeds-an-extra" class="nav-link" data-scroll-target="#the-ensemble-of-the-seeds-an-extra">THE ENSEMBLE OF THE SEEDS (AN EXTRA)</a></li>
+  <li><a href="#the-final-model-on-the-test-set" id="toc-the-final-model-on-the-test-set" class="nav-link" data-scroll-target="#the-final-model-on-the-test-set">THE FINAL MODEL ON THE TEST SET</a></li>
+  <li><a href="#summary" id="toc-summary" class="nav-link" data-scroll-target="#summary">SUMMARY</a></li>
+  <li><a href="#the-tutorial-table" id="toc-the-tutorial-table" class="nav-link" data-scroll-target="#the-tutorial-table">THE TUTORIAL TABLE</a></li>
+  <li><a href="#the-catalog" id="toc-the-catalog" class="nav-link" data-scroll-target="#the-catalog">THE CATALOG</a></li>
+  <li><a href="#what-we-learned" id="toc-what-we-learned" class="nav-link" data-scroll-target="#what-we-learned">WHAT WE LEARNED</a></li>
+  </ul></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content" tabindex="-1">
+
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../book/appendix-tools.html">Appendices</a></li><li class="breadcrumb-item"><a href="../lab/00_data.html">D · Lab notebooks</a></li><li class="breadcrumb-item"><a href="../lab/02_resnet.html"><span class="chapter-title">Notebook 02 · residual networks (chapter 2)</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title">Notebook 02 · residual networks (chapter 2)</h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<blockquote class="blockquote">
+<p><strong>Raw lab record: not part of the reading path.</strong> The text keeps the first person of the working notebook; its step numbers are the notebook’s own. The book text for this notebook: <a href="../book/c2.html">chapter 2</a>.</p>
+</blockquote>
+<section id="chapter-2-resnet-from-scratchin-chapter-1.5-we-pushed-a-plain-stack-of-convolutions-as-far-as-it-would-go.-it-ended-at-85.1-coarse-labels-and-75.4-fine-labels-on-the-validation-set-with-the-mirror-trick-averaging-the-prediction-of-each-image-and-its-mirror-image-flip-test-time-augmentation-tta-in-the-tables-and-at-84.9-and-75.4-on-the-test-set.-its-remaining-limit-was-generalization-the-gap-between-how-a-network-does-on-the-images-it-trains-on-and-on-new-ones-capacity-had-worked-the-regularizers-were-spent-and-the-size-cap-about-5-million-parameters-at-most-9-convolutions-was-binding.-in-the-size-pilot-the-biggest-network-won-so-the-next-gain-should-come-from-a-bigger-and-deeper-network.two-things-stand-in-the-way.-growing-a-plain-network-is-expensive-one-more-512-wide-convolution-costs-2.4-million-parameters.-and-plain-stacks-are-known-to-get-harder-to-train-as-they-get-much-deeper-on-cifar-10-he-et-al.-2016-fig.-1-and-6-found-a-56-layer-plain-network-with-a-higher-training-error-than-a-20-layer-one.-our-8-layer-network-never-met-that-problem.-its-trouble-was-generalization-not-training.the-question-of-this-chapter-is-whether-depth-can-pay-if-the-network-can-easily-do-nothing.-a-residual-connection-a-shortcut-adds-the-input-of-a-block-to-its-output-so-a-block-that-has-learned-nothing-useful-still-passes-its-input-on.-we-go-in-five-parts.-the-first-three-change-the-network-the-last-two-compare-it-with-chapter-1.5s-network-and-test-it1.-part-a-repeat-the-degradation-experiment-of-he-et-al.-on-our-data-with-plain-and-residual-networks-of-20-and-56-layers2.-part-b-step-1-pre-activation-blocks-a-rearranged-block3.-part-b-step-2-the-size-depth-against-width-up-to-the-size-cap4.-the-final-comparison-with-chapter-1.5s-network-with-two-checks-its-speed-at-equal-settings-and-the-plain-twin-of-our-final-network5.-the-ensemble-of-the-seeds-and-the-test-set." class="level2">
+<h2 class="anchored" data-anchor-id="chapter-2-resnet-from-scratchin-chapter-1.5-we-pushed-a-plain-stack-of-convolutions-as-far-as-it-would-go.-it-ended-at-85.1-coarse-labels-and-75.4-fine-labels-on-the-validation-set-with-the-mirror-trick-averaging-the-prediction-of-each-image-and-its-mirror-image-flip-test-time-augmentation-tta-in-the-tables-and-at-84.9-and-75.4-on-the-test-set.-its-remaining-limit-was-generalization-the-gap-between-how-a-network-does-on-the-images-it-trains-on-and-on-new-ones-capacity-had-worked-the-regularizers-were-spent-and-the-size-cap-about-5-million-parameters-at-most-9-convolutions-was-binding.-in-the-size-pilot-the-biggest-network-won-so-the-next-gain-should-come-from-a-bigger-and-deeper-network.two-things-stand-in-the-way.-growing-a-plain-network-is-expensive-one-more-512-wide-convolution-costs-2.4-million-parameters.-and-plain-stacks-are-known-to-get-harder-to-train-as-they-get-much-deeper-on-cifar-10-he-et-al.-2016-fig.-1-and-6-found-a-56-layer-plain-network-with-a-higher-training-error-than-a-20-layer-one.-our-8-layer-network-never-met-that-problem.-its-trouble-was-generalization-not-training.the-question-of-this-chapter-is-whether-depth-can-pay-if-the-network-can-easily-do-nothing.-a-residual-connection-a-shortcut-adds-the-input-of-a-block-to-its-output-so-a-block-that-has-learned-nothing-useful-still-passes-its-input-on.-we-go-in-five-parts.-the-first-three-change-the-network-the-last-two-compare-it-with-chapter-1.5s-network-and-test-it1.-part-a-repeat-the-degradation-experiment-of-he-et-al.-on-our-data-with-plain-and-residual-networks-of-20-and-56-layers2.-part-b-step-1-pre-activation-blocks-a-rearranged-block3.-part-b-step-2-the-size-depth-against-width-up-to-the-size-cap4.-the-final-comparison-with-chapter-1.5s-network-with-two-checks-its-speed-at-equal-settings-and-the-plain-twin-of-our-final-network5.-the-ensemble-of-the-seeds-and-the-test-set.">CHAPTER 2: RESNET FROM SCRATCHIn chapter 1.5 we pushed a plain stack of convolutions as far as it would go. It ended at 85.1% (coarse labels) and 75.4% (fine labels) on the validation set with the mirror trick (averaging the prediction of each image and its mirror image: flip test-time augmentation, “TTA” in the tables), and at 84.9% and 75.4% on the test set. Its remaining limit was generalization, the gap between how a network does on the images it trains on and on new ones: capacity had worked, the regularizers were spent, and the size cap (about 5 million parameters, at most 9 convolutions) was binding. In the size pilot the biggest network won, so the next gain should come from a bigger and deeper network.Two things stand in the way. Growing a plain network is expensive: one more 512-wide convolution costs 2.4 million parameters. And plain stacks are known to get harder to train as they get much deeper: on CIFAR-10, He et al.&nbsp;(2016, Fig. 1 and 6) found a 56-layer plain network with a higher training error than a 20-layer one. Our 8-layer network never met that problem. Its trouble was generalization, not training.The question of this chapter is whether depth can pay if the network can easily do nothing. A residual connection (a shortcut) adds the input of a block to its output, so a block that has learned nothing useful still passes its input on. We go in five parts. The first three change the network; the last two compare it with chapter 1.5’s network and test it:1. Part A: repeat the degradation experiment of He et al.&nbsp;on our data, with plain and residual networks of 20 and 56 layers;2. Part B, step 1: pre-activation blocks, a rearranged block;3. Part B, step 2: the size, depth against width, up to the size cap;4. the final comparison with chapter 1.5’s network, with two checks: its speed at equal settings, and the plain twin of our final network;5. the ensemble of the seeds and the test set.</h2>
+</section>
+<section id="setup" class="level2">
+<h2 class="anchored" data-anchor-id="setup">SETUP</h2>
+<p>The setup is that of the earlier chapters: Keras 3 on the PyTorch backend, the <code>channels_first</code> image layout, and the backend chosen before Keras is imported. Environment variables let us run the notebook without editing it: they set the runs folder, the experiment prefix (<code>02</code>), the number of epochs (100) and compiled training (on). A run with another number of epochs must use its own runs folder, because chapter 1.5’s cached network is valid at 100 epochs only. Two things are new. The size cap stays at about 5 million parameters, but there is no limit on the number of convolutions: lifting it is the point of the chapter. And training is compiled: Keras hands the training step to <code>torch.compile</code>, which fuses many small operations into fewer, larger ones. Chapter 1.5 ran eagerly, that is operation by operation, with no compilation. A network of 56 thin layers spends most of its time launching small operations, so compiling makes it faster. We treat it as a speed setting, not a change of the experiment. That is an assumption, and we check it twice: the evaluation guard shows that a compiled-trained network evaluates the same eagerly, and at the end of the final comparison we train chapter 1.5’s network compiled. The price is a compile time at the start of every run, which we report with each experiment.</p>
+<div id="ch2-setup" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:35:16.859498Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:35:16.859434Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:35:18.157165Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:35:18.156724Z&quot;}}" data-execution_count="1">
+<div class="cell-output cell-output-stdout">
+<pre><code>GPU: NVIDIA GeForce RTX 5080
+python 3.14.4 | torch 2.15.0+cu132 | keras 3.16.0 | torchvision 0.29.2+cu132
+keras backend: torch | image data format: channels_first
+DATA_DIR: /home/drippingsoup/data/cnn-tutorial
+RUNS_DIR: /home/drippingsoup/data/cnn-tutorial/runs
+experiment prefix: 02 | epochs: 100 | warmup: 5 | compiled training: True</code></pre>
+</div>
+</div>
+</section>
+<section id="data" class="level2">
+<h2 class="anchored" data-anchor-id="data">DATA</h2>
+<p>The data and the training pipeline are those of chapter 1.5’s final model: the same stratified split (45,000 training, 5,000 validation and 10,000 test images), the same channel statistics from the training images, both label sets, and the same augmentation, a random crop and flip, then TrivialAugment, then Cutout of 16 (a square of the image erased and filled with the mean colour). The data is built once. From here on it never changes, so any difference between two experiments comes from the network.</p>
+<div id="ch2-data" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:35:18.158111Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:35:18.157970Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:35:19.364296Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:35:19.363859Z&quot;}}" data-execution_count="2">
+<div class="cell-output cell-output-stdout">
+<pre><code>coarse: 20 classes, images per split: {'train': 45000, 'validation': 5000, 'test': 10000}
+  fine: 100 classes, images per split: {'train': 45000, 'validation': 5000, 'test': 10000}
+updates per epoch: 351 | total updates per run: 35100</code></pre>
+</div>
+</div>
+</section>
+<section id="the-plan-and-the-rules" class="level2">
+<h2 class="anchored" data-anchor-id="the-plan-and-the-rules">THE PLAN AND THE RULES</h2>
+<p>The rules are those of chapters 0 to 1.5. Every experiment trains 3 seeds on both label sets, coarse (20 classes) and fine (100 classes). A change is kept if it is better than the noise (two pooled standard deviations) on at least one label set and worse on none. A pilot (one seed, fine labels only, 100 epochs) picks the value of a knob; it is a rough choice, and the 3-seed experiment that follows decides. Three things are new, all fixed before we saw any result. 1. The recipe is chapter 1.5’s final recipe, fixed and never tuned here: the architecture is the only new thing. SGD, He initialization, MixUp, EMA, dropout and the budget had their steps in chapter 1.5 and are not tested again. 2. The readings are fixed in advance. Part A is a demonstration, not a chain: its four comparisons are printed with their thresholds, and what each outcome will mean is written down before the numbers. The same goes for the final comparison. If the residual network is kept against chapter 1.5’s network (none worse, one better), we say that it beats our best plain network within the same cap. If it is the same on both label sets, or mixed with none worse, we say that it is not shown to beat it. If it is worse on one, we say that our best plain network is still better. After the final comparison, a diagnosis, (e), trains the plain twin of the final network; its readings are fixed in the code before it is trained. 3. Training is compiled, as the setup said. Part B is a chain, as in chapters 1 and 1.5. It starts from ResNet-56, unless Part A’s comparison (d) says that ResNet-56 is worse than ResNet-20 on at least one label set; then it starts from ResNet-20. We wrote that contingency down before the run.</p>
+</section>
+<section id="the-recipe-and-the-factories" class="level2">
+<h2 class="anchored" data-anchor-id="the-recipe-and-the-factories">THE RECIPE AND THE FACTORIES</h2>
+<p>The recipe is chapter 1.5’s, copied: Adam with a peak rate of 0.002, 5 warmup epochs and then a cosine decay to 0, 100 epochs, decoupled weight decay set by the total shrink S = 10 (printed below: wd 0.285, and exp(-S) = 0.00005, the fraction of its size a weight would keep if no gradient pushed back), label smoothing 0.1, Glorot initialization (the Keras default), a batch of 128 and 8 loader workers. Compiled training is one more setting. The evaluation guard below checks that saved networks evaluate the same eagerly, and a run of chapter 1.5’s network compiled, at the end of the final comparison, checks the setting itself. Chapter 1.5’s network, loaded below, was trained eagerly: it is a cached definition and stays as it was.</p>
+<div id="ch2-recipe" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:35:19.365115Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:35:19.365049Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:35:19.367497Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:35:19.367221Z&quot;}}" data-execution_count="3">
+<div class="cell-output cell-output-stdout">
+<pre><code>weight decay 0.285, exp(-S) = 0.00005</code></pre>
+</div>
+</div>
+</section>
+<section id="the-network-family" class="level2">
+<h2 class="anchored" data-anchor-id="the-network-family">THE NETWORK FAMILY</h2>
+<p>A residual network is built from blocks. We follow the CIFAR layout of He et al.&nbsp;(2016, section 4.2). A stem (one 3x3 convolution) comes first, then three stages whose widths are w, 2w and 4w, with <code>blocks</code> blocks each, then global average pooling and one Dense layer. A stage halves the image with a stride-2 convolution instead of max pooling: its 3x3 window jumps two pixels at a time, so the output has half the height and width. Halving the size while doubling the channels keeps the work of each layer about the same (He et al.&nbsp;2016, section 3.3). A block has two 3x3 convolutions, so the depth is 6 x blocks + 2: two convolutions per block, three stages, plus the stem and the Dense layer. That is 20 layers for 3 blocks and 56 for 9. This is a new family for us: narrower, much deeper, no hidden Dense layer. The shapes for w = 16:</p>
+<pre><code>image 3x32x32
+stem                                -&gt; 16 x 32 x 32
+stage 1 (`blocks` blocks, w)        -&gt; 16 x 32 x 32
+stage 2 (first block stride 2, 2w)  -&gt; 32 x 16 x 16
+stage 3 (first block stride 2, 4w)  -&gt; 64 x  8 x  8
+global average pooling              -&gt; 64 numbers
+Dense + softmax                     -&gt; 20 or 100 classes</code></pre>
+<p>In the post-activation block of the original paper, the shortcut is added to the output of the second convolution’s BN, and a ReLU follows. BN is batch normalization. The plain twin of a network is the same layers without the addition. Step B1 introduces the other form of the block.</p>
+<pre><code>x --+-- conv - BN - ReLU - conv - BN --(+)-- ReLU -- out
+    |                                    |
+    +-------------- shortcut ------------+</code></pre>
+<p>One note on sources: the CIFAR networks of He et al.&nbsp;(2016b) with 164 and 1001 layers are bottleneck networks (blocks of a 1x1, a 3x3 and a 1x1 convolution) with projection shortcuts where the size changes (their appendix), and their ResNet-110 uses two-convolution blocks, like ours.</p>
+<section id="the-shortcut-where-the-shape-changes" class="level3">
+<h3 class="anchored" data-anchor-id="the-shortcut-where-the-shape-changes">The shortcut where the shape changes</h3>
+<p>An addition needs two inputs of the same shape. In most blocks the shortcut is the identity: x itself. Where a stage halves the image and doubles the channels, x must be reshaped first. He et al.&nbsp;(2016, section 3.3) try three ways: - option A: keep every second pixel and append zero channels. It has no parameters, but the zero channels get no residual learning (the paper’s own remark); - option B: a 1x1 convolution with stride 2, only where the shape changes. A 1x1 convolution looks at one pixel at a time and mixes its channels: it has no spatial view; - option C: the same 1x1 convolution on every shortcut. On ImageNet’s 34-layer network the three were close: top-1 error 25.03% (A), 24.52% (B) and 24.19% (C) (Table 3, section 4.1), and the authors conclude that projections are not essential. With many blocks they can hurt: He et al.&nbsp;(2016b, section 3.1, Table 1) replaced the identity by a 1x1 convolution in all the units of ResNet-110 and got 12.22% test error on CIFAR-10, against 6.61%. We use option A. It is the one of the paper’s CIFAR experiment, and it has no parameters, so a residual network has exactly its plain twin’s number of parameters. It is a small custom layer, because the compiler crashes on a Keras <code>Lambda</code> layer.</p>
+</section>
+<section id="the-shortcut-keeps-the-right-pixels" class="level3">
+<h3 class="anchored" data-anchor-id="the-shortcut-keeps-the-right-pixels">The shortcut keeps the right pixels</h3>
+<p>A check by hand, because an off-by-one here would be silent. In a strided convolution with <code>same</code> padding, the output pixel i is centred on input pixel 2i + 1 (Keras pads 0 before and 1 after on an even size). A kernel with only its centre tap is the identity, so a 3x3 convolution of that kind with stride 2 must pick the same pixels as the shortcut. The input is a ramp whose value is 8 x row + column, so a shift on either axis shows. The two grids below agree, starting at 9, which is row 1, column 1, and the pixels <code>::2</code> (starting at 0) would not: the shortcut would sit one pixel up and to the left of the convolution path. That would matter: a block whose shortcut is shifted would have to learn a translation to cancel it, and “doing nothing is easy (F = 0)” would no longer be true.</p>
+<div id="ch2-shortcut-alignment" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:35:19.372635Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:35:19.372577Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:35:19.461413Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:35:19.461007Z&quot;}}" data-execution_count="5">
+<div class="cell-output cell-output-stdout">
+<pre><code>strided 'same' convolution, centre tap:
+ [[ 9. 11. 13. 15.]
+ [25. 27. 29. 31.]
+ [41. 43. 45. 47.]
+ [57. 59. 61. 63.]]
+DownsampleShortcut, pixels 1::2:
+ [[ 9. 11. 13. 15.]
+ [25. 27. 29. 31.]
+ [41. 43. 45. 47.]
+ [57. 59. 61. 63.]] 
+::2 would give:
+ [[ 0.  2.  4.  6.]
+ [16. 18. 20. 22.]
+ [32. 34. 36. 38.]
+ [48. 50. 52. 54.]]</code></pre>
+</div>
+</div>
+</section>
+<section id="the-configuration-and-the-parameter-counts" class="level3">
+<h3 class="anchored" data-anchor-id="the-configuration-and-the-parameter-counts">The configuration and the parameter counts</h3>
+<p>A network is a configuration with three entries: <code>size</code>, the pair (blocks per stage, base width), <code>residual</code> (shortcuts or not: the plain twin) and <code>preactivation</code>. Every step of the chapter changes exactly one entry, and <code>one_key_change</code> asserts it. Part A’s depth change and Part B’s size step change the same entry, <code>size</code>. A word on names: we write plain-56 in the text, <code>plain56</code> for the experiment and <code>02_plain56</code> for its folder of saved runs (the prefix, then the name). The table counts the parameters of the networks we will meet, with 100 and 20 classes. The code asserts that each count equals the formula, the pre-activation network and the plain twin, and that none is over the size cap. The residual ResNet-20 has 276,948 parameters and ResNet-56 has 862,932, both far under it.</p>
+<div id="ch2-part-a-networks" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:35:19.462486Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:35:19.462415Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:35:27.070629Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:35:27.070276Z&quot;}}" data-execution_count="6">
+<div class="cell-output cell-output-stdout">
+<pre><code>plain20 -&gt; plain56: changes {'size': (9, 16)}
+plain20 -&gt; resnet20: changes {'residual': True}
+plain56 -&gt; resnet56: changes {'residual': True}
+resnet20 -&gt; resnet56: changes {'size': (9, 16)}
+                        convolutions size (blocks, width) parameters, 100 classes parameters, 20 classes pre-activation = plain twin = formula
+resnet20                          19              (3, 16)                  276948                 271748                                  True
+resnet56                          55              (9, 16)                  862932                 857732                                  True
+resnet56, base width 32           55              (9, 32)                 3421508                3411188                                  True
+resnet32, base width 48           31              (5, 48)                 4181428                4165988                                  True
+resnet20, base width 64           19              (3, 64)                 4314660                4294100                                  True
+resnet14, base width 64           13              (2, 64)                 2762788                2742228                                  True
+Part A networks: plain and residual twins have the counts of the first two rows (20 and 56 layers)</code></pre>
+</div>
+</div>
+</section>
+</section>
+<section id="the-reference-chapter-1.5s-final-network" class="level2">
+<h2 class="anchored" data-anchor-id="the-reference-chapter-1.5s-final-network">THE REFERENCE: CHAPTER 1.5’S FINAL NETWORK</h2>
+<p>Chapter 1.5’s final network is loaded, not trained again. Its definition is rebuilt exactly and <code>run_experiment</code> finds the cached runs; the harness raises an error if the definition differs in any detail, so a cache hit proves it is the same experiment. Run alone on an empty runs folder, the cell would train it: 6 runs, about 40 minutes. Its description: 4 stages of 2 convolutions with widths (64, 128, 256, 512), batch normalization, max pooling, global average pooling and a Dense layer of 128 units, 4,769,700 parameters (fine labels). It was trained eagerly; everything new in this chapter is compiled. Without the mirror trick it reaches 84.3% (coarse) and 74.4% (fine) on the validation set.</p>
+<div id="ch2-reference-chapter15" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:35:27.071639Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:35:27.071525Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:35:28.821749Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:35:28.821329Z&quot;}}" data-execution_count="7">
+<div class="cell-output cell-output-stdout">
+<pre><code>15_trivial_augment: 4,769,700 parameters (fine), validation accuracy (mean of 3 seeds, no TTA): coarse 84.3%, fine 74.4%</code></pre>
+</div>
+</div>
+</section>
+<section id="the-evaluation-guard" class="level2">
+<h2 class="anchored" data-anchor-id="the-evaluation-guard">THE EVALUATION GUARD</h2>
+<p>Plain and residual twins have the same weights, the same shapes, the same order and the same layer names (the addition and the shortcut hold no weights). Loading a saved run with the wrong factory would therefore succeed silently and score garbage. So each experiment keeps its own builder, and before any evaluation of saved runs (clean training accuracy, mirror trick, ensemble, test) one run is evaluated again, eagerly and without the trick. It must reproduce the accuracy saved at the end of its training to within 0.002. This also shows that a network trained compiled gives the same accuracy when evaluated eagerly: a statement about inference. The check of chapter 1.5’s network trained compiled, in the final comparison, speaks for training. The guard has passed for chapter 1.5’s network: 74.50% again, the same as saved.</p>
+<div id="ch2-guard" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:35:28.822502Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:35:28.822433Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:35:29.315443Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:35:29.315043Z&quot;}}" data-execution_count="8">
+<div class="cell-output cell-output-stdout">
+<pre><code>guard 15_trivial_augment: re-evaluated 74.50%, saved 74.50% (difference -0.00 points)</code></pre>
+</div>
+</div>
+</section>
+<section id="the-experiment-bookkeeping" class="level2">
+<h2 class="anchored" data-anchor-id="the-experiment-bookkeeping">THE EXPERIMENT BOOKKEEPING</h2>
+<p>Three helpers, kept short. <code>run_step</code> changes one entry of the configuration, trains the 6 runs, prints the change in parameters and the speed, draws the curves with the reference as a dashed grey line, applies the rule and updates the chain. <code>pilot</code> is the small, rough tuning of chapters 1 and 1.5: one seed, fine labels, 100 epochs, the best final validation accuracy wins, and the current value is never a candidate. <code>print_starting_loss</code> is the check of chapter 1 (an untrained network should score about ln K) in two modes: inference mode, which uses batch normalization’s initial moving statistics, and training mode, which uses the statistics of the batch. The first update sees the second one.</p>
+</section>
+<section id="part-a-the-degradation-problem" class="level1">
+<h1>PART A: THE DEGRADATION PROBLEM</h1>
+<p>This part changes the network, and only the network. We repeat the experiment of He et al.&nbsp;(2016, Fig. 1 and 6) on our data: plain networks of 20 and 56 layers, and the same two with shortcuts. Our prediction, from the paper: the deeper plain network will be worse than the shallow one, even on the training images, and shortcuts will fix it. We add a risk: with batch normalization, Adam, a cosine schedule and strong augmentation, the gap may be small or even reversed. The readings for each outcome are written down below, before any number. The four networks are four corners of one square. Each pair of neighbours differs by exactly one entry of the configuration, depth or shortcuts. No step is kept or dropped here; Part B starts after it.</p>
+<section id="a1-plain20-the-cifar-layout" class="level2">
+<h2 class="anchored" data-anchor-id="a1-plain20-the-cifar-layout">A1: PLAIN20, THE CIFAR LAYOUT</h2>
+<p>This is the network of the paper’s CIFAR experiment: ResNet-20 without its shortcuts, 20 layers with 16, 32 and 64 filters. It differs from chapter 1.5’s network in four ways: strided convolutions instead of max pooling, no hidden Dense layer, a much narrower and deeper stack, and 17 times fewer parameters (276,948 against 4,769,700). We switch because this is the layout of the paper whose experiment we repeat, and because making our own network that deep would blow the size cap. The two families are not compared by the rule: the numbers are printed side by side, for information. The head is new (global average pooling, then one Dense layer), so we check the starting loss.</p>
+<div id="ch2-starting-loss-plain20" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:35:29.321795Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:35:29.321736Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:35:30.584229Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:35:30.583780Z&quot;}}" data-execution_count="10">
+<div class="cell-output cell-output-stdout">
+<pre><code>coarse: ln(20) = 3.00 | loss of the untrained model: inference mode 3.00, training mode (batch statistics) 3.09
+  fine: ln(100) = 4.61 | loss of the untrained model: inference mode 4.61, training mode (batch statistics) 4.67</code></pre>
+</div>
+</div>
+<p>The check passes in both modes: 3.00 and 3.09 for 20 classes (ln 20 = 3.00), 4.61 and 4.67 for 100 (ln 100 = 4.61). The first number is inference mode and the second is training mode. For a plain network they agree. That will not stay true for the residual network of step B1.</p>
+<div id="cell-ch2-demo-plain20" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:35:30.585158Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:35:30.585083Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:35:32.698399Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:35:32.698106Z&quot;}}" data-execution_count="11">
+<div class="cell-output cell-output-stdout">
+<pre><code>plain20: 276,948 parameters (fine) | validation accuracy (mean of 3 seeds): coarse 72.9%, fine 58.5% | 2.19 s/epoch, 255 s per run (36 s beyond the epochs)
+for information, chapter 1.5's final network: 4,769,700 parameters, validation (no TTA) coarse 84.3%, fine 74.4% | 3.96 s/epoch, 398 s per run (2 s beyond the epochs)</code></pre>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><a href="02_resnet_files/figure-html/ch2-demo-plain20-output-2.png" class="lightbox" data-gallery="quarto-lightbox-gallery-1"><img src="02_resnet_files/figure-html/ch2-demo-plain20-output-2.png" id="ch2-demo-plain20" class="img-fluid figure-img"></a></p>
+</figure>
+</div>
+</div>
+</div>
+<p>The new network reaches 72.9% (coarse) and 58.5% (fine) on the validation set, at 2.19 s per epoch and 255 s per run. Of those 255 s, 36 are beyond the 100 epochs: mostly the compile. Chapter 1.5’s network, loaded as it was trained, scores 84.3% and 74.4% at 3.96 s per epoch (eager). It is a much bigger network and the numbers are for information only. In the figure the validation accuracy is mostly at or below the training accuracy, and noisy, for the first 60 epochs or so, and above it only in the last third: the training images are augmented and the validation images are not, and the validation curve settles only as the cosine schedule brings the rate down. The coarse validation curve is nearly flat from about epoch 95, while the fine one still gains about a point after that; the training curve is still rising at epoch 100. This is our baseline for the square.</p>
+</section>
+<section id="a2-plain56-depth-without-shortcuts" class="level2">
+<h2 class="anchored" data-anchor-id="a2-plain56-depth-without-shortcuts">A2: PLAIN56, DEPTH WITHOUT SHORTCUTS</h2>
+<p>The change is the <code>size</code> entry, from (3, 16) to (9, 16): the same layers, three times as many blocks, and 862,932 parameters instead of 276,948. This step changes the network. The risk we wrote down is on the table. With batch normalization and strong augmentation, plain-56 may do about as well as plain-20, or better, since it has three times the parameters.</p>
+<div id="ch2-demo-plain56" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:35:32.699206Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:35:32.699138Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:35:34.890533Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:35:34.890196Z&quot;}}" data-execution_count="12">
+<div class="cell-output cell-output-stdout">
+<pre><code>plain56: 862,932 parameters (fine) | validation accuracy (mean of 3 seeds): coarse 40.4%, fine 34.9% | 5.76 s/epoch, 671 s per run (95 s beyond the epochs)</code></pre>
+</div>
+</div>
+<p>Plain-56 reaches 40.4% (coarse) and 34.9% (fine), at 5.76 s per epoch and 671 s per run (95 s beyond the epochs). That is far below plain-20’s 72.9% and 58.5%. The deeper network has three times the parameters, and it is much worse. Is that the price of depth, or something a change in the block can fix? He et al.&nbsp;propose a fix: shortcuts.</p>
+</section>
+<section id="a3-resnet20-shortcuts-at-20-layers" class="level2">
+<h2 class="anchored" data-anchor-id="a3-resnet20-shortcuts-at-20-layers">A3: RESNET20, SHORTCUTS AT 20 LAYERS</h2>
+<p>The change is the <code>residual</code> entry, from False to True: a shortcut around each block. A block now computes x + F(x), where F is its two convolutions, instead of F(x) alone. It learns a correction to its input. Two reasons to expect help. First, a construction (He et al.&nbsp;2016, sections 1 and 4.1): a deeper plain network could copy a shallower one if its extra layers were the identity, so it should never train worse. But a stack of convolutions and ReLUs must learn that identity exactly, and our training does not find it; with x + F(x), copying needs only F near 0, which small weights give. Second, the way back: an addition hands the gradient unchanged to both of its inputs, so in backpropagation every block is reached along the shortcuts without crossing the layers between (He et al.&nbsp;2016b, equations 4 and 5). No parameters are added. This step changes the network.</p>
+<div id="ch2-demo-resnet20" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:35:34.891301Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:35:34.891218Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:35:36.816837Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:35:36.816469Z&quot;}}" data-execution_count="13">
+<div class="cell-output cell-output-stdout">
+<pre><code>resnet20: 276,948 parameters (fine) | validation accuracy (mean of 3 seeds): coarse 75.4%, fine 60.5% | 2.33 s/epoch, 277 s per run (44 s beyond the epochs)</code></pre>
+</div>
+</div>
+<p>ResNet-20 reaches 75.4% and 60.5%, against 72.9% and 58.5% for plain-20. It costs 2.33 s per epoch against 2.19, and 277 s per run (44 s beyond the epochs).</p>
+</section>
+<section id="a4-resnet56-shortcuts-at-56-layers" class="level2">
+<h2 class="anchored" data-anchor-id="a4-resnet56-shortcuts-at-56-layers">A4: RESNET56, SHORTCUTS AT 56 LAYERS</h2>
+<p>The change is the <code>residual</code> entry again, this time on plain-56 (equivalently, the <code>size</code> entry of ResNet-20): the same 56 layers, with a shortcut around each block, and still 862,932 parameters. This step changes the network.</p>
+<div id="ch2-demo-resnet56" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:35:36.817850Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:35:36.817785Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:35:39.078100Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:35:39.077739Z&quot;}}" data-execution_count="14">
+<div class="cell-output cell-output-stdout">
+<pre><code>resnet56: 862,932 parameters (fine) | validation accuracy (mean of 3 seeds): coarse 80.2%, fine 68.5% | 6.05 s/epoch, 715 s per run (110 s beyond the epochs)</code></pre>
+</div>
+</div>
+<p>ResNet-56 reaches 80.2% (coarse) and 68.5% (fine), at 6.05 s per epoch and 715 s per run (110 s beyond the epochs): the best network of the square. The four comparisons say how much of that is the shortcuts and how much is the depth.</p>
+</section>
+<section id="the-four-comparisons" class="level2">
+<h2 class="anchored" data-anchor-id="the-four-comparisons">THE FOUR COMPARISONS</h2>
+<p>Degradation is the finding that a deeper plain network is worse than a shallow one even on the training set. That sets it apart from two things it might be confused with. It is not overfitting, because overfitting means a good fit to the training set and a poor one to new images. And, with batch normalization, it is not vanishing gradients. He et al.&nbsp;(2016, section 4.1) argue that their plain networks, trained with batch normalization, have forward signals with non-zero variance, and they verify that the backward gradients have healthy norms. They conjecture instead that deep plain networks may have exponentially low convergence rates. We do not settle the cause here. The comparisons are four, all by the rule, with their thresholds printed: (a) plain-56 against plain-20: depth without shortcuts; (b) ResNet-20 against plain-20: shortcuts at 20 layers; (c) ResNet-56 against plain-56: shortcuts at 56 layers, the only pair that differs by the shortcuts alone at depth; (d) ResNet-56 against ResNet-20: depth with shortcuts. The readings, fixed in advance. For (a): worse means degradation reproduced. Same means not shown at 56 layers with our recipe, and the text would say how much less it shows. Better means not reproduced, with a guess that the three times larger network wins under strong regularization. In every case the chapter continues to Part B. Comparison (c) is the evidence for what shortcuts do at depth, because it is the pair that differs by the shortcuts alone at 56 layers. (b) differs by them alone too, at 20 layers; (b) and (d) are told as they come.</p>
+<div id="ch2-plain-vs-residual" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:35:39.079010Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:35:39.078941Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:35:39.081941Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:35:39.081630Z&quot;}}" data-execution_count="15">
+<div class="cell-output cell-output-stdout">
+<pre><code>(a) plain56 vs plain20 (depth without shortcuts): coarse -32.5 points (threshold 4.5): worse; fine -23.6 points (threshold 0.4): worse
+    reading: degradation reproduced
+(b) resnet20 vs plain20 (shortcuts at 20 layers): coarse +2.4 points (threshold 0.9): better; fine +2.0 points (threshold 1.3): better
+(c) resnet56 vs plain56 (shortcuts at 56 layers: the only pair that differs by the shortcuts alone at depth): coarse +39.8 points (threshold 4.5): better; fine +33.6 points (threshold 1.0): better
+    (c) is the attribution evidence of the chapter: the shortcuts alone, at depth
+(d) resnet56 vs resnet20 (depth with shortcuts): coarse +4.8 points (threshold 0.7): better; fine +8.1 points (threshold 1.6): better
+In every case the chapter continues to Part B.</code></pre>
+</div>
+</div>
+<p>Two figures follow, with one curve per network (the mean of the 3 seeds), coarse labels on the left and fine on the right. The first is the training accuracy, measured on the augmented images the network trains on. The second is the validation accuracy, on images without augmentation.</p>
+<div id="ch2-part-a-curves" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:35:39.082579Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:35:39.082506Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:35:39.367427Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:35:39.367014Z&quot;}}" data-execution_count="16">
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><a href="02_resnet_files/figure-html/ch2-part-a-curves-output-1.png" class="lightbox" data-gallery="quarto-lightbox-gallery-2"><img src="02_resnet_files/figure-html/ch2-part-a-curves-output-1.png" id="ch2-part-a-curves-1" class="img-fluid figure-img"></a></p>
+</figure>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><a href="02_resnet_files/figure-html/ch2-part-a-curves-output-2.png" class="lightbox" data-gallery="quarto-lightbox-gallery-3"><img src="02_resnet_files/figure-html/ch2-part-a-curves-output-2.png" id="ch2-part-a-curves-2" class="img-fluid figure-img"></a></p>
+</figure>
+</div>
+</div>
+</div>
+<p>The degradation is reproduced, and much more strongly than we feared: (a) is worse on both label sets, by 32.5 points (coarse, threshold 4.5) and 23.6 (fine, threshold 0.4). The first figure shows why. Plain-56’s training accuracy (on augmented images) climbs slowly and ends at about 0.31 (coarse) and 0.25 (fine), against about 0.60 and 0.46 for plain-20. So it is not overfitting: the deeper network is worse on the training images too. It is also not stuck: its curve is still rising when the learning rate reaches 0. Whether that means slower or worse we cannot tell from a fixed budget. He et al.&nbsp;report (section 4.1, footnote 3) that on ImageNet three times as many iterations still showed the degradation, so training longer did not fix it for them; we did not try. Our gap is much larger than the one in the paper. We do not know why. A guess, not tested: our recipe (Adam, a strong weight decay, heavy augmentation, Glorot initialization, 100 epochs) differs from the paper’s SGD recipe and may hit a deep plain network harder. One more honest note: plain-56’s three coarse seeds disagree (a standard deviation of 3.1 points on the validation accuracy), while the fine seeds agree (0.2). Comparison (c) is the clean one: the same 56 layers with shortcuts are better by 39.8 points (coarse, threshold 4.5) and 33.6 (fine, threshold 1.0). Here the shortcuts alone change the network, and they turn the worst network of the square into the best. Comparison (b) is modest: at 20 layers the shortcuts help by 2.4 points (coarse, threshold 0.9) and 2.0 (fine, threshold 1.3), better on both. Comparison (d) is the one the chapter hoped for: with shortcuts, depth pays, by 4.8 points (coarse, threshold 0.7) and 8.1 (fine, threshold 1.6). In the validation figure ResNet-56 pulls clear of ResNet-20 only in the last third of the run, while in the training figure it is ahead from about epoch 15. Since (d) is not worse, Part B starts from ResNet-56.</p>
+</section>
+<section id="training-accuracy-without-augmentation" class="level2">
+<h2 class="anchored" data-anchor-id="training-accuracy-without-augmentation">TRAINING ACCURACY WITHOUT AUGMENTATION</h2>
+<p>The cleanest view of “worse even on training” is the training accuracy without augmentation: the saved models scored on the training images exactly as they are. It is a diagnosis, not a decision, so the rule does not judge it. The table gives the mean and standard deviation over the 3 seeds, next to the validation accuracy. The guard runs first for each network.</p>
+<div id="ch2-part-a-train-accuracy" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:35:39.368224Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:35:39.368160Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:36:31.783731Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:36:31.783335Z&quot;}}" data-execution_count="17">
+<div class="cell-output cell-output-stdout">
+<pre><code>guard 02_plain20: re-evaluated 58.44%, saved 58.44% (difference +0.00 points)
+guard 02_plain56: re-evaluated 35.00%, saved 35.00% (difference +0.00 points)
+guard 02_resnet20: re-evaluated 61.38%, saved 61.36% (difference +0.02 points)
+guard 02_resnet56: re-evaluated 69.14%, saved 69.20% (difference -0.06 points)
+         coarse train acc % (clean) fine train acc % (clean) coarse val acc % fine val acc %
+plain20                  77.8 ± 0.3               64.2 ± 0.3       72.9 ± 0.5     58.5 ± 0.2
+plain56                  41.8 ± 3.4               37.1 ± 0.3       40.4 ± 3.1     34.9 ± 0.2
+resnet20                 80.8 ± 0.1               66.2 ± 0.2       75.4 ± 0.3     60.5 ± 0.9
+resnet56                 87.9 ± 0.5               77.6 ± 0.4       80.2 ± 0.3     68.5 ± 0.7</code></pre>
+</div>
+</div>
+<p>Plain-56 fits the training set worse than plain-20 on both label sets: 41.8% against 77.8% (coarse) and 37.1% against 64.2% (fine). ResNet-56 fits it best: 87.9% and 77.6%. The guard differences are at most 0.06 points, so the right builders were used. The gap between clean training and validation accuracy says what kind of problem each network has. Plain-56’s is 1.4 points (coarse) and 2.2 (fine): it has not learned the training set, let alone memorized it. The gap of ResNet-56 is 7.7 and 9.1 points, the largest of the four, but far from the 1.00 training accuracy that chapter 1.5’s network reached before its augmentation steps. In Part B we find out how far the same network can go.</p>
+</section>
+</section>
+<section id="part-b-building-toward-the-best-residual-network" class="level1">
+<h1>PART B: BUILDING TOWARD THE BEST RESIDUAL NETWORK</h1>
+<p>A chain, as in chapters 1 and 1.5: one change per step, each tuned by a pilot where it has a knob, the main experiment with 3 seeds on both label sets, and the rule. Comparison (d) was better on both label sets, so the chain starts from ResNet-56 (printed below). Its two steps both change the network.</p>
+<div id="ch2-part-b-start" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:36:31.784893Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:36:31.784770Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:36:31.786729Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:36:31.786425Z&quot;}}" data-execution_count="18">
+<div class="cell-output cell-output-stdout">
+<pre><code>comparison (d) is worse on at least one label set: False -&gt; Part B starts from resnet56
+start configuration: {'size': (9, 16), 'residual': True, 'preactivation': False}</code></pre>
+</div>
+</div>
+<section id="b1-pre-activation" class="level2">
+<h2 class="anchored" data-anchor-id="b1-pre-activation">B1: PRE-ACTIVATION</h2>
+<p>This step changes the network, and only how a block is arranged. In the post-activation block a ReLU follows the addition, so the signal on the shortcut path crosses a ReLU in every block. In the pre-activation block (He et al.&nbsp;2016b, Fig. 4(e)) BN and ReLU move before each convolution and nothing follows the addition:</p>
+<pre><code>x --+-- BN - ReLU - conv - BN - ReLU - conv --(+)-- out
+    |                                          |
+    +----------------- shortcut ---------------+</code></pre>
+<p>From the first block to the last, nothing but additions sits on the shortcut path, in the forward and in the backward direction. Following that paper’s appendix, the stem keeps its own BN and ReLU, shared by both paths, so the first block skips its first BN and ReLU, and a final BN and ReLU come before the pooling. The change adds no parameters: the count is the same as for the post-activation network, 862,932. He et al.&nbsp;(2016b) report that it helps, but mostly at great depth: on CIFAR-10 their test error goes from 6.61 to 6.37 for ResNet-110 and from 7.61 to 4.92 for ResNet-1001, and on CIFAR-100 from 27.82 to 22.71 for ResNet-1001 (their Table 3). They also say the ReLU’s harm is not severe at fewer layers (section 4.2). At 56 layers we expected little, and we wrote that expectation in our plan before the run. They note a slightly higher training loss and a lower test error with pre-activation, which they read as a regularization effect, so the curves are worth a look. The starting loss is checked again, because the network changed.</p>
+<div id="cell-ch2-step-preactivation" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:36:31.787424Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:36:31.787364Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:36:36.250889Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:36:36.250646Z&quot;}}" data-execution_count="19">
+<div class="cell-output cell-output-stdout">
+<pre><code>preactivation: change {'preactivation': True}
+coarse: ln(20) = 3.00 | loss of the untrained model: inference mode 12.27, training mode (batch statistics) 3.16
+  fine: ln(100) = 4.61 | loss of the untrained model: inference mode 8.50, training mode (batch statistics) 4.66
+parameters (fine): 862,932 -&gt; 862,932 (+0) | 5.99 s/epoch, 719 s per run (120 s beyond the epochs)
+coarse +0.2 points (threshold 0.8): same; fine -0.3 points (threshold 1.1): same → drop
+DROPPED (the next step builds on the unchanged reference)</code></pre>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><a href="02_resnet_files/figure-html/ch2-step-preactivation-output-2.png" class="lightbox" data-gallery="quarto-lightbox-gallery-4"><img src="02_resnet_files/figure-html/ch2-step-preactivation-output-2.png" id="ch2-step-preactivation" class="img-fluid figure-img"></a></p>
+</figure>
+</div>
+</div>
+</div>
+<p>The starting-loss check does not pass in inference mode for seed 0, the one printed: 12.27 (coarse, ln 20 = 3.00) and 8.50 (fine, ln 100 = 4.61). In training mode it does: 3.16 and 4.66. Chapter 0 taught that a start far from ln K means something is wrong, and usually it does. Here it is different, and the training will show it. Our explanation, which we did not test: at initialization the moving statistics of batch normalization (the running averages it keeps for inference) are mean 0 and variance 1, so in inference mode it normalizes nothing. In a residual network the signal on the shortcut path is the sum of the outputs of every block, so its variance grows with depth and the untrained network produces large logits (the scores before the softmax). Training mode uses the statistics of the batch itself, which is what the first update sees. For plain-20 the two modes agree, probably because without the additions the signal stays small. The table below repeats the check over several seeds: one draw is not enough to say what the architecture does. The result is the same: coarse +0.2 points (threshold 0.8), fine -0.3 (threshold 1.1). Pre-activation reaches 80.4% and 68.3%, against 80.2% and 68.5%, at 5.99 s per epoch and 719 s per run. Dropped, as the paper’s numbers suggested it might be at this depth. In the figure the two validation curves end together, and the training accuracy ends where ResNet-56’s did, about 0.69 and 0.57. The training loss on the fine labels ends slightly higher, 2.190 against 2.162, as in the paper, but the validation accuracy is not better, so we do not see the regularization effect. The new curve is somewhat smoother in the middle on the coarse labels (its largest dip is 12.7 points, against 21.8 for the grey one, near epoch 39) and about the same on the fine labels. It is not enough to move the final number. The next step builds on the post-activation ResNet-56.</p>
+<section id="the-starting-loss-over-four-seeds" class="level3">
+<h3 class="anchored" data-anchor-id="the-starting-loss-over-four-seeds">The starting loss over four seeds</h3>
+<p>A diagnosis, not a step: no rule judges it. The weights are random at the start, so the check does not depend on training. We repeat it for the three networks of 56 layers, plain-56 and the post-activation and pre-activation ResNet-56, with seeds 0 to 3, in both modes and on both label sets. Each cell is the mean over the seeds, with the lowest and the highest in brackets. What we look for: whether the plain twin and the residual networks start at ln K, whether it depends on the mode, and how far the seed printed in B1 is from the others.</p>
+<div id="ch2-starting-loss-table" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:36:36.252102Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:36:36.252037Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:36:59.086371Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:36:59.086017Z&quot;}}" data-execution_count="20">
+<div class="cell-output cell-output-stdout">
+<pre><code>loss of the untrained model, mean (min to max) over seeds (0, 1, 2, 3); ln 20 = 3.00, ln 100 = 4.61
+                                  coarse inference      coarse training          fine inference        fine training
+plain56                        3.00 (3.00 to 3.00)  3.17 (3.13 to 3.20)     4.61 (4.61 to 4.61)  4.68 (4.63 to 4.71)
+resnet56 (post-activation)  13.48 (10.94 to 15.16)  6.84 (5.75 to 7.32)  13.54 (12.64 to 14.24)  7.09 (6.80 to 7.57)
+resnet56 (pre-activation)     8.95 (7.62 to 12.27)  3.15 (3.09 to 3.21)     7.48 (6.51 to 8.50)  4.68 (4.64 to 4.74)</code></pre>
+</div>
+</div>
+<p>Plain-56 starts exactly at ln K in inference mode on all four seeds (3.00 and 4.61), and just above it in training mode (3.17 and 4.68). Both residual networks start far above it in inference mode: the post-activation ResNet-56 at 13.48 (coarse) and 13.54 (fine) on average, the pre-activation one at 8.95 and 7.48. In training mode, with batch statistics, the pre-activation network comes back to about ln K (3.15 and 4.68), while the post-activation one stays well above it (6.84 and 7.09, about 2.3 and 1.5 times ln K). Seed 0, the one printed in B1, is the highest of the four for pre-activation in inference mode (12.27 and 8.50), so B1 showed the worst case, not a typical one. Both residual networks trained well in Part A and B1, so starting far above ln K is here a property of this architecture with this initialization, not a bug. Why the pre-activation network comes back to ln K in training mode and the post-activation one does not, this chapter does not settle.</p>
+</section>
+</section>
+<section id="b2-network-size-depth-against-width" class="level2">
+<h2 class="anchored" data-anchor-id="b2-network-size-depth-against-width">B2: NETWORK SIZE, DEPTH AGAINST WIDTH</h2>
+<p>This step changes the network again: its size. The depth and width of the stages are one entry, <code>size</code>, and the cap is the same as in chapter 1.5, about 5 million parameters, with no limit on the number of convolutions. ResNet-56 has 862,932 parameters, so there is room to grow in both directions. The candidates, fixed in advance, are (blocks, base width) = (9, 32) with 3.42 million parameters, (5, 48) with 4.18 million, (3, 64) with 4.31 million and (2, 64) with 2.76 million. The middle two are the clean question: (5, 48) is deeper and thinner, (3, 64) shallower and wider, at almost the same size. (9, 32) is the deepest, (2, 64) the smallest. The pilot trains each for 100 epochs in the form we kept, post-activation, with one seed and the fine labels. ResNet-110 at the thin width is not a candidate: it is slow and has only 1.74 million parameters (see the catalog).</p>
+<div id="ch2-size-pilot" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:36:59.087260Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:36:59.087197Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:37:02.372046Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:37:02.371696Z&quot;}}" data-execution_count="21">
+<div class="cell-output cell-output-stdout">
+<pre><code>candidate (9, 32): 3,421,508 parameters, 55 convolutions
+candidate (5, 48): 4,181,428 parameters, 31 convolutions
+candidate (3, 64): 4,314,660 parameters, 19 convolutions
+candidate (2, 64): 2,762,788 parameters, 13 convolutions
+pilot size = 9x32: fine validation 75.8% | 3,421,508 parameters, 9.26 s/epoch
+pilot size = 5x48: fine validation 78.3% | 4,181,428 parameters, 9.18 s/epoch
+pilot size = 3x64: fine validation 79.1% | 4,314,660 parameters, 7.34 s/epoch
+pilot size = 2x64: fine validation 77.1% | 2,762,788 parameters, 5.09 s/epoch
+picked size: 3x64 (one seed, fine labels: a rough choice, not a decision)</code></pre>
+</div>
+</div>
+<p>The pilot picks the shallow wide network and puts the deepest thin one last: 75.8% for (9, 32), 78.3% for (5, 48), 79.1% for (3, 64) and 77.1% for (2, 64). The pick is (3, 64), with 4,314,660 parameters, 19 convolutions and the shortest epoch of the three big ones (7.34 s, against 9.18 for (5, 48) and 9.26 for (9, 32)). This points the way Zagoruyko and Komodakis (2016) found: a wide 16-layer residual network matches or beats much deeper thin ones and trains several times faster (their abstract), and at a fixed widening factor (8 or 10) accuracy rose from 16 to 28 layers and fell at 40. In their notation, WRN-n-k (n convolutional layers, widening factor k over the original width of 16), our pick is roughly a WRN-20-4. We read the pilot with care: it is one seed. The gap between (3, 64) and (5, 48) is about 0.9 points, within what seeds do to each other here (Part A’s standard deviations on the fine labels were 0.2 to 0.9), so those two are not really separated. The deepest candidate is a clearer loser: (9, 32) is 2.5 to 3.3 points below them. Its 1.3 points below (2, 64) is within one-seed noise.</p>
+<div id="cell-ch2-step-size" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:37:02.372940Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:37:02.372868Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:37:04.521500Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:37:04.521150Z&quot;}}" data-execution_count="22">
+<div class="cell-output cell-output-stdout">
+<pre><code>size: change {'size': (3, 64)}
+parameters (fine): 862,932 -&gt; 4,314,660 (+3,451,728) | 7.35 s/epoch, 786 s per run (52 s beyond the epochs)
+coarse +6.4 points (threshold 0.7): better; fine +10.4 points (threshold 1.0): better → keep
+KEPT</code></pre>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><a href="02_resnet_files/figure-html/ch2-step-size-output-2.png" class="lightbox" data-gallery="quarto-lightbox-gallery-5"><img src="02_resnet_files/figure-html/ch2-step-size-output-2.png" id="ch2-step-size" class="img-fluid figure-img"></a></p>
+</figure>
+</div>
+</div>
+</div>
+<p>The size step is kept, with the largest gain of Part B: coarse +6.4 points (threshold 0.7), fine +10.4 (threshold 1.0). Validation goes to 86.7% and 79.0%. The parameters grow from 862,932 to 4,314,660 (+3,451,728, five times) and an epoch takes 7.35 s instead of 6.05: the network is five times as large but has far fewer layers. A run takes 786 s, 52 of them beyond the epochs, mostly the compile. The figure shows a validation curve well above the grey one almost from the start, with far fewer and smaller dips than ResNet-56’s: the largest dips of its mean curve are 5 to 7 points, against up to 21.8 for ResNet-56’s. The training accuracy ends at about 0.81 (coarse) and 0.74 (fine), below the validation accuracy, as in chapter 1.5’s TrivialAugment step. So the wide, shallow network uses its size well. This step does not tell us how much the shortcuts contribute: comparison (e), below, trains its plain twin to ask. We did not retest pre-activation at this size.</p>
+</section>
+</section>
+<section id="the-final-comparison" class="level1">
+<h1>THE FINAL COMPARISON</h1>
+<p>The headline. The chain’s final network, ResNet-20 at base width 64 (4,314,660 parameters, 19 convolutions, option A shortcuts), goes up against chapter 1.5’s final network (4,769,700 parameters, 8 convolutions), the best plain network we could build within the cap. Both are predicted with the mirror trick, which was kept in chapter 1.5 and is not judged again here, and the rule decides, with the reading fixed in advance (see the plan). Two sentences of caution. The rule treats the two sets of accuracies as independent, although both were measured on the same validation images, which is conservative. And the two networks differ in many ways at once: strided convolutions against max pooling, no hidden Dense layer, a stem, depth, width and shortcuts. So this comparison can say which network is better, never that the shortcuts caused the gap. That evidence is comparison (c) of Part A, and, at the final size, comparison (e) below. The cell also prints the accuracy without the trick, for information, and the size and speed of both networks.</p>
+<div id="ch2-final-vs-chapter15" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:37:04.522396Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:37:04.522332Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:37:15.788880Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:37:15.788519Z&quot;}}" data-execution_count="23">
+<div class="cell-output cell-output-stdout">
+<pre><code>final experiment: 02_size | configuration: {'size': (3, 64), 'residual': True, 'preactivation': False}
+guard 02_size: re-evaluated 78.80%, saved 78.80% (difference +0.00 points)
+guard 15_trivial_augment: re-evaluated 74.50%, saved 74.50% (difference -0.00 points)
+with TTA (the comparison):
+  coarse: chapter 2 final 87.5 ± 0.4 | chapter 1.5 final 85.1 ± 0.2
+  fine: chapter 2 final 79.7 ± 0.2 | chapter 1.5 final 75.4 ± 0.4
+coarse +2.5 points (threshold 0.7): better; fine +4.3 points (threshold 0.6): better → keep
+READING (fixed in advance): the residual network beats our best plain network within the same cap
+for information, without TTA: {'coarse': '86.7% against 84.3%', 'fine': '79.0% against 74.4%'}
+                    parameters (fine)  convolutions  training                                                 speed
+02_size                       4314660            19  compiled  7.35 s/epoch, 786 s per run (52 s beyond the epochs)
+15_trivial_augment            4769700             8     eager   3.96 s/epoch, 398 s per run (2 s beyond the epochs)</code></pre>
+</div>
+</div>
+<p>With the mirror trick, the residual network gets 87.5% (coarse) and 79.7% (fine) on the validation set, against 85.1% and 75.4% for chapter 1.5’s network: +2.5 points (threshold 0.7) and +4.3 (threshold 0.6), better on both. The reading fixed in advance applies: the residual network beats our best plain network within the same cap. Without the trick the picture is the same, 86.7% against 84.3% and 79.0% against 74.4%. The cost is the speed. As trained, the final network takes 7.35 s per epoch (compiled) and chapter 1.5’s takes 3.96 s (eager). That is not the same setting, so the cells below train chapter 1.5’s network compiled, once, to compare at equal settings. At equal settings, both compiled, the final network costs 2.8 times as much per epoch as chapter 1.5’s (7.35 s against 2.66 s, measured in the cell below). A whole run takes 786 s (52 s of it beyond the epochs: compiling and the other per-run work) against 398 s (2 s beyond). The final network also has fewer parameters (4.31 million against 4.77 million) and more than twice the convolutions (19 against 8). Whether the better network is worth the longer training is a decision for the reader’s budget.</p>
+<div id="cell-ch2-final-curves" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:37:15.789890Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:37:15.789818Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:37:16.042241Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:37:16.041930Z&quot;}}" data-execution_count="24">
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><a href="02_resnet_files/figure-html/ch2-final-curves-output-1.png" class="lightbox" data-gallery="quarto-lightbox-gallery-6"><img src="02_resnet_files/figure-html/ch2-final-curves-output-1.png" id="ch2-final-curves" class="img-fluid figure-img"></a></p>
+</figure>
+</div>
+</div>
+</div>
+<p>The figure shows the plain per-epoch curves, without the mirror trick (the trick is applied to the final numbers only). The new validation curve starts below the grey one of chapter 1.5, follows it until about epoch 60 on the coarse labels (on the fine labels it is ahead from about epoch 45), then pulls ahead and ends above it on both label sets, while the cosine schedule brings the rate down.</p>
+<section id="chapter-1.5s-network-compiled" class="level3">
+<h3 class="anchored" data-anchor-id="chapter-1.5s-network-compiled">Chapter 1.5’s network, compiled</h3>
+<p>The speed above mixes two settings, and we assumed that compiling does not change what a network learns. One run checks both: chapter 1.5’s network, trained again with the same recipe but compiled (seed 0, fine labels only: one run, a rough check, not a proof). We read two things. Its seconds per epoch, against the final network’s, give the cost at equal settings. Its validation accuracy, set beside the three eager seeds, tells us whether compiling moved the result outside what seeds do to each other.</p>
+<div id="ch2-compiled-check" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:37:16.043310Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:37:16.043238Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:37:16.351201Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:37:16.350849Z&quot;}}" data-execution_count="25">
+<div class="cell-output cell-output-stdout">
+<pre><code>chapter 1.5's network, compiled, seed 0, fine: validation 74.1% (eager seeds: 74.5%, 74.8%, 74.0%) | 2.66 s/epoch compiled against 3.96 eager
+per epoch, at equal settings (both compiled), the final network costs 2.8 times chapter 1.5's network</code></pre>
+</div>
+</div>
+<p>The compiled run reaches 74.1% on the fine labels, inside the range of the three eager seeds (74.0% to 74.8%): compiling did not move the result beyond what seeds do to each other, as far as one run on this network can tell. The residual networks were trained only compiled, so the check does not cover them directly. It is also faster: 2.66 s per epoch against 3.96 s eager, a third less. At equal settings the final network costs 2.8 times as much per epoch, so its 4.3 points on the fine labels are paid for with almost three times the training time per epoch.</p>
+</section>
+<section id="comparison-e-the-plain-twin-of-the-final-network" class="level3">
+<h3 class="anchored" data-anchor-id="comparison-e-the-plain-twin-of-the-final-network">Comparison (e): the plain twin of the final network</h3>
+<p>The final comparison says our network is better than chapter 1.5’s, not why: the two differ in layout, depth, width and shortcuts. Part A isolated the shortcuts at width 16: (c) at 56 layers, and (b) at 20 layers, where they gave only +2.4 and +2.0. The final network has 20 layers and width 64. Here we ask it at the final size: the same (3, 64) network with the <code>residual</code> entry set to False and nothing else, 3 seeds on both label sets, the same recipe. Option A shortcuts have no parameters, so the twin has exactly the same count. It is a diagnosis, not a step of the chain, which is over: the rule judges the final network against its twin, and nothing is kept or dropped. The readings are fixed in the code below, written before the twin was trained. Better: the shortcuts help at the final size too, and part of the gain over chapter 1.5 is theirs. The same: at 20 layers and width 64 they make no measurable difference, and the gain comes from the rest of the network. Worse: the twin is better, and the shortcuts are not what makes the final network good. Mixed: told per label set. For information, the cell also prints the twin against chapter 1.5’s network, and draws its curves against the final network’s.</p>
+<div id="cell-ch2-plain-twin" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:37:16.352029Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:37:16.351908Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:37:18.500610Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:37:18.500250Z&quot;}}" data-execution_count="26">
+<div class="cell-output cell-output-stdout">
+<pre><code>plain twin of the final network: 4,314,660 parameters (fine) | 7.00 s/epoch, 738 s per run (39 s beyond the epochs)
+(e) final (residual) vs its plain twin: coarse +1.7 points (threshold 0.8): better; fine +1.5 points (threshold 0.6): better → keep
+    reading (fixed in advance): the shortcuts help at the final size too: part of the gain over chapter 1.5 is theirs
+for information, the plain twin against chapter 1.5's network (no TTA): {'coarse': '85.0% against 84.3%', 'fine': '77.4% against 74.4%'}</code></pre>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><a href="02_resnet_files/figure-html/ch2-plain-twin-output-2.png" class="lightbox" data-gallery="quarto-lightbox-gallery-7"><img src="02_resnet_files/figure-html/ch2-plain-twin-output-2.png" id="ch2-plain-twin" class="img-fluid figure-img"></a></p>
+</figure>
+</div>
+</div>
+</div>
+<p>Without the mirror trick, as in all the rule’s comparisons before the final one, the residual network beats its plain twin on both label sets: +1.7 points on the coarse labels (threshold 0.8) and +1.5 on the fine labels (threshold 0.6). The reading fixed in advance applies: the shortcuts help at the final size too, and part of the gain over chapter 1.5 is theirs. The effect is somewhat smaller than in (b), which also compared residual and plain at 20 layers, but at width 16 (+2.4 and +2.0), and nothing like (c) at 56 layers (+39.8 and +33.6): at 20 layers a plain network trains well and the shortcuts add a little; at 56 they decide whether it trains at all. In the figure the twin’s validation curve stays below the final network’s almost all the way. The gap is largest in the first 30 epochs, often 10 points or more, and narrows as the learning rate comes down: the shortcuts make the network learn faster, and most of that lead is gone by the end. The printed “keep” is the rule’s output for this pair, not a step: the chain is over. For information, the twin itself beats chapter 1.5’s network, 85.0% against 84.3% (coarse) and 77.4% against 74.4% (fine), without the trick. Both differences come from the same means, so they split the gain of the final network over chapter 1.5 (without the trick, +2.4 and +4.5). On the coarse labels 1.7 of the 2.4 points come with the shortcuts and 0.7 from the rest of the network; on the fine labels 1.5 of 4.5 come with the shortcuts and 3.0 from the rest. The rule did not judge the twin against chapter 1.5, and 0.7 points is small, so read this as a split of the gain, not as two measured effects.</p>
+</section>
+<section id="training-accuracy-without-augmentation-for-the-final-networks" class="level3">
+<h3 class="anchored" data-anchor-id="training-accuracy-without-augmentation-for-the-final-networks">Training accuracy without augmentation, for the final networks</h3>
+<p>At the end of chapter 1.5 we read its curves as a network limited by generalization, but we never measured how well it fits its training images as they are: the training accuracy in the curves is on augmented images, which are harder. Here we measure it for the three final networks, chapter 1.5’s, chapter 2’s and the plain twin, as we did for Part A: the mean and standard deviation over the 3 seeds on the training images without augmentation, next to the validation accuracy (without the mirror trick). A training accuracy near 100% would be memorizing; the gap between the two columns is the generalization gap. A diagnosis, no rule. The guard runs first for each network.</p>
+<div id="ch2-final-train-accuracy" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:37:18.501492Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:37:18.501425Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:38:19.271518Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:38:19.271156Z&quot;}}" data-execution_count="27">
+<div class="cell-output cell-output-stdout">
+<pre><code>guard 15_trivial_augment: re-evaluated 74.50%, saved 74.50% (difference -0.00 points)
+guard 02_size: re-evaluated 78.80%, saved 78.80% (difference +0.00 points)
+guard 02_final_plain_twin: re-evaluated 77.20%, saved 77.20% (difference -0.00 points)
+                    coarse train acc % (clean) fine train acc % (clean) coarse val acc % (no TTA) fine val acc % (no TTA)
+15_trivial_augment                  94.9 ± 0.1               90.3 ± 0.1                84.3 ± 0.2              74.4 ± 0.4
+02_size                             97.3 ± 0.0               94.1 ± 0.1                86.7 ± 0.4              79.0 ± 0.2
+02_final_plain_twin                 95.6 ± 0.3               92.2 ± 0.2                85.0 ± 0.4              77.4 ± 0.4</code></pre>
+</div>
+</div>
+<p>The gap between the two columns is each network’s generalization gap. None of the three reaches 100% on its training images: chapter 1.5’s network fits 94.9% (coarse) and 90.3% (fine), ours 97.3% and 94.1%, the twin 95.6% and 92.2%. The gaps are almost the same: 10.6, 10.6 and 10.7 points on the coarse labels, and 15.9, 15.1 and 14.8 on the fine labels. So the better networks did not close the generalization gap: they fit the training images better, and the validation accuracy rose by about as much.</p>
+</section>
+<section id="the-ensemble-of-the-seeds-an-extra" class="level2">
+<h2 class="anchored" data-anchor-id="the-ensemble-of-the-seeds-an-extra">THE ENSEMBLE OF THE SEEDS (AN EXTRA)</h2>
+<p>As in chapter 1.5, the ensemble averages the softmax outputs of the 3 seeds of the final model, with the mirror trick on top. It is an extra: one number per label set, with no spread, so the rule cannot judge it. It costs three trained networks and three times the prediction time. The test set is touched once, below.</p>
+<div id="ch2-final-ensemble" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:38:19.272431Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:38:19.272348Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:38:26.883179Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:38:26.882735Z&quot;}}" data-execution_count="28">
+<div class="cell-output cell-output-stdout">
+<pre><code>ensemble of the 3 seeds, validation, with TTA: {'coarse': '88.8%', 'fine': '81.0%'}</code></pre>
+</div>
+</div>
+<p>The ensemble reaches 88.8% (coarse) and 81.0% (fine) on the validation set, against 87.5% and 79.7% for a single model with the trick: +1.3 points on both, at three times the cost. In chapter 1.5 the ensemble added +1.3 and +1.8.</p>
+</section>
+<section id="the-final-model-on-the-test-set" class="level2">
+<h2 class="anchored" data-anchor-id="the-final-model-on-the-test-set">THE FINAL MODEL ON THE TEST SET</h2>
+<p>The test set is touched once, here, for chapter 2’s final network with the mirror trick, for the ensemble of its 3 seeds, and for its fine models scored on the 20 coarse classes by mapping each fine prediction to its superclass. Chapter 1.5’s test numbers are quoted from its notebook, not recomputed: 84.9% and 75.4%, and 86.2% and 77.1% for its ensemble. As in chapter 1.5, the decisions of the chapter shared the validation set, so the test score is the honest one.</p>
+<div id="ch2-final-test" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:38:26.884021Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:38:26.883951Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:38:41.574335Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:38:41.573990Z&quot;}}" data-execution_count="29">
+<div class="cell-output cell-output-stdout">
+<pre><code>accuracy as mean ± std over 3 seeds, with TTA (fine_as_coarse: the fine model's prediction mapped to its superclass)
+                            validation %      test %  test - validation (points)
+coarse                        87.5 ± 0.4  87.4 ± 0.1                        -0.1
+fine                          79.7 ± 0.2  79.9 ± 0.2                         0.1
+fine_as_coarse                88.3 ± 0.1  88.5 ± 0.2                         0.2
+ensemble of 3 seeds, coarse         88.8        88.6                        -0.1
+ensemble of 3 seeds, fine           81.0        81.8                         0.8</code></pre>
+</div>
+</div>
+<p>The test accuracy is 87.4% on the coarse labels and 79.9% on the fine labels, and the ensemble of the 3 seeds reaches 88.6% and 81.8%. Chapter 1.5’s network scored 84.9% and 75.4% (ensemble 86.2% and 77.1%), so the single model gains +2.5 points (coarse) and +4.5 (fine), and the ensemble +2.4 and +4.7. Chapter 1’s final model scored 66.9% and 54.5%. The test score is within 0.1 points of the validation score for the single models (-0.1 and +0.1) and within 0.8 for the ensemble (-0.1 and +0.8), so we see no sign that the decisions of the chapter inflated the validation numbers. The fine models, asked the 20-class question, score 88.5%, 1.1 points above the 87.4% of the models trained for it. We noticed half a point in chapter 1.5 too, and with 3 seeds we build nothing on it.</p>
+</section>
+<section id="summary" class="level2">
+<h2 class="anchored" data-anchor-id="summary">SUMMARY</h2>
+<p>The chapter trained its runs compiled on an RTX 5080. It has 47 runs in two jobs: the first 40 in 6 hours 43 minutes, then the plain twin’s 6 runs and the compiled check in 1 hour 22 minutes (a job that also re-evaluated saved runs), about 8 hours in all. The square of Part A showed degradation, and showed that shortcuts remove it. Part B kept one of two steps. The table has one row per experiment: the Part A rows are the demonstration, the Part B rows have their verdicts, and the last line is the final comparison. The figure shows each experiment’s final validation accuracy, coarse and fine in two colours, with one standard deviation as the bar. Filled means a kept step of Part B. Hollow means everything else: the dropped step, but also the Part A demonstrations, the reference and the plain twin, which are not steps of the chain. Read left to right, the square drops at plain-56 and recovers with shortcuts, and the size step is the big climb after it.</p>
+<div id="ch2-steps-table" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:38:41.575363Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:38:41.575298Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:38:41.578841Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:38:41.578616Z&quot;}}" data-execution_count="30">
+<div class="cell-output cell-output-stdout">
+<pre><code>                step       part category                   change pilot pick coarse val acc % fine val acc %  parameters (fine)  s/epoch     verdict
+0  chapter 1.5 final  reference        -    loaded from the cache          -       84.3 ± 0.2     74.4 ± 0.4            4769700     3.96   reference
+1            plain20          A  network                        -          -       72.9 ± 0.5     58.5 ± 0.2             276948     2.19        demo
+2            plain56          A  network                        -          -       40.4 ± 3.1     34.9 ± 0.2             862932     5.76        demo
+3           resnet20          A  network                        -          -       75.4 ± 0.3     60.5 ± 0.9             276948     2.33        demo
+4           resnet56          A  network                        -          -       80.2 ± 0.3     68.5 ± 0.7             862932     6.05        demo
+5      preactivation          B  network  {'preactivation': True}          -       80.4 ± 0.5     68.3 ± 0.4             862932     5.99     dropped
+6               size          B  network        {'size': (3, 64)}       3x64       86.7 ± 0.4     79.0 ± 0.2            4314660     7.35        kept
+7   final plain twin      check  network      {'residual': False}          -       85.0 ± 0.4     77.4 ± 0.4            4314660     7.00  diagnostic
+final comparison (TTA, chapter 2 final against chapter 1.5 final): coarse +2.5 points (threshold 0.7): better; fine +4.3 points (threshold 0.6): better → keep | the residual network beats our best plain network within the same cap</code></pre>
+</div>
+</div>
+<div id="cell-ch2-summary-plot" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:38:41.579460Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:38:41.579400Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:38:41.653482Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:38:41.653083Z&quot;}}" data-execution_count="31">
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><a href="02_resnet_files/figure-html/ch2-summary-plot-output-1.png" class="lightbox" data-gallery="quarto-lightbox-gallery-8"><img src="02_resnet_files/figure-html/ch2-summary-plot-output-1.png" id="ch2-summary-plot" class="img-fluid figure-img"></a></p>
+</figure>
+</div>
+</div>
+</div>
+</section>
+<section id="the-tutorial-table" class="level2">
+<h2 class="anchored" data-anchor-id="the-tutorial-table">THE TUTORIAL TABLE</h2>
+<p>The networks of the tutorial side by side. Chapters 1 and 1.5 are quoted from their notebooks, whose test numbers were measured once there; chapter 1.5’s validation numbers are measured here with the mirror trick. Chapter 2’s network is the best of the three on every accuracy column: 87.4% and 79.9% on the test set against 84.9% and 75.4% for chapter 1.5, with fewer parameters and more convolutions than chapter 1.5’s. By the final comparison it is the tutorial’s best network, and it is the one chapter 3 has to beat.</p>
+<div id="ch2-tutorial-table" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:38:41.654123Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:38:41.654061Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:38:42.114246Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:38:42.113932Z&quot;}}" data-execution_count="32">
+<div class="cell-output cell-output-stdout">
+<pre><code>                                parameters  convolutions validation coarse % validation fine % test coarse % test fine % ensemble test coarse % ensemble test fine %
+chapter 1 final (no TTA)            316420             6                67.4              53.9          66.9        54.5                      -                    -
+chapter 1.5 final (TTA)            4769700             8                85.1              75.4          84.9        75.4                   86.2                 77.1
+chapter 2 final: 02_size (TTA)     4314660            19                87.5              79.7          87.4        79.9                   88.6                 81.8
+the tutorial's best network so far (chapter 3 hook): chapter 2 final</code></pre>
+</div>
+</div>
+</section>
+<section id="the-catalog" class="level2">
+<h2 class="anchored" data-anchor-id="the-catalog">THE CATALOG</h2>
+<p>Every architecture tool we did not test, with the reason, next to the ones we did. A few lines need a word. Projection shortcuts (1x1 convolutions): He et al.&nbsp;(2016, Table 3, on ImageNet) found option B slightly better than option A and option C marginally better than B, with differences small enough that projections are not essential. With many blocks, though, 1x1 shortcuts on every unit hurt: 12.22% against 6.61% on ResNet-110 (He et al.&nbsp;2016b, Table 1). Option A also keeps a plain network and its residual twin at the same number of parameters, which Part A needed. Zero-initialized last BN of each block (Goyal et al.&nbsp;2017, section 5.1): set the scale of the last batch normalization of every residual block to 0, so that every block starts as the identity and the signal first goes along the shortcuts. It looks made for the starting state we saw in step B1, but it is an initialization tool, and chapter 1.5 left initializations alone, so we kept Glorot. Wide residual networks: Zagoruyko and Komodakis (2016) give 11.0 million parameters for WRN-16-8 and 36.5 million for WRN-28-10, over twice and over seven times our cap. They also put dropout between the two convolutions of a block, which lowered the error of WRN-28-10 by 0.11 points on CIFAR-10 and 0.4 on CIFAR-100; dropout was dropped in chapter 1.5.</p>
+<div id="ch2-catalog" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:38:42.115101Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:38:42.115037Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:38:42.118308Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:38:42.118127Z&quot;}}" data-execution_count="33">
+<div class="cell-output cell-output-stdout">
+<pre><code>                                                                         tool     category                                            what it does                      where tested                                                                                                                                                      verdict
+                                              Residual connections (option A)      network          a block learns a correction added to its input Part A, comparisons (b), (c), (d)                                                                                       demonstration, (b) better/better; (c) better/better; (d) better/better
+                                                      Depth without shortcuts      network                             20 against 56 layers, plain            Part A, comparison (a)                                                                                                                     demonstration, worse/worse (coarse/fine)
+                                                        Pre-activation blocks      network                     BN and ReLU before each convolution                                B1                                                                                                                                                      dropped
+                                                          Depth against width      network                      (blocks, base width) up to the cap                                B2                                                                                                                                       kept (pilot pick 3x64)
+                                                            Compiled training optimization                      torch.compile of the training step    all experiments of the chapter                                                                                                       a speed setting, checked once on chapter 1.5's network
+                                   Flip test-time augmentation, seed ensemble    inference average predictions of the mirror image, of the 3 seeds        final comparison, ensemble                                                                                                                            kept in chapter 1.5, applied here
+Projection shortcuts, option B (1x1 convolution only where the shape changes)      network                learned shortcut where the shape changes                        not tested He et al. 2016 (Table 3, on ImageNet): slightly better than A (24.52 against 25.03 top-1 error); option A keeps plain and residual twins at equal parameters
+           Projection shortcuts, option C (1x1 convolution on every shortcut)      network                         learned shortcut on every block                        not tested              marginally better than B on ImageNet (24.19), but 12.22% against 6.61% on ResNet-110 with 1x1 shortcuts on all units (He et al. 2016b, Table 1)
+                                Bottleneck blocks (1x1, 3x3, 1x1; ResNet-164)      network                   cheaper blocks for very deep networks                        not tested                                                                                                                                  made for very deep networks
+                            Very deep thin networks (ResNet-110, ResNet-1001)      network                             more depth at 16 base width                        not tested                                                                    slow here: twice the blocks of ResNet-56, so about twice its time per epoch (an estimate)
+                   Zero-initialized last BN of each block (Goyal et al. 2017)      network                       each block starts as the identity                        not tested                                                                                                                          an initialization tool; Glorot kept
+                    Dropout inside wide blocks (Zagoruyko and Komodakis 2016)      network                    dropout between the two convolutions                        not tested                                                                                                                           dropout was dropped in chapter 1.5
+                  Stochastic depth, squeeze-and-excitation, ResNeXt, DenseNet      network                  later refinements of the residual idea                        not tested                                                                                                                                          beyond this chapter
+                                    Bigger wide ResNets (WRN-16-8, WRN-28-10)      network                                       much wider blocks                        not tested                                                                        over the size cap: 11.0M and 36.5M parameters (Zagoruyko and Komodakis 2016, Table 5)
+                      SGD, He initialization, MixUp, EMA, dropout, the budget optimization                                     chapter 1.5's tools                      not retested                                                            they had their step in chapter 1.5: the recipe stays 1.5's so the architecture is the only change</code></pre>
+</div>
+</div>
+</section>
+<section id="what-we-learned" class="level2">
+<h2 class="anchored" data-anchor-id="what-we-learned">WHAT WE LEARNED</h2>
+<p>The chapter took us from a plain network with a generalization gap to a residual network that does better with fewer parameters: it fits its training images better and generalizes better, with the same gap. Validation, with the mirror trick, went from 85.1% and 75.4% to 87.5% and 79.7%, and the test set from 84.9% and 75.4% to 87.4% and 79.9%. 1. Depth without shortcuts hurt, here a lot. Plain-56 was 32.5 points (coarse) and 23.6 (fine) below plain-20, and worse on the training images too, so the problem is how hard the network is to train, not overfitting. Our gap is much larger than the paper’s, and we only have guesses why. 2. Shortcuts remove it. The same 56 layers with shortcuts were better by 39.8 and 33.6 points, the only pair that differs by the shortcuts alone at 56 layers, and with them depth paid: ResNet-56 beat ResNet-20 by 4.8 and 8.1. At the final size, 20 layers and width 64, the plain twin (e) says they still help, but by much less: +1.7 and +1.5 without the mirror trick. 3. A rearranged block gave nothing at 56 layers. Pre-activation was the same (+0.2 and -0.3), as the paper’s numbers suggested: its gains are at 1001 layers. We did not retest it at the final size. Its starting-loss check taught us something else: a residual network can start far above ln K. Over four seeds both ResNet-56 did in inference mode, the post-activation one in training mode too, while plain-56 started at ln K. A likely reason is that the signals add up along the shortcuts while batch normalization’s moving statistics are still untrained. Chapter 0’s rule, that far from ln K means something is wrong, needs this exception: here both residual networks trained well, so it was a property of the architecture at initialization, not a bug. 4. Within the cap, the wider shallow network won the pilot over the deeper thin one (one seed, so a hint), in line with Zagoruyko and Komodakis. The size step was the largest of Part B: +6.4 and +10.4. So depth paid with shortcuts at a fixed width (d), but inside the cap the best network we found is shallow and wide: 20 layers, 19 convolutions. 5. The residual network beats our best plain network within the same cap: +2.5 and +4.3 with the trick on validation, +2.5 and +4.5 on the test set. It costs more to train: 2.8 times as much per epoch at equal settings (7.35 s against 2.66 s, both compiled). The two networks differ in many ways, so that comparison says which is better, not that the shortcuts caused the gap. Part A’s comparison (c) is where the shortcuts speak at 56 layers, and (e) at the final size: by that reckoning they give part of the gain, roughly 1.7 of 2.4 points on the coarse labels and 1.5 of 4.5 on the fine labels, without the trick. 6. The better networks did not close the generalization gap. Measured on the training images without augmentation, chapter 1.5’s network, ours and the plain twin all sit about 10.6 points above their validation accuracy on the coarse labels and about 15 on the fine labels: ours fits its training images better and gains about as much on validation. None memorizes them (at most 97.3%). One limit to remember: each pilot is one seed, and the final recipe was tuned for a plain network in chapter 1.5, not for this one. The plain twin (e) is our only evidence about the shortcuts at the final size. It says they help there, with 3 seeds and margins twice their thresholds or more. It does not say what makes the rest of the gain: the twin differs from chapter 1.5’s network in layout, width and depth at once, and we did not separate them. Chapter 3 changes where the weights come from: pretrained ResNets, trained on ImageNet, 1.28 million images (He et al.&nbsp;2016). They are relatives of our network, not copies. ResNet-18 and 34 use two-convolution blocks like ours, but start with a 7x7 convolution of stride 2 and a max pooling instead of our 3x3 stem (Table 1 there). ResNet-50 and larger use bottleneck blocks (1x1, 3x3, 1x1) and, in the paper, projection shortcuts where the size changes (option B), and all of them see images far larger than 32x32. The question is how much that adds to our best network, 87.4% and 79.9% on the test set, which learned from CIFAR-100 alone.</p>
+<p>The numbers of this chapter are saved to small CSV files in <code>book/data/</code>, which the book pages read.</p>
+<div id="ch2-save-results" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:38:42.119072Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:38:42.119011Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:38:42.340519Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:38:42.340262Z&quot;}}" data-execution_count="34">
+<div class="cell-output cell-output-stdout">
+<pre><code>saved ['ch2_catalog.csv', 'ch2_comparisons.csv', 'ch2_final.csv', 'ch2_networks.csv', 'ch2_pilots.csv', 'ch2_speed.csv', 'ch2_starting_losses.csv']</code></pre>
+</div>
+</div>
+
+
+</section>
+</section>
+
+</main> <!-- /main -->
+<script>
+/* A labelled light / dark control. It replaces Quarto's unlabelled switch (hidden by styles.css) but uses its function
+   and its stored preference: window.quartoToggleColorScheme(). The state is read from the class of <body>. */
+(function () {
+  // the tools table sits in the page column with a little outset, not in a full-width `column-page` box: Quarto would fold
+  // the right margin (and the theme control in it) into a dropdown whenever such a box is in view
+  var table = document.getElementById("tools-table");
+  var wideBox = table && table.closest(".column-page");
+  if (wideBox) { wideBox.classList.remove("column-page"); wideBox.classList.add("table-outset"); }
+  function isDark() { return document.body.classList.contains("quarto-dark"); }
+  function option(mode, icon, word) {
+    return '<button type="button" class="theme-opt" data-mode="' + mode + '" title="Switch to ' + mode + ' theme">' +
+      '<span aria-hidden="true">' + icon + '</span> ' + word + '</button>';
+  }
+  function group(extraClass, inner) {
+    var box = document.createElement("div");
+    box.className = "theme-switch " + extraClass;
+    box.setAttribute("role", "group");
+    box.setAttribute("aria-label", "Colour theme");
+    box.innerHTML = inner;
+    return box;
+  }
+  var wide = group("theme-margin", '<span class="theme-name">Theme</span><span class="theme-options">' +
+    option("light", "\u2600", "Light") + option("dark", "\u263E", "Dark") + "</span>");
+  var bar = group("theme-bar", '<button type="button" class="theme-opt" data-mode="switch">' +
+    '<span class="theme-icon" aria-hidden="true"></span> Theme<span class="theme-state"></span></button>');
+  var margin = document.getElementById("quarto-margin-sidebar");
+  var secondary = document.querySelector(".quarto-secondary-nav .container-fluid");
+  wide.id = "theme-control";
+  if (margin) { margin.insertBefore(wide, margin.firstChild); }
+  else { wide.classList.remove("theme-margin"); wide.classList.add("theme-float"); document.body.appendChild(wide); }
+  if (secondary) {
+    var search = secondary.querySelector(".quarto-search-button");
+    secondary.insertBefore(bar, search);
+  }
+  // keyboard users: a link as the first stop of the page jumps to the control, which sits late in the page order
+  var skip = document.createElement("a");
+  skip.className = "skip-theme"; skip.href = "#theme-control"; skip.textContent = "Skip to the theme control";
+  skip.addEventListener("click", function () { var first = wide.querySelector("button"); if (first) { setTimeout(function () { first.focus(); }, 0); } });
+  document.body.insertBefore(skip, document.body.firstChild);
+  // phone: the top bar names where the page sits in a few words ("Chapter 1 \u00B7 1.3") in place of the whole breadcrumb
+  var crumbs = secondary ? secondary.querySelectorAll(".quarto-page-breadcrumbs .breadcrumb-item") : [];
+  var heading = document.querySelector("h1.title");
+  if (crumbs.length && heading) {
+    var parent = crumbs[0].textContent.trim().split(" \u00B7 ")[0];
+    var number = heading.textContent.trim().split(/\s+/)[0].replace(/[^0-9A-E.]/g, "");
+    var where = document.createElement("div");
+    where.className = "where";
+    where.textContent = crumbs.length > 1 && /^([0-9]+\.[0-9]+|[A-E])$/.test(number) ? parent + " \u00B7 " + number : parent;
+    var holder = secondary.querySelector(".quarto-page-breadcrumbs");
+    secondary.insertBefore(where, holder);
+    secondary.classList.add("has-where");
+  }
+  function refresh() {
+    var dark = isDark();
+    document.querySelectorAll(".theme-icon").forEach(function (icon) { icon.textContent = dark ? "\u263E" : "\u2600"; });
+    document.querySelectorAll(".theme-switch .theme-opt").forEach(function (button) {
+      var mode = button.dataset.mode;
+      if (mode === "switch") {
+        button.title = "Theme is " + (dark ? "dark" : "light") + ". Switch to " + (dark ? "light" : "dark") + " theme";
+        button.setAttribute("aria-pressed", dark ? "true" : "false");
+        button.querySelector(".theme-state").textContent = "\u00B7 " + (dark ? "Dark" : "Light");
+      } else {
+        var active = (mode === "dark") === dark;
+        button.setAttribute("aria-pressed", active ? "true" : "false");
+        button.title = active ? mode.charAt(0).toUpperCase() + mode.slice(1) + " theme (current)" : "Switch to " + mode + " theme";
+      }
+    });
+  }
+  document.querySelectorAll(".theme-switch .theme-opt").forEach(function (button) {
+    button.addEventListener("click", function () {
+      var mode = button.dataset.mode;
+      if (mode === "switch" || (mode === "dark") !== isDark()) { window.quartoToggleColorScheme(); }
+      refresh();
+    });
+  });
+  new MutationObserver(refresh).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+  refresh();
+})();
+</script>
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    // Ensure there is a toggle, if there isn't float one in the top right
+    if (window.document.querySelector('.quarto-color-scheme-toggle') === null) {
+      const toggle = window.document.createElement('button');
+      toggle.type = "button";
+      toggle.setAttribute("role", "switch");
+      toggle.setAttribute("aria-checked", "false");
+      toggle.classList.add('top-right');
+      toggle.classList.add('quarto-color-scheme-toggle');
+      toggle.setAttribute("aria-label", "Toggle dark mode");
+      toggle.onclick = function() { try { window.quartoToggleColorScheme(); } catch {} return false; };
+      const i = window.document.createElement("i");
+      i.classList.add('bi');
+      toggle.appendChild(i);
+      // Put the toggle in a landmark of its own, so that landmark navigation
+      // can reach it.
+      //
+      // The container is always a fresh direct child of body, and the toggle is
+      // never moved into page furniture that the theme or the author controls.
+      // The toggle is positioned against the page, so any ancestor that
+      // establishes a containing block captures it: a positioned element or a
+      // grid for position: absolute, and transform, filter, will-change or
+      // contain for position: fixed. A direct child of body has none of these
+      // to inherit, and the shift when one appears is silent and visual.
+      //
+      // ARIA says a document should have at most one banner, and axe reports a
+      // duplicate whether or not the banners carry distinct labels. So use a
+      // header when the page has no banner yet, and a named region otherwise.
+      //
+      // A header is a banner wherever it sits, unless it is inside sectioning
+      // content, so this cannot just look at the children of body: a custom
+      // page layout wraps the title block header in a plain div. An explicit
+      // role="banner" always counts.
+      const sectioning = 'article, aside, main, nav, section, [role="article"], [role="complementary"], [role="main"], [role="navigation"], [role="region"]';
+      const hasBanner = Array.from(
+        window.document.querySelectorAll('header:not([role]), [role="banner"]')
+      ).some(function(el) {
+        return el.hasAttribute("role") || el.closest(sectioning) === null;
+      });
+      const container = window.document.createElement(hasBanner ? "div" : "header");
+      if (hasBanner) {
+        container.setAttribute("role", "region");
+        container.setAttribute("aria-label", "Toggle dark mode");
+      }
+      container.classList.add('quarto-color-scheme-toggle-container');
+      container.appendChild(toggle);
+      window.document.body.appendChild(container);
+    }
+    setColorSchemeToggle(hasAlternateSentinel())
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+      window.quartoDecorateExternalLinks = function (root) {
+     var links = (root || window.document).querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+          if (!link.classList.contains('no-external-icon')) {
+          }
+        }
+      }
+      };
+      window.quartoDecorateExternalLinks(window.document);
+    // Esc closes the popup (WCAG 1.4.13) and focus leaving both trigger and
+    // popup closes it (WCAG 2.4.11); tippy handles neither for interactive popups.
+    const hideOnEscAndFocusOut = {
+      name: 'hideOnEscAndFocusOut',
+      defaultValue: true,
+      fn(instance) {
+        const dismiss = () => {
+          // A show scheduled by the trigger delay would otherwise reopen it
+          instance.clearDelayTimeouts();
+          instance.hide();
+        };
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape') {
+            return;
+          }
+          // Keep Esc from also reaching page handlers (e.g. reveal.js overview),
+          // except an open reveal.js slide menu, which Esc should close too.
+          // The menu handles keys only when its keyboard option is on.
+          const menuHandlesEsc = window.Reveal?.getPlugin?.('menu')?.isOpen() &&
+            window.Reveal.getConfig().menu?.keyboard !== false;
+          if (!menuHandlesEsc) {
+            event.stopPropagation();
+          }
+          if (instance.popper.contains(window.document.activeElement)) {
+            // Disabled while refocusing so the focus trigger does not reopen it
+            instance.disable();
+            instance.reference.focus();
+            instance.enable();
+          }
+          dismiss();
+        };
+        const onFocusOut = (event) => {
+          const target = event.relatedTarget;
+          if (target && !instance.reference.contains(target) &&
+              !instance.popper.contains(target)) {
+            dismiss();
+          }
+        };
+        // On the trigger too: a click trigger (code-annotations: select) has no
+        // blur handling. Attached for the instance's lifetime so leaving the
+        // trigger also cancels a show still pending on the trigger delay.
+        instance.reference.addEventListener('focusout', onFocusOut);
+        return {
+          onShow() {
+            window.document.addEventListener('keydown', onKeyDown, true);
+            instance.popper.addEventListener('focusout', onFocusOut);
+          },
+          onHide() {
+            window.document.removeEventListener('keydown', onKeyDown, true);
+            instance.popper.removeEventListener('focusout', onFocusOut);
+          },
+          onDestroy() {
+            instance.reference.removeEventListener('focusout', onFocusOut);
+          },
+        };
+      },
+    };
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+        plugins: [hideOnEscAndFocusOut],
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          // Each band is positioned against its own containing block, which is
+          // not the offsetParent of the lines, so place it from client rects.
+          const placeBand = (band, firstEl, lastEl, codeBlock) => {
+            const container = band.offsetParent;
+            if (container === null) {
+              return;
+            }
+            const containerRect = container.getBoundingClientRect();
+            // Reveal.js scales slides with a transform, so convert client
+            // pixels back to the CSS pixels of the container.
+            const scale = containerRect.height / container.offsetHeight || 1;
+            const firstRect = firstEl.getBoundingClientRect();
+            const lastRect = lastEl.getBoundingClientRect();
+            const top = (firstRect.top - containerRect.top) / scale - container.clientTop + container.scrollTop;
+            const height = (lastRect.bottom - firstRect.top) / scale;
+            band.style.top = top - 2 + "px";
+            band.style.height = height + 4 + "px";
+            if (codeBlock) {
+              // Without the copy button wrapper, the containing block is wider
+              // than the code block, so span the code block explicitly.
+              const blockRect = codeBlock.getBoundingClientRect();
+              band.style.left = (blockRect.left - containerRect.left) / scale - container.clientLeft + container.scrollLeft + "px";
+              band.style.width = blockRect.width / scale + "px";
+            }
+          };
+          if (lineIds.length > 0) {
+            const el = window.document.getElementById(lineIds[0]);
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const parent = el.parentElement.parentElement;
+            // cook up a div (if necessary) and position it
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            placeBand(div, el, lastEl, parent.closest("div.sourceCode") || parent);
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            placeBand(gutterDiv, el, lastEl);
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+  <script type="application/javascript">
+  window.quartoScrollableRegionsLabels = {"code":"Scrollable code","output":"Scrollable output"};
+  </script>
+<nav class="page-navigation" aria-label="Page">
+  <div class="nav-page nav-page-previous">
+      <a href="../lab/01b_training_toolkit.html" class="pagination-link" aria-label="Notebook 01b · the training toolkit (sections 1.5-1.10)">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-title">Notebook 01b · the training toolkit (sections 1.5-1.10)</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="../lab/03_fine_tuning.html" class="pagination-link" aria-label="Notebook 03 · fine-tuning a pretrained network (chapter 3)">
+        <span class="nav-page-text"><span class="chapter-title">Notebook 03 · fine-tuning a pretrained network (chapter 3)</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+<script>var lightboxQuarto = GLightbox({"closeEffect":"zoom","descPosition":"bottom","loop":false,"openEffect":"zoom","selector":".lightbox"});
+(function() {
+  let previousOnload = window.onload;
+  window.onload = () => {
+    if (previousOnload) {
+      previousOnload();
+    }
+    lightboxQuarto.on('slide_before_load', (data) => {
+      const { slideIndex, slideNode, slideConfig, player, trigger } = data;
+      const href = trigger.getAttribute('href');
+      if (href !== null) {
+        const imgEl = window.document.querySelector(`a[href="${href}"] img`);
+        if (imgEl !== null) {
+          const srcAttr = imgEl.getAttribute("src");
+          if (srcAttr && srcAttr.startsWith("data:")) {
+            slideConfig.href = srcAttr;
+          }
+        }
+      } 
+    });
+  
+    lightboxQuarto.on('slide_after_load', (data) => {
+      const { slideIndex, slideNode, slideConfig, player, trigger } = data;
+      if (window.Quarto?.typesetMath) {
+        window.Quarto.typesetMath(slideNode);
+      }
+    });
+  
+  };
+  
+})();
+          </script>
+
+
+
+
+<script src="../site_libs/quarto-html/zenscroll-min.js"></script>
+</body></html>

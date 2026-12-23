@@ -1,0 +1,1629 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.11.9">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>A · Tools at a glance – Training CNNs, one change at a time</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for citations */
+div.csl-bib-body { }
+div.csl-entry {
+  clear: both;
+}
+.hanging-indent div.csl-entry {
+  margin-left:2em;
+  text-indent:-2em;
+}
+div.csl-left-margin {
+  min-width:2em;
+  float:left;
+}
+div.csl-right-inline {
+  margin-left:2em;
+  padding-left:1em;
+}
+div.csl-indent {
+  margin-left: 2em;
+}</style>
+
+
+<script src="https://cdn.jsdelivr.net/npm/jquery@3.5.1/dist/jquery.min.js" integrity="sha384-ZvpUoO/+PpLXR1lu4jmpXWu80pZlYUAfxl5NsBMWOEPSjUn/6Z/hRTt8+pR6L4N2" crossorigin="anonymous"></script><script src="../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../">
+<link href="../book/glossary.html" rel="next">
+<link href="../book/c3-3-weights.html" rel="prev">
+<script src="../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
+<script src="../site_libs/quarto-html/popper.min.js"></script>
+<script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-dark-447e42e69aaa9833c0ba1b986f430b20.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<script src="../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../site_libs/bootstrap/bootstrap-273c79046ea87ce8ac74df161b6f460f.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-dark-4d3a079ed99a2a97b665afb8ee31ab9a.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<style>html{ scroll-behavior: smooth; }</style>
+<script src="https://cdn.jsdelivr.net/npm/requirejs@2.3.6/require.min.js" integrity="sha384-c9c+LnTbwQ3aujuU7ULEPVvgLs+Fn6fJUvIGTsuu1ZcCf11fiEubah0ttpca4ntM sha384-6V1/AdqZRWk1KAlWbKBlGhN7VG4iE/yAZcO6NZPMF8od0vukrvr0tg4qY6NSrItx" crossorigin="anonymous"></script>
+
+<script type="application/javascript">define('jquery', [],function() {return window.jQuery;})</script>
+<meta name="color-scheme" content="light">
+<meta name="claude:search" content="A beginner's illustrated tutorial book on training convolutional neural networks (CNNs) to classify small colour images, CIFAR-100. Each idea is explained with a diagram of the network and a learning curve, followed by the measured result; closed boxes hold the details, code and paper links. Looks like an online textbook with a sidebar, chapters and collapsible sections.">
+
+
+<link rel="stylesheet" href="../book/styles.css">
+</head>
+
+<body class="nav-sidebar floating quarto-dark"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a><script id="quarto-html-before-body" type="application/javascript">
+    const toggleBodyColorMode = (bsSheetEl) => {
+      const mode = bsSheetEl.getAttribute("data-mode");
+      const bodyEl = window.document.querySelector("body");
+      if (mode === "dark") {
+        bodyEl.classList.add("quarto-dark");
+        bodyEl.classList.remove("quarto-light");
+      } else {
+        bodyEl.classList.add("quarto-light");
+        bodyEl.classList.remove("quarto-dark");
+      }
+    }
+    const toggleBodyColorPrimary = () => {
+      const bsSheetEl = window.document.querySelector("link#quarto-bootstrap:not([rel=disabled-stylesheet])");
+      if (bsSheetEl) {
+        toggleBodyColorMode(bsSheetEl);
+      }
+    }
+    const setColorSchemeToggle = (alternate) => {
+      const toggles = window.document.querySelectorAll('.quarto-color-scheme-toggle');
+      for (let i=0; i < toggles.length; i++) {
+        const toggle = toggles[i];
+        if (toggle) {
+          toggle.setAttribute("aria-checked", alternate ? "true" : "false");
+          if (alternate) {
+            toggle.classList.add("alternate");
+          } else {
+            toggle.classList.remove("alternate");
+          }
+        }
+      }
+    };
+    const toggleColorMode = (alternate) => {
+      // Switch the stylesheets
+      const primaryStylesheets = window.document.querySelectorAll('link.quarto-color-scheme:not(.quarto-color-alternate)');
+      const alternateStylesheets = window.document.querySelectorAll('link.quarto-color-scheme.quarto-color-alternate');
+      manageTransitions('#quarto-margin-sidebar .nav-link', false);
+      if (alternate) {
+        // note: dark is layered on light, we don't disable primary!
+        enableStylesheet(alternateStylesheets);
+        for (const sheetNode of alternateStylesheets) {
+          if (sheetNode.id === "quarto-bootstrap") {
+            toggleBodyColorMode(sheetNode);
+          }
+        }
+      } else {
+        disableStylesheet(alternateStylesheets);
+        enableStylesheet(primaryStylesheets)
+        toggleBodyColorPrimary();
+      }
+      manageTransitions('#quarto-margin-sidebar .nav-link', true);
+      // Switch the toggles
+      setColorSchemeToggle(alternate)
+    }
+    // Hack to workaround the fact that safari doesn't
+    // properly recolor the scrollbar when toggling (#1455).
+    // Not run on load: stylesheets are set before first paint there, and
+    // scrolling would undo the scroll to a URL fragment (#14973).
+    // The one pixel nudge keeps the reader where they were.
+    const refreshSafariScrollbar = () => {
+      if (navigator.userAgent.indexOf('Safari') > 0 && navigator.userAgent.indexOf('Chrome') == -1) {
+        manageTransitions("body", false);
+        const scrollY = window.scrollY;
+        window.scrollTo(0, scrollY > 0 ? scrollY - 1 : 1);
+        setTimeout(() => {
+          window.scrollTo(0, scrollY);
+          manageTransitions("body", true);
+        }, 40);
+      }
+    }
+    const disableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        stylesheet.rel = 'disabled-stylesheet';
+      }
+    }
+    const enableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        if(stylesheet.rel !== 'stylesheet') { // for Chrome, which will still FOUC without this check
+          stylesheet.rel = 'stylesheet';
+        }
+      }
+    }
+    const manageTransitions = (selector, allowTransitions) => {
+      const els = window.document.querySelectorAll(selector);
+      for (let i=0; i < els.length; i++) {
+        const el = els[i];
+        if (allowTransitions) {
+          el.classList.remove('notransition');
+        } else {
+          el.classList.add('notransition');
+        }
+      }
+    }
+    const isFileUrl = () => {
+      return window.location.protocol === 'file:';
+    }
+    const hasAlternateSentinel = () => {
+      let styleSentinel = getColorSchemeSentinel();
+      if (styleSentinel !== null) {
+        return styleSentinel === "alternate";
+      } else {
+        return false;
+      }
+    }
+    const setStyleSentinel = (alternate) => {
+      const value = alternate ? "alternate" : "default";
+      if (!isFileUrl()) {
+        window.localStorage.setItem("quarto-color-scheme", value);
+      } else {
+        localAlternateSentinel = value;
+      }
+    }
+    const getColorSchemeSentinel = () => {
+      if (!isFileUrl()) {
+        const storageValue = window.localStorage.getItem("quarto-color-scheme");
+        return storageValue != null ? storageValue : localAlternateSentinel;
+      } else {
+        return localAlternateSentinel;
+      }
+    }
+    const toggleGiscusIfUsed = (isAlternate, darkModeDefault) => {
+      const baseTheme = document.querySelector('#giscus-base-theme')?.value ?? 'light';
+      const alternateTheme = document.querySelector('#giscus-alt-theme')?.value ?? 'dark';
+      let newTheme = '';
+      if(authorPrefersDark) {
+        newTheme = isAlternate ? baseTheme : alternateTheme;
+      } else {
+        newTheme = isAlternate ? alternateTheme : baseTheme;
+      }
+      const changeGiscusTheme = () => {
+        // From: https://github.com/giscus/giscus/issues/336
+        const sendMessage = (message) => {
+          const iframe = document.querySelector('iframe.giscus-frame');
+          if (!iframe) return;
+          iframe.contentWindow.postMessage({ giscus: message }, 'https://giscus.app');
+        }
+        sendMessage({
+          setConfig: {
+            theme: newTheme
+          }
+        });
+      }
+      const isGiscussLoaded = window.document.querySelector('iframe.giscus-frame') !== null;
+      if (isGiscussLoaded) {
+        changeGiscusTheme();
+      }
+    };
+    const authorPrefersDark = true;
+    const darkModeDefault = authorPrefersDark;
+    let localAlternateSentinel = darkModeDefault ? 'alternate' : 'default';
+    // Dark / light mode switch
+    window.quartoToggleColorScheme = () => {
+      // Read the current dark / light value
+      let toAlternate = !hasAlternateSentinel();
+      toggleColorMode(toAlternate);
+      refreshSafariScrollbar();
+      setStyleSentinel(toAlternate);
+      toggleGiscusIfUsed(toAlternate, darkModeDefault);
+      window.dispatchEvent(new Event('resize'));
+    };
+    // Switch to dark mode if need be
+    if (hasAlternateSentinel()) {
+      toggleColorMode(true);
+    } else {
+      toggleColorMode(false);
+    }
+  </script>
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav" aria-label="Toolbar">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../book/appendix-tools.html">Appendices</a></li><li class="breadcrumb-item"><a href="../book/appendix-tools.html">A · Tools at a glance</a></li></ol></nav>
+        <a class="flex-grow-1" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto" aria-label="Site">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="../">Training CNNs, one change at a time</a> 
+        <div class="sidebar-tools-main">
+  <button type="button" role="switch" aria-checked="false" class="quarto-color-scheme-toggle quarto-navigation-tool  px-1" onclick="window.quartoToggleColorScheme(); return false;" title="Toggle dark mode" aria-label="Toggle dark mode"><i class="bi"></i></button>
+</div>
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../index.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">Home</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a href="../book/c0.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text" id="quarto-sidebar-section-1-label">Chapter 0 · Before the first network</span></a>
+            <button type="button" class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="false" aria-label="Toggle section: Chapter 0 · Before the first network">
+              <i class="bi bi-chevron-right ms-2" aria-hidden="true"></i>
+            </button> 
+      </div>
+      <ul id="quarto-sidebar-section-1" aria-labelledby="quarto-sidebar-section-1-label" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c0-1-learning.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">0.1 How a network learns</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c0-2-cnn.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">0.2 How a CNN sees</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c0-3-data.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">0.3 The data and its preparation</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c0-4-rule.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">0.4 How a change is judged</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a href="../book/c1.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text" id="quarto-sidebar-section-2-label">Chapter 1 · A CNN from scratch</span></a>
+            <button type="button" class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="false" aria-label="Toggle section: Chapter 1 · A CNN from scratch">
+              <i class="bi bi-chevron-right ms-2" aria-hidden="true"></i>
+            </button> 
+      </div>
+      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c1-1-first.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">1.1 The first network</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c1-2-learning.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">1.2 Learning faster?</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c1-3-bigger.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">1.3 A bigger network and augmentation</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c1-4-finish.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">1.4 Finishing the first network</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c1-5-start.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">1.5 Starting again, better</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c1-6-budget.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">1.6 Longer, scheduled, bigger</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c1-7-weights.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">1.7 Weights, optimizer and dropout</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c1-8-data.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">1.8 Changing the data</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c1-9-after.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">1.9 After training</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c1-10-review.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">1.10 Chapter 1 in review</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a href="../book/c2.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text" id="quarto-sidebar-section-3-label">Chapter 2 · Residual networks</span></a>
+            <button type="button" class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="false" aria-label="Toggle section: Chapter 2 · Residual networks">
+              <i class="bi bi-chevron-right ms-2" aria-hidden="true"></i>
+            </button> 
+      </div>
+      <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c2-1-depth.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">2.1 Why depth fails, and the shortcut</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c2-2-build.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">2.2 Building the final network</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c2-3-compare.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">2.3 The comparison</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a href="../book/c3.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text" id="quarto-sidebar-section-4-label">Chapter 3 · Fine-tuning a pretrained network</span></a>
+            <button type="button" class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" aria-controls="quarto-sidebar-section-4" aria-expanded="false" aria-label="Toggle section: Chapter 3 · Fine-tuning a pretrained network">
+              <i class="bi bi-chevron-right ms-2" aria-hidden="true"></i>
+            </button> 
+      </div>
+      <ul id="quarto-sidebar-section-4" aria-labelledby="quarto-sidebar-section-4-label" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c3-1-borrowed.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">3.1 Borrowed weights</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c3-2-fine-tuning.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">3.2 Fine-tuning</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/c3-3-weights.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">3.3 Is it the weights?</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" aria-controls="quarto-sidebar-section-5" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-5-label">Appendices</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-5" aria-labelledby="quarto-sidebar-section-5-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/appendix-tools.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text">A · Tools at a glance</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/glossary.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">B · Glossary</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/running.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">C · Running the code</span></a>
+  </div>
+</li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" aria-controls="quarto-sidebar-section-6" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-6-label">D · Lab notebooks</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-6" aria-labelledby="quarto-sidebar-section-6-label" class="collapse list-unstyled sidebar-section depth2 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../lab/00_data.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">Notebook 00 · data and tools (chapter 0)</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../lab/01_cnn_from_scratch.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">Notebook 01 · a CNN from scratch (sections 1.1-1.4)</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../lab/01b_training_toolkit.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">Notebook 01b · the training toolkit (sections 1.5-1.10)</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../lab/02_resnet.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">Notebook 02 · residual networks (chapter 2)</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../lab/03_fine_tuning.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">Notebook 03 · fine-tuning a pretrained network (chapter 3)</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../book/references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">E · References</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" aria-labelledby="toc-title" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#how-to-read" id="toc-how-to-read" class="nav-link active" data-scroll-target="#how-to-read">How to read the labels</a></li>
+  <li><a href="#table" id="toc-table" class="nav-link" data-scroll-target="#table">All tested tools</a>
+  <ul class="collapse">
+  <li><a href="#reading-the-table" id="toc-reading-the-table" class="nav-link" data-scroll-target="#reading-the-table">Reading the table</a></li>
+  </ul></li>
+  <li><a href="#other-tools" id="toc-other-tools" class="nav-link" data-scroll-target="#other-tools">Other tools worth knowing</a>
+  <ul class="collapse">
+  <li><a href="#other-restarts" id="toc-other-restarts" class="nav-link" data-scroll-target="#other-restarts">Warm restarts of the learning rate</a></li>
+  <li><a href="#other-stochastic-depth" id="toc-other-stochastic-depth" class="nav-link" data-scroll-target="#other-stochastic-depth">Stochastic depth</a></li>
+  <li><a href="#other-se" id="toc-other-se" class="nav-link" data-scroll-target="#other-se">Squeeze-and-excitation</a></li>
+  <li><a href="#other-depthwise" id="toc-other-depthwise" class="nav-link" data-scroll-target="#other-depthwise">Depthwise separable convolutions</a></li>
+  <li><a href="#other-mixed-precision" id="toc-other-mixed-precision" class="nav-link" data-scroll-target="#other-mixed-precision">Mixed-precision training</a></li>
+  <li><a href="#other-clipping" id="toc-other-clipping" class="nav-link" data-scroll-target="#other-clipping">Gradient clipping</a></li>
+  <li><a href="#other-swa" id="toc-other-swa" class="nav-link" data-scroll-target="#other-swa">Stochastic weight averaging</a></li>
+  <li><a href="#other-distillation" id="toc-other-distillation" class="nav-link" data-scroll-target="#other-distillation">Knowledge distillation</a></li>
+  <li><a href="#other-gradual" id="toc-other-gradual" class="nav-link" data-scroll-target="#other-gradual">Gradual unfreezing and a rate for each layer</a></li>
+  <li><a href="#other-backbones" id="toc-other-backbones" class="nav-link" data-scroll-target="#other-backbones">Other backbones and other sources of weights</a></li>
+  <li><a href="#other-224" id="toc-other-224" class="nav-link" data-scroll-target="#other-224">Larger images for the borrowed network</a></li>
+  </ul></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content page-columns page-full" id="quarto-document-content" tabindex="-1">
+
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../book/appendix-tools.html">Appendices</a></li><li class="breadcrumb-item"><a href="../book/appendix-tools.html">A · Tools at a glance</a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title">A · Tools at a glance</h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<div class="page-meta">
+<p>Appendix A · a lookup page, to be read in any order · about 9 minutes</p>
+</div>
+<p>Every tool tested with the rule in the book (chapters 1 to 3) is listed here once, with its result in each pass where it was tested, so a tool can be found again without searching the chapters. A second list names a few well-known tools that were <strong>not</strong> tested, with a short explanation of each.</p>
+<section id="how-to-read" class="level2">
+<h2 class="anchored" data-anchor-id="how-to-read">How to read the labels</h2>
+<ul>
+<li><span class="verdict verdict-used">Used</span> means the change improved the result by more than the run-to-run noise on at least one label set and hurt on none, so it is used in the example from there on.</li>
+<li><span class="verdict verdict-notused">Not used here</span> means the change did <strong>not improve the result</strong> of this example. It does not mean that the tool is bad or that it does not work: it says that in this network, with this budget, three seeds could not tell it apart from noise, or showed it to be worse. The tool is still one to consider in another setting.</li>
+<li><span class="verdict verdict-nottested">Not tested</span> means that the tool is described but was never run in the book.</li>
+<li><span class="verdict verdict-start">Extra</span> marks a result that is reported but not decided by the rule, because the rule does not apply to it. A blue <strong>Comparison</strong> label is the same for a result that only compares two things, such as the control from random weights of chapter 3.</li>
+</ul>
+<p>The rule behind Used and Not used here is explained in <a href="../book/c0-4-rule.html#rule">section 0.4</a>. The same tool can have different results in the first and the second pass of chapter 1, because it is judged against a different starting network each time.</p>
+</section>
+<section id="table" class="level2 page-columns page-full">
+<h2 class="anchored" data-anchor-id="table">All tested tools</h2>
+<p>Each label in the table links to the section where the tool is tested; a dash means that the tool was not tested in that column. The last column gives what published papers usually find, with a link to each paper. The legend of the columns is below the table.</p>
+<div class="column-page">
+<div id="6d2d0f65" class="cell" data-execution_count="2">
+<div class="cell-output cell-output-display">
+<table id="tools-table" class="table table-sm caption-top table-striped small">
+<colgroup>
+<col style="width: 19%">
+<col style="width: 9%">
+<col style="width: 9%">
+<col style="width: 9%">
+<col style="width: 9%">
+<col style="width: 9%">
+<col style="width: 36%">
+</colgroup>
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th">Tool</th>
+<th data-quarto-table-cell-role="th">First pass<br>
+<span class="small">1.1–1.4</span></th>
+<th data-quarto-table-cell-role="th">Second pass<br>
+<span class="small">1.5–1.10</span></th>
+<th data-quarto-table-cell-role="th">Chapter 2</th>
+<th data-quarto-table-cell-role="th">Chapter 3</th>
+<th data-quarto-table-cell-role="th">Final</th>
+<th data-quarto-table-cell-role="th">What the literature usually finds</th>
+</tr>
+</thead>
+<tbody>
+<tr class="group-row odd">
+<th colspan="7" data-quarto-table-cell-role="th">The network</th>
+</tr>
+<tr class="even">
+<td><strong>Depth and width</strong><br>
+<span class="small">more blocks, then more filters per block</span></td>
+<td class="verdict-cell"><a href="../book/c1-1-first.html#step-depth" style="text-decoration:none"><span class="verdict verdict-used">Used</span></a></td>
+<td class="verdict-cell"><a href="../book/c1-6-budget.html#step-size" style="text-decoration:none"><span class="verdict verdict-used">Used</span></a></td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell"><span class="verdict verdict-used">Used</span></td>
+<td>Adding 3 x 3 convolution layers improved ImageNet accuracy up to 16 to 19 layers (<a href="https://arxiv.org/abs/1409.1556">Simonyan and Zisserman 2015</a>); wide, shallower residual networks beat very deep thin ones (<a href="https://arxiv.org/abs/1605.07146">Zagoruyko and Komodakis 2016</a>).</td>
+</tr>
+<tr class="odd">
+<td><strong>Global average pooling</strong><br>
+<span class="small">averages each feature map before the dense layer</span></td>
+<td class="verdict-cell"><a href="../book/c1-1-first.html#step-gap" style="text-decoration:none"><span class="verdict verdict-used">Used</span></a></td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell"><span class="verdict verdict-used">Used</span></td>
+<td>Replaces the dense layers of the head and is reported to overfit less (<a href="https://arxiv.org/abs/1312.4400">Lin et al. 2014</a>).</td>
+</tr>
+<tr class="even">
+<td><strong>Two convolutions per block</strong><br>
+<span class="small">two small convolutions in a row before each pooling</span></td>
+<td class="verdict-cell"><a href="../book/c1-3-bigger.html#step-double-conv" style="text-decoration:none"><span class="verdict verdict-used">Used</span></a></td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell"><span class="verdict verdict-used">Used</span></td>
+<td>A deep stack of small filters beat a shallower network with larger filters (<a href="https://arxiv.org/abs/1409.1556">Simonyan and Zisserman 2015</a>).</td>
+</tr>
+<tr class="odd">
+<td><strong>Batch normalization</strong><br>
+<span class="small">rescales the values inside the network during training</span></td>
+<td class="verdict-cell"><a href="../book/c1-2-learning.html#step-batch-norm" style="text-decoration:none"><span class="verdict verdict-notused">Not used here</span></a></td>
+<td class="verdict-cell"><a href="../book/c1-5-start.html#step-batch-norm" style="text-decoration:none"><span class="verdict verdict-used">Used</span></a></td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell"><span class="verdict verdict-used">Used</span></td>
+<td>Allows much higher learning rates and in some cases removes the need for dropout (<a href="https://arxiv.org/abs/1502.03167">Ioffe and Szegedy 2015</a>).</td>
+</tr>
+<tr class="even">
+<td><strong>Dropout</strong><br>
+<span class="small">switches off random units while training</span></td>
+<td class="verdict-cell"><a href="../book/c1-4-finish.html#step-dropout" style="text-decoration:none"><span class="verdict verdict-notused">Not used here</span></a></td>
+<td class="verdict-cell"><a href="../book/c1-7-weights.html#step-dropout" style="text-decoration:none"><span class="verdict verdict-notused">Not used here</span></a></td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell"><span class="verdict verdict-notused">Not used here</span></td>
+<td>Reduces overfitting in dense layers (<a href="https://jmlr.org/papers/v15/srivastava14a.html">Srivastava et al. 2014</a>), is weaker in convolution layers (<a href="https://arxiv.org/abs/1708.04552">DeVries and Taylor 2017</a>), and batch normalization can make it unnecessary (<a href="https://arxiv.org/abs/1502.03167">Ioffe and Szegedy 2015</a>).</td>
+</tr>
+<tr class="odd">
+<td><strong>He initialization</strong><br>
+<span class="small">scales the starting weights for ReLU</span></td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell"><a href="../book/c1-5-start.html#step-he-init" style="text-decoration:none"><span class="verdict verdict-notused">Not used here</span></a></td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell"><span class="verdict verdict-notused">Not used here</span></td>
+<td>Needed to train very deep ReLU networks (30 layers) where Xavier initialization stalls, with no clear accuracy gain for moderately deep ones (<a href="https://arxiv.org/abs/1502.01852">He et al. 2015</a>).</td>
+</tr>
+<tr class="even">
+<td><strong>Residual connections</strong><br>
+<span class="small">each block learns a correction that is added to its input</span></td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell"><a href="../book/c2-1-depth.html#step-shortcuts" style="text-decoration:none"><span class="verdict verdict-start">Demo</span></a></td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell"><span class="verdict verdict-start">Demo</span></td>
+<td>Made networks of up to 152 layers trainable and more accurate with depth (<a href="https://arxiv.org/abs/1512.03385">He et al. 2016</a>).</td>
+</tr>
+<tr class="odd">
+<td><strong>Pre-activation blocks</strong><br>
+<span class="small">batch normalization and ReLU come before each convolution</span></td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell"><a href="../book/c2-2-build.html#step-preactivation" style="text-decoration:none"><span class="verdict verdict-notused">Not used here</span></a></td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell"><span class="verdict verdict-notused">Not used here</span></td>
+<td>Reported to ease training and improve generalization, shown with a 1001-layer network on CIFAR (<a href="https://arxiv.org/abs/1603.05027">He et al. 2016</a>).</td>
+</tr>
+<tr class="even">
+<td><strong>Depth against width (residual)</strong><br>
+<span class="small">how a fixed size budget is split between blocks and filters</span></td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell"><a href="../book/c2-2-build.html#step-deeper-wider" style="text-decoration:none"><span class="verdict verdict-used">Used</span></a></td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell"><span class="verdict verdict-used">Used</span></td>
+<td>Wide, shallow residual networks were reported to beat thin, very deep ones (<a href="https://arxiv.org/abs/1605.07146">Zagoruyko and Komodakis 2016</a>).</td>
+</tr>
+<tr class="group-row odd">
+<th colspan="7" data-quarto-table-cell-role="th">Optimization and loss</th>
+</tr>
+<tr class="even">
+<td><strong>Learning rate</strong><br>
+<span class="small">the size of each update step</span></td>
+<td class="verdict-cell"><a href="../book/c1-2-learning.html#step-learning-rate" style="text-decoration:none"><span class="verdict verdict-notused">Not used here</span></a></td>
+<td class="verdict-cell"><a href="../book/c1-5-start.html#step-learning-rate" style="text-decoration:none"><span class="verdict verdict-used">Used</span></a></td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell"><span class="verdict verdict-used">Used</span></td>
+<td>Adam's authors suggest 0.001 as a default (<a href="https://arxiv.org/abs/1412.6980">Kingma and Ba 2015</a>); for SGD with large batches, the rate was scaled with the batch size and started with a gradual warmup (<a href="https://arxiv.org/abs/1706.02677">Goyal et al. 2017</a>).</td>
+</tr>
+<tr class="odd">
+<td><strong>Cosine schedule (with warmup)</strong><br>
+<span class="small">lowers the learning rate along the run, after a gentle start</span></td>
+<td class="verdict-cell"><a href="../book/c1-2-learning.html#step-cosine" style="text-decoration:none"><span class="verdict verdict-notused">Not used here</span></a></td>
+<td class="verdict-cell"><a href="../book/c1-6-budget.html#step-schedule" style="text-decoration:none"><span class="verdict verdict-used">Used</span></a></td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell"><span class="verdict verdict-used">Used</span></td>
+<td>Cosine annealing with restarts gave strong CIFAR results (<a href="https://arxiv.org/abs/1608.03983">Loshchilov and Hutter 2017</a>); a short warmup is recommended when the steps are large (<a href="https://arxiv.org/abs/1706.02677">Goyal et al. 2017</a>).</td>
+</tr>
+<tr class="even">
+<td><strong>Weight decay</strong><br>
+<span class="small">pulls the weights gently towards zero at every update</span></td>
+<td class="verdict-cell"><a href="../book/c1-4-finish.html#step-weight-decay" style="text-decoration:none"><span class="verdict verdict-notused">Not used here</span></a></td>
+<td class="verdict-cell"><a href="../book/c1-7-weights.html#step-weight-decay" style="text-decoration:none"><span class="verdict verdict-used">Used</span></a></td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell"><span class="verdict verdict-used">Used</span></td>
+<td>With Adam, an L2 penalty and weight decay differ; decoupling them improved Adam's generalization (<a href="https://arxiv.org/abs/1711.05101">Loshchilov and Hutter 2019</a>).</td>
+</tr>
+<tr class="odd">
+<td><strong>SGD with Nesterov momentum</strong><br>
+<span class="small">another optimizer, in place of Adam</span></td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell"><a href="../book/c1-7-weights.html#step-optimizer" style="text-decoration:none"><span class="verdict verdict-notused">Not used here</span></a></td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell"><span class="verdict verdict-notused">Not used here</span></td>
+<td>Adaptive optimizers such as Adam often generalize worse than SGD on the networks tested (<a href="https://arxiv.org/abs/1705.08292">Wilson et al. 2017</a>).</td>
+</tr>
+<tr class="even">
+<td><strong>Number of epochs</strong><br>
+<span class="small">how long the training runs</span></td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell"><a href="../book/c1-6-budget.html#step-epochs" style="text-decoration:none"><span class="verdict verdict-start">Protocol</span></a></td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell"><span class="verdict verdict-start">Protocol</span></td>
+<td>A setting, not a method; strong regularizers are reported to need longer training (<a href="https://arxiv.org/abs/1905.04899">Yun et al. 2019</a>; <a href="https://arxiv.org/abs/1710.09412">Zhang et al. 2018</a>).</td>
+</tr>
+<tr class="odd">
+<td><strong>Label smoothing</strong><br>
+<span class="small">softens the target the loss asks for</span></td>
+<td class="verdict-cell"><a href="../book/c1-4-finish.html#step-label-smoothing" style="text-decoration:none"><span class="verdict verdict-used">Used</span></a></td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell"><span class="verdict verdict-used">Used</span></td>
+<td>Reported to improve generalization and calibration (<a href="https://arxiv.org/abs/1906.02629">Müller et al. 2019</a>).</td>
+</tr>
+<tr class="group-row even">
+<th colspan="7" data-quarto-table-cell-role="th">The data</th>
+</tr>
+<tr class="odd">
+<td><strong>Crop and flip augmentation</strong><br>
+<span class="small">random shifts and mirror images of the training images</span></td>
+<td class="verdict-cell"><a href="../book/c1-3-bigger.html#step-augmentation" style="text-decoration:none"><span class="verdict verdict-used">Used</span></a></td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell"><span class="verdict verdict-used">Used</span></td>
+<td>The standard CIFAR recipe: pad by four pixels, crop at random, mirror (<a href="https://arxiv.org/abs/1708.04552">DeVries and Taylor 2017</a>).</td>
+</tr>
+<tr class="even">
+<td><strong>Cutout</strong><br>
+<span class="small">erases a random square of each training image</span></td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell"><a href="../book/c1-8-data.html#step-cutout" style="text-decoration:none"><span class="verdict verdict-used">Used</span></a></td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell"><span class="verdict verdict-used">Used</span></td>
+<td>Lowered the CIFAR-100 test error of ResNet-18 and WRN-28-10 (<a href="https://arxiv.org/abs/1708.04552">DeVries and Taylor 2017</a>).</td>
+</tr>
+<tr class="odd">
+<td><strong>TrivialAugment</strong><br>
+<span class="small">one random image operation per image, random strength</span></td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell"><a href="../book/c1-8-data.html#step-trivial-augment" style="text-decoration:none"><span class="verdict verdict-used">Used</span></a></td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell"><span class="verdict verdict-used">Used</span></td>
+<td>Matched or beat AutoAugment and RandAugment on CIFAR-100, without any search (<a href="https://arxiv.org/abs/2103.10158">Müller and Hutter 2021</a>).</td>
+</tr>
+<tr class="even">
+<td><strong>MixUp</strong><br>
+<span class="small">blends pairs of images and their labels</span></td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell"><a href="../book/c1-8-data.html#step-mixing" style="text-decoration:none"><span class="verdict verdict-notused">Not used here</span></a></td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell"><span class="verdict verdict-notused">Not used here</span></td>
+<td>Improved CIFAR-100 results over 200 to 300 epochs, gaining more with larger models and longer training; too strong a mix underfits (<a href="https://arxiv.org/abs/1710.09412">Zhang et al. 2018</a>; <a href="https://arxiv.org/abs/1905.04899">Yun et al. 2019</a>).</td>
+</tr>
+<tr class="group-row odd">
+<th colspan="7" data-quarto-table-cell-role="th">Transfer learning (chapter 3)</th>
+</tr>
+<tr class="even">
+<td><strong>Frozen backbone, new head</strong><br>
+<span class="small">borrowed weights stay fixed, only a new last layer trains</span></td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell"><a href="../book/c3-1-borrowed.html#step-frozen-head" style="text-decoration:none"><span class="verdict verdict-start">Extra</span></a></td>
+<td class="verdict-cell"><a href="../book/c3-1-borrowed.html#step-frozen-head" style="text-decoration:none"><span class="verdict verdict-start">Extra</span></a></td>
+<td>Features of a network trained on one dataset transfer to another, more so from the early layers than the late ones, and better than random features (<a href="https://arxiv.org/abs/1411.1792">Yosinski et al. 2014</a>).</td>
+</tr>
+<tr class="odd">
+<td><strong>Fine-tuning the whole network</strong><br>
+<span class="small">every layer trains from the borrowed weights, at a small rate</span></td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell"><a href="../book/c3-2-fine-tuning.html#step-unfrozen" style="text-decoration:none"><span class="verdict verdict-used">Used</span></a></td>
+<td class="verdict-cell"><a href="../book/c3-2-fine-tuning.html#step-unfrozen" style="text-decoration:none"><span class="verdict verdict-used">Used</span></a></td>
+<td>Initializing with transferred features gave a boost to generalization that lingers even after long fine-tuning (<a href="https://arxiv.org/abs/1411.1792">Yosinski et al. 2014</a>); staged unfreezing and a rate for each layer were proposed for language models (<a href="https://arxiv.org/abs/1801.06146">Howard and Ruder 2018</a>).</td>
+</tr>
+<tr class="even">
+<td><strong>Batch normalization with batch statistics</strong><br>
+<span class="small">the borrowed backbone uses and updates the statistics of each batch</span></td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell"><a href="../book/c3-2-fine-tuning.html#step-batch-norm-training" style="text-decoration:none"><span class="verdict verdict-notused">Not used here</span></a></td>
+<td class="verdict-cell"><a href="../book/c3-2-fine-tuning.html#step-batch-norm-training" style="text-decoration:none"><span class="verdict verdict-notused">Not used here</span></a></td>
+<td>A batch normalization layer uses the statistics of the batch while training and stored statistics when the network is used (<a href="https://arxiv.org/abs/1502.03167">Ioffe and Szegedy 2015</a>).</td>
+</tr>
+<tr class="odd">
+<td><strong>Faster head (two learning rates)</strong><br>
+<span class="small">the new layer learns 10 times faster than the backbone</span></td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell"><a href="../book/c3-2-fine-tuning.html#step-two-speeds" style="text-decoration:none"><span class="verdict verdict-used">Used</span></a></td>
+<td class="verdict-cell"><a href="../book/c3-2-fine-tuning.html#step-two-speeds" style="text-decoration:none"><span class="verdict verdict-used">Used</span></a></td>
+<td>Discriminative fine-tuning gives each layer its own learning rate (<a href="https://arxiv.org/abs/1801.06146">Howard and Ruder 2018</a>).</td>
+</tr>
+<tr class="even">
+<td><strong>Borrowed weights (the control)</strong><br>
+<span class="small">the same network from random weights, to see what the weights add</span></td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell"><a href="../book/c3-3-weights.html#step-scratch" style="text-decoration:none"><span class="verdict verdict-start">Comparison</span></a></td>
+<td class="verdict-cell"><a href="../book/c3-3-weights.html#step-scratch" style="text-decoration:none"><span class="verdict verdict-start">Comparison</span></a></td>
+<td>Transferring features, even from a distant task, was better than random weights (<a href="https://arxiv.org/abs/1411.1792">Yosinski et al. 2014</a>).</td>
+</tr>
+<tr class="group-row odd">
+<th colspan="7" data-quarto-table-cell-role="th">Prediction</th>
+</tr>
+<tr class="even">
+<td><strong>Average of the weights (EMA)</strong><br>
+<span class="small">evaluates a running average of the weights</span></td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell"><a href="../book/c1-9-after.html#step-ema" style="text-decoration:none"><span class="verdict verdict-notused">Not used here</span></a></td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell"><span class="verdict verdict-notused">Not used here</span></td>
+<td>A decaying average of the weights performed comparably to ordinary SGD at convergence (<a href="https://arxiv.org/abs/1803.05407">Izmailov et al. 2018</a>).</td>
+</tr>
+<tr class="odd">
+<td><strong>Test-time augmentation</strong><br>
+<span class="small">averages the predictions for an image and its mirror image</span></td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell"><a href="../book/c1-9-after.html#step-tta" style="text-decoration:none"><span class="verdict verdict-used">Used</span></a></td>
+<td class="verdict-cell">applied</td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell"><span class="verdict verdict-used">Used</span></td>
+<td>Averaging the predictions for an image and its mirror image was part of the VGG evaluation (<a href="https://arxiv.org/abs/1409.1556">Simonyan and Zisserman 2015</a>).</td>
+</tr>
+<tr class="even">
+<td><strong>Ensemble of the seeds</strong><br>
+<span class="small">averages the predictions of several trained networks</span></td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell"><a href="../book/c1-9-after.html#step-ensemble" style="text-decoration:none"><span class="verdict verdict-start">Extra</span></a></td>
+<td class="verdict-cell">applied</td>
+<td class="verdict-cell">–</td>
+<td class="verdict-cell"><span class="verdict verdict-start">Extra</span></td>
+<td>Averaging the predictions of several networks improves the result, at a higher cost at test time (<a href="https://arxiv.org/abs/1409.1556">Simonyan and Zisserman 2015</a>; <a href="https://arxiv.org/abs/1503.02531">Hinton et al. 2015</a>).</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+<p><strong>Legend of the columns.</strong> <em>First pass</em> is the result of sections 1.1 to 1.4, where each tool is tested on a small network that is still being built. <em>Second pass</em> is the result of sections 1.5 to 1.10, which start again from the final network of the first pass and train it with a larger budget. <em>Chapter 2</em> gives the label that chapter 2 itself puts on the tool: the first group of residual connections is a <em>Demo</em> (a demonstration of a published result), not a tested change, so it has neither of the two labels. <em>Applied</em> means that the tool was used in chapter 2 without a test of its own (test-time augmentation and the ensemble of the seeds). <em>Chapter 3</em> gives the result of the transfer-learning tools of that chapter: the frozen head is the start of its chain (<em>Extra</em>), the control from random weights is a <em>Comparison</em>. <em>Final</em> is the result of the last place that tested the tool: the chapter 2 comparison when there is one, then the second pass, then the first pass. <em>Protocol</em> marks the number of epochs, which is a change of the protocol that is used whatever the comparison said, and not a result of the rule. <em>Extra</em> marks a result that is reported without a decision by the rule.</p>
+<section id="reading-the-table" class="level3 unnumbered">
+<h3 class="unnumbered anchored" data-anchor-id="reading-the-table">Reading the table</h3>
+<p>Four tools changed their result between the first and the second pass: batch normalization, the learning rate, the cosine schedule and weight decay were not used in the first pass and are used in the second. Several things differ between the two passes: the starting network (the first pass judged each tool on a small network that was still being built, the second on the network that the first pass ended with), the training budget (40 epochs against 100) and the tuned settings (for example a learning rate of 0.003 in the first pass against 0.002 chosen by a pilot in the second, and a weight decay that the second pass set by a pilot). The data cannot separate these causes. The starting network is one of several possible causes, and none is proven.</p>
+<p>The literature column describes what papers report, usually on larger networks and on longer training than the ones here, so a tool that is not used here does not contradict those papers. MixUp is the clearest case. Papers report gains on CIFAR-100 for large networks trained for 200 to 300 epochs, and note that a strong mix can underfit. Here it changed the accuracy by -3.3 points on the coarse labels and -4.3 points on the fine labels and is not used in the example. That is a result for one small network, one budget and one setting of the mixing strength, not a judgement of the method.</p>
+</section>
+</section>
+<section id="other-tools" class="level2">
+<h2 class="anchored" data-anchor-id="other-tools">Other tools worth knowing</h2>
+<p>The tools below are widely used but were <strong>not tested</strong> in this book. Each paragraph says in plain words what the tool is for. Only one of them, mixed precision, comes with a measured result here, a timing check, and none should be read as recommended or rejected.</p>
+<section id="other-restarts" class="level3">
+<h3 class="anchored" data-anchor-id="other-restarts">Warm restarts of the learning rate</h3>
+<p>The cosine schedule of section 1.6 lowers the learning rate once, from the start of the run to its end. <strong>Warm restarts</strong> lower it, jump back up to a high value, and lower it again, several times in a row. The authors report that the restarts mainly improve the performance of a run that can be stopped at any time, reaching a good error rate 2 to 4 times faster than a usual schedule on CIFAR-10 and CIFAR-100, and they do not claim any effect of the restarts on finding a better region of the loss surface <span class="citation" data-cites="loshchilov2017sgdr">(<a href="references.html#ref-loshchilov2017sgdr" role="doc-biblioref">Loshchilov and Hutter 2017</a>)</span>.</p>
+</section>
+<section id="other-stochastic-depth" class="level3">
+<h3 class="anchored" data-anchor-id="other-stochastic-depth">Stochastic depth</h3>
+<p>In a residual network (chapter 2), each block can be skipped, because its input also travels past it. <strong>Stochastic depth</strong> skips a random subset of blocks for each mini-batch during training, so the network is shorter while it learns and complete when it is used. The authors report shorter training and a lower test error on almost all datasets tried <span class="citation" data-cites="huang2016stochastic">(<a href="references.html#ref-huang2016stochastic" role="doc-biblioref">Huang et al. 2016</a>)</span>.</p>
+</section>
+<section id="other-se" class="level3">
+<h3 class="anchored" data-anchor-id="other-se">Squeeze-and-excitation</h3>
+<p>The channel relationships that a convolution learns are implicit and local. A <strong>squeeze-and-excitation</strong> block first summarizes each channel with one number (the squeeze), then learns how much each channel should count (the excitation), and rescales the channels by those weights. It adds little computation, and a network built from such blocks won the ImageNet classification challenge of 2017 <span class="citation" data-cites="hu2018squeeze">(<a href="references.html#ref-hu2018squeeze" role="doc-biblioref">Hu et al. 2018</a>)</span>.</p>
+</section>
+<section id="other-depthwise" class="level3">
+<h3 class="anchored" data-anchor-id="other-depthwise">Depthwise separable convolutions</h3>
+<p>A normal convolution filter looks at all input channels and a small patch at once. A <strong>depthwise separable</strong> convolution splits the work in two: one small filter per channel, then a 1 x 1 convolution that mixes the channels. The result needs far fewer weights and operations, which is why it is used in networks built for phones <span class="citation" data-cites="howard2017mobilenets">(<a href="references.html#ref-howard2017mobilenets" role="doc-biblioref">Howard et al. 2017</a>)</span>.</p>
+</section>
+<section id="other-mixed-precision" class="level3">
+<h3 class="anchored" data-anchor-id="other-mixed-precision">Mixed-precision training</h3>
+<p>Numbers in a network are normally stored with 32 bits. <strong>Mixed precision</strong> keeps most of them in a 16-bit format, which halves the memory they need and can speed up training on suitable hardware, while a 32-bit master copy of the weights keeps small updates from vanishing; with the float16 format a scaling of the loss is also needed, which bfloat16 does not need <span class="citation" data-cites="micikevicius2018mixed">(<a href="references.html#ref-micikevicius2018mixed" role="doc-biblioref">Micikevicius et al. 2018</a>)</span>. It is a tool for speed and memory, not for accuracy; a timing check on a larger network of the size pilot of section 1.6 gave 4.27 against 4.29 seconds per epoch for the two settings, so there was no speed-up, which is why it was left out of chapters 1 and 2. The check is recorded in the tool catalog of <a href="../lab/01b_training_toolkit.html">notebook 01b</a>. Chapter 3 uses it (bfloat16 for the backbone of the ResNet-50, which is much bigger) as a speed and memory setting in every experiment, and does not judge it.</p>
+</section>
+<section id="other-clipping" class="level3">
+<h3 class="anchored" data-anchor-id="other-clipping">Gradient clipping</h3>
+<p>Sometimes one update is far too large, and the training jumps away from everything it learned. <strong>Gradient clipping</strong> caps the norm of the gradient: if the gradient is longer than a chosen limit, it is shrunk to that limit before the step is taken. Clipping of this kind was used earlier in language models, and the norm version was proposed and analysed for recurrent networks, where such jumps are common <span class="citation" data-cites="pascanu2013difficulty">(<a href="references.html#ref-pascanu2013difficulty" role="doc-biblioref">Pascanu et al. 2013</a>)</span>. The networks of this book trained without any.</p>
+</section>
+<section id="other-swa" class="level3">
+<h3 class="anchored" data-anchor-id="other-swa">Stochastic weight averaging</h3>
+<p>The average of the weights tested in section 1.9 is a running average with more weight on recent values. <strong>Stochastic weight averaging</strong> instead takes an equal average of the weights at several points near the end of training, with a learning rate that stays high or cycles, and the averaged network is the one used. The authors report better generalization than ordinary training on several CIFAR networks, at almost no extra cost <span class="citation" data-cites="izmailov2018averaging">(<a href="references.html#ref-izmailov2018averaging" role="doc-biblioref">Izmailov et al. 2018</a>)</span>.</p>
+</section>
+<section id="other-distillation" class="level3">
+<h3 class="anchored" data-anchor-id="other-distillation">Knowledge distillation</h3>
+<p>A large network, or an ensemble of networks, can be expensive to use. <strong>Distillation</strong> trains a small network to copy the predictions of the large one (the teacher), which carry more information than the plain labels because they also say which wrong classes look similar to the right one <span class="citation" data-cites="hinton2015distilling">(<a href="references.html#ref-hinton2015distilling" role="doc-biblioref">Hinton et al. 2015</a>)</span>. It needs a trained teacher first, which none of the chapters here produces for this purpose.</p>
+</section>
+<section id="other-gradual" class="level3">
+<h3 class="anchored" data-anchor-id="other-gradual">Gradual unfreezing and a rate for each layer</h3>
+<p>Chapter 3 trains the head alone (step 1) and then every layer (step 2), and gives the head a faster rate (step 4). Two finer versions exist and were <strong>not tested</strong>. <strong>Gradual unfreezing</strong> trains the top layers first and unfreezes the layers closer to the image one at a time, which the authors propose to avoid forgetting what was learned; a <strong>rate for each layer</strong> gives every layer its own learning rate, smaller the closer a layer is to the image <span class="citation" data-cites="howard2018universal">(<a href="references.html#ref-howard2018universal" role="doc-biblioref">Howard and Ruder 2018</a>)</span>. Step 1 followed by step 2 is the two-stage form of the first, and step 4 is the two-group form of the second.</p>
+</section>
+<section id="other-backbones" class="level3">
+<h3 class="anchored" data-anchor-id="other-backbones">Other backbones and other sources of weights</h3>
+<p>Chapter 3 uses one network, the ResNet-50, with one source of weights, the ImageNet weights that ship with Keras. Bigger or newer networks, and weights learned without labels or on a larger collection of photographs, were <strong>not tested</strong>: one backbone keeps the comparison with chapter 2 simple.</p>
+</section>
+<section id="other-224" class="level3">
+<h3 class="anchored" data-anchor-id="other-224">Larger images for the borrowed network</h3>
+<p>The weights were trained on photographs of 224 pixels. Chapter 3 measured that size only for the frozen head (step 1 pilot); fine-tuning at 224 pixels was <strong>not tested</strong>, because it takes about 3 times longer per epoch (the frozen head took 2.4 times longer) and, without compiled training, probably would not have fitted in the memory of the graphics card (an estimate, not measured). It is a natural next thing to try. The same pilot compared 32, 128 and 224 pixels for the frozen head; 128 was fixed in advance for every main experiment.</p>
+
+
+<div id="refs" class="references csl-bib-body hanging-indent" role="list" style="display: none">
+<div id="ref-hinton2015distilling" class="csl-entry" role="listitem">
+Hinton, Geoffrey, Oriol Vinyals, and Jeff Dean. 2015. <span>“Distilling the Knowledge in a Neural Network.”</span> <em>arXiv Preprint arXiv:1503.02531</em>. <a href="https://arxiv.org/abs/1503.02531">https://arxiv.org/abs/1503.02531</a>.
+</div>
+<div id="ref-howard2017mobilenets" class="csl-entry" role="listitem">
+Howard, Andrew G., Menglong Zhu, Bo Chen, et al. 2017. <span>“<span>MobileNets</span>: Efficient Convolutional Neural Networks for Mobile Vision Applications.”</span> <em>arXiv Preprint arXiv:1704.04861</em>. <a href="https://arxiv.org/abs/1704.04861">https://arxiv.org/abs/1704.04861</a>.
+</div>
+<div id="ref-howard2018universal" class="csl-entry" role="listitem">
+Howard, Jeremy, and Sebastian Ruder. 2018. <span>“Universal Language Model Fine-Tuning for Text Classification.”</span> <em>ACL</em>. <a href="https://arxiv.org/abs/1801.06146">https://arxiv.org/abs/1801.06146</a>.
+</div>
+<div id="ref-hu2018squeeze" class="csl-entry" role="listitem">
+Hu, Jie, Li Shen, Samuel Albanie, Gang Sun, and Enhua Wu. 2018. <span>“Squeeze-and-Excitation Networks.”</span> <em>IEEE Conference on Computer Vision and Pattern Recognition (CVPR)</em>. <a href="https://arxiv.org/abs/1709.01507">https://arxiv.org/abs/1709.01507</a>.
+</div>
+<div id="ref-huang2016stochastic" class="csl-entry" role="listitem">
+Huang, Gao, Yu Sun, Zhuang Liu, Daniel Sedra, and Kilian Q. Weinberger. 2016. <span>“Deep Networks with Stochastic Depth.”</span> <em>European Conference on Computer Vision (ECCV)</em>. <a href="https://arxiv.org/abs/1603.09382">https://arxiv.org/abs/1603.09382</a>.
+</div>
+<div id="ref-izmailov2018averaging" class="csl-entry" role="listitem">
+Izmailov, Pavel, Dmitrii Podoprikhin, Timur Garipov, Dmitry Vetrov, and Andrew Gordon Wilson. 2018. <span>“Averaging Weights Leads to Wider Optima and Better Generalization.”</span> <em>Conference on Uncertainty in Artificial Intelligence (UAI)</em>. <a href="https://arxiv.org/abs/1803.05407">https://arxiv.org/abs/1803.05407</a>.
+</div>
+<div id="ref-loshchilov2017sgdr" class="csl-entry" role="listitem">
+Loshchilov, Ilya, and Frank Hutter. 2017. <em>SGDR: Stochastic Gradient Descent with Warm Restarts</em>. <a href="https://arxiv.org/abs/1608.03983">https://arxiv.org/abs/1608.03983</a>.
+</div>
+<div id="ref-micikevicius2018mixed" class="csl-entry" role="listitem">
+Micikevicius, Paulius, Sharan Narang, Jonah Alben, et al. 2018. <span>“Mixed Precision Training.”</span> <em>International Conference on Learning Representations (ICLR)</em>. <a href="https://arxiv.org/abs/1710.03740">https://arxiv.org/abs/1710.03740</a>.
+</div>
+<div id="ref-pascanu2013difficulty" class="csl-entry" role="listitem">
+Pascanu, Razvan, Tomas Mikolov, and Yoshua Bengio. 2013. <span>“On the Difficulty of Training Recurrent Neural Networks.”</span> <em>International Conference on Machine Learning (ICML)</em>. <a href="https://arxiv.org/abs/1211.5063">https://arxiv.org/abs/1211.5063</a>.
+</div>
+</div>
+</section>
+</section>
+
+</main> <!-- /main -->
+<script>
+/* A labelled light / dark control. It replaces Quarto's unlabelled switch (hidden by styles.css) but uses its function
+   and its stored preference: window.quartoToggleColorScheme(). The state is read from the class of <body>. */
+(function () {
+  // the tools table sits in the page column with a little outset, not in a full-width `column-page` box: Quarto would fold
+  // the right margin (and the theme control in it) into a dropdown whenever such a box is in view
+  var table = document.getElementById("tools-table");
+  var wideBox = table && table.closest(".column-page");
+  if (wideBox) { wideBox.classList.remove("column-page"); wideBox.classList.add("table-outset"); }
+  function isDark() { return document.body.classList.contains("quarto-dark"); }
+  function option(mode, icon, word) {
+    return '<button type="button" class="theme-opt" data-mode="' + mode + '" title="Switch to ' + mode + ' theme">' +
+      '<span aria-hidden="true">' + icon + '</span> ' + word + '</button>';
+  }
+  function group(extraClass, inner) {
+    var box = document.createElement("div");
+    box.className = "theme-switch " + extraClass;
+    box.setAttribute("role", "group");
+    box.setAttribute("aria-label", "Colour theme");
+    box.innerHTML = inner;
+    return box;
+  }
+  var wide = group("theme-margin", '<span class="theme-name">Theme</span><span class="theme-options">' +
+    option("light", "\u2600", "Light") + option("dark", "\u263E", "Dark") + "</span>");
+  var bar = group("theme-bar", '<button type="button" class="theme-opt" data-mode="switch">' +
+    '<span class="theme-icon" aria-hidden="true"></span> Theme<span class="theme-state"></span></button>');
+  var margin = document.getElementById("quarto-margin-sidebar");
+  var secondary = document.querySelector(".quarto-secondary-nav .container-fluid");
+  wide.id = "theme-control";
+  if (margin) { margin.insertBefore(wide, margin.firstChild); }
+  else { wide.classList.remove("theme-margin"); wide.classList.add("theme-float"); document.body.appendChild(wide); }
+  if (secondary) {
+    var search = secondary.querySelector(".quarto-search-button");
+    secondary.insertBefore(bar, search);
+  }
+  // keyboard users: a link as the first stop of the page jumps to the control, which sits late in the page order
+  var skip = document.createElement("a");
+  skip.className = "skip-theme"; skip.href = "#theme-control"; skip.textContent = "Skip to the theme control";
+  skip.addEventListener("click", function () { var first = wide.querySelector("button"); if (first) { setTimeout(function () { first.focus(); }, 0); } });
+  document.body.insertBefore(skip, document.body.firstChild);
+  // phone: the top bar names where the page sits in a few words ("Chapter 1 \u00B7 1.3") in place of the whole breadcrumb
+  var crumbs = secondary ? secondary.querySelectorAll(".quarto-page-breadcrumbs .breadcrumb-item") : [];
+  var heading = document.querySelector("h1.title");
+  if (crumbs.length && heading) {
+    var parent = crumbs[0].textContent.trim().split(" \u00B7 ")[0];
+    var number = heading.textContent.trim().split(/\s+/)[0].replace(/[^0-9A-E.]/g, "");
+    var where = document.createElement("div");
+    where.className = "where";
+    where.textContent = crumbs.length > 1 && /^([0-9]+\.[0-9]+|[A-E])$/.test(number) ? parent + " \u00B7 " + number : parent;
+    var holder = secondary.querySelector(".quarto-page-breadcrumbs");
+    secondary.insertBefore(where, holder);
+    secondary.classList.add("has-where");
+  }
+  function refresh() {
+    var dark = isDark();
+    document.querySelectorAll(".theme-icon").forEach(function (icon) { icon.textContent = dark ? "\u263E" : "\u2600"; });
+    document.querySelectorAll(".theme-switch .theme-opt").forEach(function (button) {
+      var mode = button.dataset.mode;
+      if (mode === "switch") {
+        button.title = "Theme is " + (dark ? "dark" : "light") + ". Switch to " + (dark ? "light" : "dark") + " theme";
+        button.setAttribute("aria-pressed", dark ? "true" : "false");
+        button.querySelector(".theme-state").textContent = "\u00B7 " + (dark ? "Dark" : "Light");
+      } else {
+        var active = (mode === "dark") === dark;
+        button.setAttribute("aria-pressed", active ? "true" : "false");
+        button.title = active ? mode.charAt(0).toUpperCase() + mode.slice(1) + " theme (current)" : "Switch to " + mode + " theme";
+      }
+    });
+  }
+  document.querySelectorAll(".theme-switch .theme-opt").forEach(function (button) {
+    button.addEventListener("click", function () {
+      var mode = button.dataset.mode;
+      if (mode === "switch" || (mode === "dark") !== isDark()) { window.quartoToggleColorScheme(); }
+      refresh();
+    });
+  });
+  new MutationObserver(refresh).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+  refresh();
+})();
+</script>
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    // Ensure there is a toggle, if there isn't float one in the top right
+    if (window.document.querySelector('.quarto-color-scheme-toggle') === null) {
+      const toggle = window.document.createElement('button');
+      toggle.type = "button";
+      toggle.setAttribute("role", "switch");
+      toggle.setAttribute("aria-checked", "false");
+      toggle.classList.add('top-right');
+      toggle.classList.add('quarto-color-scheme-toggle');
+      toggle.setAttribute("aria-label", "Toggle dark mode");
+      toggle.onclick = function() { try { window.quartoToggleColorScheme(); } catch {} return false; };
+      const i = window.document.createElement("i");
+      i.classList.add('bi');
+      toggle.appendChild(i);
+      // Put the toggle in a landmark of its own, so that landmark navigation
+      // can reach it.
+      //
+      // The container is always a fresh direct child of body, and the toggle is
+      // never moved into page furniture that the theme or the author controls.
+      // The toggle is positioned against the page, so any ancestor that
+      // establishes a containing block captures it: a positioned element or a
+      // grid for position: absolute, and transform, filter, will-change or
+      // contain for position: fixed. A direct child of body has none of these
+      // to inherit, and the shift when one appears is silent and visual.
+      //
+      // ARIA says a document should have at most one banner, and axe reports a
+      // duplicate whether or not the banners carry distinct labels. So use a
+      // header when the page has no banner yet, and a named region otherwise.
+      //
+      // A header is a banner wherever it sits, unless it is inside sectioning
+      // content, so this cannot just look at the children of body: a custom
+      // page layout wraps the title block header in a plain div. An explicit
+      // role="banner" always counts.
+      const sectioning = 'article, aside, main, nav, section, [role="article"], [role="complementary"], [role="main"], [role="navigation"], [role="region"]';
+      const hasBanner = Array.from(
+        window.document.querySelectorAll('header:not([role]), [role="banner"]')
+      ).some(function(el) {
+        return el.hasAttribute("role") || el.closest(sectioning) === null;
+      });
+      const container = window.document.createElement(hasBanner ? "div" : "header");
+      if (hasBanner) {
+        container.setAttribute("role", "region");
+        container.setAttribute("aria-label", "Toggle dark mode");
+      }
+      container.classList.add('quarto-color-scheme-toggle-container');
+      container.appendChild(toggle);
+      window.document.body.appendChild(container);
+    }
+    setColorSchemeToggle(hasAlternateSentinel())
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+      window.quartoDecorateExternalLinks = function (root) {
+     var links = (root || window.document).querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+          if (!link.classList.contains('no-external-icon')) {
+          }
+        }
+      }
+      };
+      window.quartoDecorateExternalLinks(window.document);
+    // Esc closes the popup (WCAG 1.4.13) and focus leaving both trigger and
+    // popup closes it (WCAG 2.4.11); tippy handles neither for interactive popups.
+    const hideOnEscAndFocusOut = {
+      name: 'hideOnEscAndFocusOut',
+      defaultValue: true,
+      fn(instance) {
+        const dismiss = () => {
+          // A show scheduled by the trigger delay would otherwise reopen it
+          instance.clearDelayTimeouts();
+          instance.hide();
+        };
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape') {
+            return;
+          }
+          // Keep Esc from also reaching page handlers (e.g. reveal.js overview),
+          // except an open reveal.js slide menu, which Esc should close too.
+          // The menu handles keys only when its keyboard option is on.
+          const menuHandlesEsc = window.Reveal?.getPlugin?.('menu')?.isOpen() &&
+            window.Reveal.getConfig().menu?.keyboard !== false;
+          if (!menuHandlesEsc) {
+            event.stopPropagation();
+          }
+          if (instance.popper.contains(window.document.activeElement)) {
+            // Disabled while refocusing so the focus trigger does not reopen it
+            instance.disable();
+            instance.reference.focus();
+            instance.enable();
+          }
+          dismiss();
+        };
+        const onFocusOut = (event) => {
+          const target = event.relatedTarget;
+          if (target && !instance.reference.contains(target) &&
+              !instance.popper.contains(target)) {
+            dismiss();
+          }
+        };
+        // On the trigger too: a click trigger (code-annotations: select) has no
+        // blur handling. Attached for the instance's lifetime so leaving the
+        // trigger also cancels a show still pending on the trigger delay.
+        instance.reference.addEventListener('focusout', onFocusOut);
+        return {
+          onShow() {
+            window.document.addEventListener('keydown', onKeyDown, true);
+            instance.popper.addEventListener('focusout', onFocusOut);
+          },
+          onHide() {
+            window.document.removeEventListener('keydown', onKeyDown, true);
+            instance.popper.removeEventListener('focusout', onFocusOut);
+          },
+          onDestroy() {
+            instance.reference.removeEventListener('focusout', onFocusOut);
+          },
+        };
+      },
+    };
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+        plugins: [hideOnEscAndFocusOut],
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          // Each band is positioned against its own containing block, which is
+          // not the offsetParent of the lines, so place it from client rects.
+          const placeBand = (band, firstEl, lastEl, codeBlock) => {
+            const container = band.offsetParent;
+            if (container === null) {
+              return;
+            }
+            const containerRect = container.getBoundingClientRect();
+            // Reveal.js scales slides with a transform, so convert client
+            // pixels back to the CSS pixels of the container.
+            const scale = containerRect.height / container.offsetHeight || 1;
+            const firstRect = firstEl.getBoundingClientRect();
+            const lastRect = lastEl.getBoundingClientRect();
+            const top = (firstRect.top - containerRect.top) / scale - container.clientTop + container.scrollTop;
+            const height = (lastRect.bottom - firstRect.top) / scale;
+            band.style.top = top - 2 + "px";
+            band.style.height = height + 4 + "px";
+            if (codeBlock) {
+              // Without the copy button wrapper, the containing block is wider
+              // than the code block, so span the code block explicitly.
+              const blockRect = codeBlock.getBoundingClientRect();
+              band.style.left = (blockRect.left - containerRect.left) / scale - container.clientLeft + container.scrollLeft + "px";
+              band.style.width = blockRect.width / scale + "px";
+            }
+          };
+          if (lineIds.length > 0) {
+            const el = window.document.getElementById(lineIds[0]);
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const parent = el.parentElement.parentElement;
+            // cook up a div (if necessary) and position it
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            placeBand(div, el, lastEl, parent.closest("div.sourceCode") || parent);
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            placeBand(gutterDiv, el, lastEl);
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+  <script type="application/javascript">
+  window.quartoScrollableRegionsLabels = {"code":"Scrollable code","output":"Scrollable output"};
+  </script>
+<nav class="page-navigation" aria-label="Page">
+  <div class="nav-page nav-page-previous">
+      <a href="../book/c3-3-weights.html" class="pagination-link" aria-label="3.3 Is it the weights?">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-title">3.3 Is it the weights?</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="../book/glossary.html" class="pagination-link" aria-label="B · Glossary">
+        <span class="nav-page-text">B · Glossary</span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+
+
+
+
+<script src="../site_libs/quarto-html/zenscroll-min.js"></script>
+</body></html>

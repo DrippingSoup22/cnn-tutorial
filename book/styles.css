@@ -1,0 +1,243 @@
+/* Colour rules of the book: orange = "new in this step" (figures only), blue = the network under test, teal / blue-grey =
+   notes and asides, green / grey-blue = used / not used here. Dark is the default theme; the light values are the base. */
+:root {
+  --bk-blue: #1f6f9f; --bk-teal: #1f7a7a; --bk-muted: #5b6470; --bk-rule: #dfe3e8;
+  --bk-box: #f4f7fa; --bk-note: #eaf4f4; --bk-sub: #6b7280;
+}
+body.quarto-dark {
+  --bk-blue: #7fb8e6; --bk-teal: #5cc0c0; --bk-muted: #9aa3b0; --bk-rule: #2e333c;
+  --bk-box: #20242b; --bk-note: #1a2a2b; --bk-sub: #8d96a3;
+}
+
+/* ------------------------------------------------------------------ the theme control (see theme-toggle.html) */
+.quarto-color-scheme-toggle, .quarto-color-scheme-toggle-container, .sidebar-tools-main { display: none !important; }
+.theme-switch { display: inline-flex; align-items: center; gap: .5rem; font-size: .8rem; color: var(--bk-muted); }
+.theme-switch .theme-name { letter-spacing: .06em; text-transform: uppercase; font-size: .72rem; }
+.theme-switch .theme-options { display: inline-flex; border: 1px solid var(--bk-rule); border-radius: .5rem; overflow: hidden; }
+.theme-switch .theme-opt { background: transparent; color: inherit; border: 0; padding: .25rem .65rem; font: inherit; cursor: pointer; line-height: 1.3; }
+.theme-switch .theme-opt + .theme-opt { border-left: 1px solid var(--bk-rule); }
+.theme-switch .theme-opt:hover { background: var(--bk-box); }
+/* the active option: the body class tells the state from the first paint, aria-pressed follows once the script ran */
+body.quarto-dark .theme-opt[data-mode="dark"], body:not(.quarto-dark) .theme-opt[data-mode="light"] {
+  background: var(--bk-blue); color: #fff; font-weight: 650; cursor: default; }
+body.quarto-dark .theme-opt[data-mode="dark"] { color: #10161c; }
+.theme-margin { margin: 0 0 1.1rem 0; padding-bottom: .9rem; border-bottom: 1px solid var(--bk-rule); position: relative; z-index: 1030; background: var(--bs-body-bg); }
+/* the margin column stays above wide tables and floating bars while the control sticks to the top */
+#quarto-margin-sidebar { z-index: 1020; }
+/* a keyboard user reaches the theme control first: the link shows only while it has focus */
+.skip-theme { position: absolute; left: .5rem; top: -4rem; z-index: 2000; background: var(--bs-body-bg); color: var(--bs-body-color);
+  border: 2px solid var(--bk-blue); border-radius: .4rem; padding: .35rem .8rem; font-size: .9rem; }
+.skip-theme:focus { top: .5rem; }
+.theme-float { position: fixed; top: .6rem; right: .8rem; z-index: 1030; background: var(--bs-body-bg); padding: .2rem .4rem; border-radius: .5rem; }
+.theme-bar { margin-left: auto; margin-right: .3rem; }
+.theme-bar .theme-opt { border: 1px solid var(--bk-rule); border-radius: .5rem; padding: .2rem .6rem; }
+.theme-bar .theme-state { opacity: .75; margin-left: .3rem; }
+@media (min-width: 992px) { .theme-bar { display: none !important; } }
+@media (max-width: 991.98px) { .theme-margin, .theme-float { display: none !important; } }
+
+/* ------------------------------------------------------------------ headings and the top of a page */
+h1.title { font-size: 2.35rem; line-height: 1.2; margin-bottom: .35rem; }
+main h2 { font-size: 1.5rem; margin-top: 3rem; padding-top: 0; border-bottom: 0; }
+main h3 { font-size: 1.18rem; margin-top: 2rem; }
+/* result labels (appendix A only): used / not used here / not tested */
+.verdict { display: inline-block; font-size: 0.6em; font-weight: 700; letter-spacing: .04em;
+  text-transform: uppercase; padding: .15em .65em; border-radius: 1em; vertical-align: .12em; margin-left: .6em; white-space: nowrap; }
+.verdict-used { background: #dff3e4; color: #1b6b35; }
+.verdict-notused { background: #e3e9f0; color: #3f5670; }
+.verdict-nottested { background: #e8eaee; color: #4b5563; }
+.verdict-start { background: #e0ecf6; color: #1f5f8b; }
+/* the one line under the title: where the page sits, how long it is */
+.page-meta { font-size: .86rem; color: var(--bk-muted); margin: -.3rem 0 1.6rem 0; padding-bottom: .8rem; border-bottom: 1px solid var(--bk-rule); }
+.page-meta p { margin: 0; }
+/* the line at the end of a page that names the next section */
+.next-section { margin: 2.4rem 0 .5rem 0; padding: .7rem 1rem; border: 1px solid var(--bk-rule); border-radius: .5rem; color: var(--bk-muted); font-size: .98rem; }
+.next-section p { margin: 0; }
+.next-section::before { content: "\2192"; color: var(--bk-blue); font-weight: 700; margin-right: .6rem; float: left; }
+.next-section a { font-weight: 650; }
+/* the box above carries the question of the next section, so the footer's own "next" half is hidden there; "previous" stays */
+body:has(.next-section) nav.page-navigation .nav-page-next { display: none; }
+/* previous / next links at the bottom of the page */
+nav.page-navigation { margin-top: 2.5rem; padding-top: 1rem; }
+nav.page-navigation .nav-page-text { font-size: 1.05rem; font-weight: 650; color: var(--bk-blue); }
+nav.page-navigation a { color: var(--bk-blue); }
+nav.page-navigation a:hover .nav-page-text { text-decoration: underline; }
+
+/* ------------------------------------------------------------------ the result strip under "What it did here" */
+.result-strip { display: flex; flex-wrap: wrap; gap: .45rem 1.4rem; align-items: baseline;
+  background: var(--bk-box); border-left: 4px solid var(--bk-blue); border-radius: 4px; padding: .6rem .9rem; margin: .8rem 0 1.2rem 0;
+  font-size: .96rem; }
+.result-strip .metric b { font-variant-numeric: tabular-nums; }
+.result-strip .gain-up { color: #1b6b35; font-weight: 650; }
+.result-strip .gain-down { color: #8c2b2b; font-weight: 650; }
+.result-strip .gain-same { color: #5b6470; font-weight: 650; }
+
+/* the "Why this and not something else" question and the lead-ins */
+p.lead-in-why { margin-top: .4rem; }
+.lead { font-weight: 700; color: var(--bk-blue); }
+
+/* ------------------------------------------------------------------ boxes: Go deeper, forward note, legend */
+.callout.callout-style-simple.callout-note { border-left: 5px solid #8a94a3; background: #f7f8fa; border-radius: 6px; }
+.callout.callout-style-simple.callout-note .callout-title-container { font-weight: 650; color: #394150; }
+/* what a closed Go deeper box holds, said once for all of them */
+.callout-note .callout-header.collapsed .callout-title-container::after {
+  content: "mechanism, code and experiment details"; display: block; font-weight: 400; font-size: .8rem; color: var(--bk-sub); }
+.callout .panel-tabset .nav-tabs .nav-link { font-size: .92rem; }
+/* both tabs of a box take the height of the taller one, so the page does not jump when the tab changes */
+.callout .panel-tabset > .tab-content { display: grid; }
+.callout .panel-tabset > .tab-content > .tab-pane { grid-area: 1 / 1; display: block !important; visibility: hidden; min-width: 0; }
+.callout .panel-tabset > .tab-content > .tab-pane.active { visibility: visible; }
+/* notebook output never clips: text wraps; long code scrolls inside its box */
+.cell-output pre, .cell-output pre code, .cell-output-stdout pre code, .cell-output-stderr pre code { white-space: pre-wrap; overflow-wrap: anywhere; }
+.callout pre.sourceCode, .callout div.sourceCode pre { max-height: 26rem; overflow: auto; }
+.forward-note { border-left: 4px solid var(--bk-teal); background: var(--bk-note); padding: .5rem .9rem; border-radius: 4px; font-size: .95rem; }
+.forward-note > :last-child { margin-bottom: 0; }
+/* the small paragraph that closes each step: what happened to it in this example */
+.in-example { border-left: 3px solid var(--bk-rule); padding: .1rem 0 .1rem .9rem; margin: 1.1rem 0; font-size: .95rem; }
+.in-example > :last-child { margin-bottom: 0; }
+
+/* the legend of the colours and diagrams of the book (bk.legend_html()) */
+.legend { border: 1px solid var(--bk-rule); border-radius: .5rem; padding: .8rem 1rem; margin: 1.2rem 0; font-size: .92rem; background: var(--bk-box); }
+.legend .legend-title { font-size: .78rem; text-transform: uppercase; letter-spacing: .07em; color: var(--bk-muted); font-weight: 600; margin-bottom: .5rem; }
+.legend ul { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: .45rem 1.4rem; }
+.legend li { display: flex; align-items: center; gap: .6rem; margin: 0; }
+.legend .swatch { flex: 0 0 auto; display: inline-block; width: 1.5rem; height: 1rem; border-radius: 2px; border: 1.5px solid #5b7c99; background: #c9d9e8; }
+.legend .swatch-new { background: #f9d3a9; border-color: #e07a1f; }
+.legend .swatch-prev { background: transparent; border: 2px dashed #8a94a3; }
+.legend .swatch-pair { display: inline-flex; align-items: flex-end; gap: .25rem; width: 3rem; height: 1.4rem; background: none; border: 0; }
+.legend .swatch-pair i { display: inline-block; background: #c9d9e8; border: 1.5px solid #5b7c99; border-radius: 2px; }
+.legend .swatch-pair i.tall { width: .5rem; height: 1.4rem; }
+.legend .swatch-pair i.wide { width: 1.4rem; height: .6rem; }
+
+/* ------------------------------------------------------------------ figures, tables, code */
+.step-banner { font-size: .82rem; text-transform: uppercase; letter-spacing: .08em; color: var(--bk-sub); margin-bottom: -.4rem; }
+.figure-caption { font-size: .88rem; color: var(--bk-muted); }
+/* one rule for every figure: it scales to the text column and never widens the page; on a phone the labels get small, and
+   a tap opens the figure in the lightbox at full size (`lightbox: true` in _quarto.yml) */
+figure.quarto-float img, .cell-output-display img { max-width: 100%; height: auto; }
+.cell-output-display img, figure.quarto-float img { cursor: zoom-in; }
+/* tables: as wide as the text column, with a gap before what follows; on a phone they scroll sideways inside their own box,
+   with a shadow on the edge that has more to show */
+main table { margin-bottom: 1.6rem; }
+main table:not(#tools-table) { width: 100%; }
+main td, main th { overflow-wrap: break-word; }
+@media (max-width: 575.98px) {
+  main table:not(#tools-table) { display: block; overflow-x: auto; max-width: 100%;
+    background: linear-gradient(to right, var(--bs-body-bg) 30%, transparent), linear-gradient(to left, var(--bs-body-bg) 30%, transparent) 100% 0,
+      radial-gradient(farthest-side at 0 50%, rgba(0,0,0,.35), transparent), radial-gradient(farthest-side at 100% 50%, rgba(0,0,0,.35), transparent) 100% 0;
+    background-repeat: no-repeat; background-size: 2.4rem 100%, 2.4rem 100%, .8rem 100%, .8rem 100%; background-attachment: local, local, scroll, scroll; }
+}
+/* group rows inside a table (chapter 1 sections, the tools table) */
+main tr.group-row th { background: var(--bk-box); font-size: .76rem; text-transform: uppercase; letter-spacing: .07em; color: var(--bk-muted); padding-top: .55rem; }
+/* notebook output and code never widen the page: they scroll inside their own box */
+main pre, .cell-output, .cell-output-display { max-width: 100%; overflow-x: auto; }
+main a, main :not(pre) > code { overflow-wrap: anywhere; }
+main :not(pre) > code { white-space: pre-wrap; }
+/* a long formula scrolls inside its own box */
+mjx-container[display="true"] { max-width: 100%; overflow-x: auto; overflow-y: hidden; }
+/* the map of the home page: on a phone each row becomes a small card, so no column is squeezed */
+@media (max-width: 575.98px) {
+  .home-map table, .home-map tbody, .home-map tr, .home-map td { display: block; width: 100%; }
+  .home-map thead { display: none; }
+  .home-map tr { display: grid; grid-template-columns: 1fr auto; padding: .45rem 0; border-bottom: 1px solid var(--bk-rule); }
+  .home-map td { border: 0; padding: .05rem 0; width: auto; }
+  .home-map td:nth-child(2) { grid-row: 2; grid-column: 1 / 3; font-size: .95rem; line-height: 1.45; }
+  .home-map td:last-child { color: var(--bk-muted); font-size: .85rem; text-align: right; padding-left: .6rem; }
+  .home-map td:last-child::after { content: " min"; }
+}
+/* links: underlined in running text; plain in tables, labels, the sidebar and the table of contents */
+main p a, main li a { text-decoration: underline; text-underline-offset: .15em; text-decoration-thickness: .06em; }
+main table a, nav a { text-decoration: none; }
+/* a verdict pill that is a link says so: dotted underline, solid on hover */
+main a .verdict { text-decoration: underline dotted; text-underline-offset: .2em; cursor: pointer; }
+main a:hover .verdict { text-decoration: underline solid; filter: brightness(.94); }
+
+/* ------------------------------------------------------------------ sidebar, table of contents, search */
+#quarto-sidebar .sidebar-item-text, #quarto-sidebar .sidebar-link { white-space: normal; }
+#quarto-sidebar .sidebar-item-text { line-height: 1.3; }
+#quarto-sidebar .sidebar-item { margin-top: .15rem; }
+#TOC ul li a { white-space: normal; }
+.breadcrumb { flex-wrap: nowrap; overflow: hidden; }
+/* the breadcrumb above the title is a plain line of links in both themes, not a filled bar */
+.quarto-title-breadcrumbs .breadcrumb { background: transparent; padding-left: 0; }
+/* sidebar: a label before the first item of each pass of chapter 1 */
+#quarto-sidebar .sidebar-item:has(> .sidebar-item-container a[href$="c1-1-first.html"])::before,
+#quarto-sidebar .sidebar-item:has(> .sidebar-item-container a[href$="c1-5-start.html"])::before {
+  display: block; font-size: .68rem; text-transform: uppercase; letter-spacing: .07em; color: var(--bk-sub); margin: .55rem 0 .1rem .1rem; }
+#quarto-sidebar .sidebar-item:has(> .sidebar-item-container a[href$="c1-1-first.html"])::before { content: "First pass \00b7 small network"; }
+#quarto-sidebar .sidebar-item:has(> .sidebar-item-container a[href$="c1-5-start.html"])::before { content: "Second pass \00b7 bigger, better"; }
+/* the title says where the page is: the breadcrumb above it names only the parents, never the page itself */
+.quarto-title-breadcrumbs .breadcrumb-item:last-child:not(:first-child) { display: none; }
+.quarto-title-breadcrumbs .breadcrumb:has(.breadcrumb-item:only-child) { display: none; }
+.quarto-title-breadcrumbs .breadcrumb-item:nth-last-child(2)::after { content: none; }
+.breadcrumb .breadcrumb-item { white-space: nowrap; }
+
+/* search results: Quarto paints each hit white, and the hit under the cursor white-on-blue; both follow the theme here */
+#quarto-search-results li.aa-Item .search-item, .aa-DetachedOverlay li.aa-Item .search-item { background-color: transparent !important; color: var(--bs-body-color) !important; }
+#quarto-search-results li.aa-Item[aria-selected=true] .search-item, .aa-DetachedOverlay li.aa-Item[aria-selected=true] .search-item {
+  background-color: var(--bk-box) !important; box-shadow: inset 3px 0 0 var(--bk-blue); }
+#quarto-search-results li.aa-Item .search-item *, .aa-DetachedOverlay li.aa-Item .search-item * { color: var(--bs-body-color) !important; }
+#quarto-search-results li.aa-Item .search-item :not(mark) { background-color: transparent !important; }
+#quarto-search-results li.aa-Item .search-item mark.search-match, .aa-DetachedOverlay li.aa-Item .search-item mark.search-match { background: rgba(90,165,216,.3) !important; }
+/* ---------------------------------------------------------------- dark theme */
+/* Figures are drawn on white; in dark mode they are inverted (hue kept), except photos (class no-invert). */
+body.quarto-dark .cell-output-display img,
+body.quarto-dark figure img { filter: invert(0.91) hue-rotate(180deg); }
+body.quarto-dark .no-invert img { filter: none; }
+body.quarto-dark .gslide-image img { filter: invert(0.91) hue-rotate(180deg); }
+
+body.quarto-dark .verdict-used { background: #1d3a2a; color: #8fdcab; }
+body.quarto-dark .verdict-notused { background: #26303d; color: #a9bdd3; }
+body.quarto-dark .verdict-nottested { background: #2c3038; color: #b4bcc8; }
+body.quarto-dark .verdict-start { background: #1e3347; color: #9ccbee; }
+
+body.quarto-dark .result-strip { border-left-color: #5aa5d8; }
+body.quarto-dark .result-strip .gain-up { color: #7ed49e; }
+body.quarto-dark .result-strip .gain-down { color: #f0a3a3; }
+body.quarto-dark .result-strip .gain-same { color: #aab2be; }
+
+body.quarto-dark .callout.callout-style-simple.callout-note { border-left-color: #6b7686; background: #1d2027; }
+body.quarto-dark .callout.callout-style-simple.callout-note .callout-title-container { color: #c3cad5; }
+body.quarto-dark .callout.callout-style-simple.callout-tip { background: #1d2027; }
+body.quarto-dark .legend .swatch-new { background: #8a5a2a; }
+body.quarto-dark .legend .swatch-pair i, body.quarto-dark .legend .swatch:not(.swatch-new):not(.swatch-prev):not(.swatch-pair) { background: #3a4d60; }
+/* the search box: dim, not white, on the dark page */
+body.quarto-dark .aa-Form { background: #1d2027; border-color: #3a404a; box-shadow: none; }
+body.quarto-dark .aa-Input { color: #d3d8e0; background: transparent; }
+body.quarto-dark .aa-Input::placeholder { color: #8d96a3; }
+body.quarto-dark .aa-Form:focus-within { border-color: #5aa5d8; box-shadow: 0 0 0 2px rgba(90,165,216,.25); }
+body.quarto-dark .aa-SubmitIcon, body.quarto-dark .aa-ClearIcon { color: #9aa3b0; fill: #9aa3b0; }
+body.quarto-dark .aa-Panel { background: #1d2027; color: #d3d8e0; }
+
+/* ---------------------------------------------------------------- the tools table (appendix A) */
+#tools-table { font-size: .84rem; width: 100%; margin-bottom: 1.4rem; }
+#tools-table th, #tools-table td { padding: .35rem .6rem; vertical-align: top; }
+#tools-table thead th { vertical-align: bottom; border-bottom: 2px solid var(--bk-rule); }
+#tools-table thead small { font-weight: 400; color: var(--bk-muted); }
+#tools-table td.verdict-cell { text-align: center; padding-left: .2rem; padding-right: .2rem; }
+#tools-table td.verdict-cell .verdict { margin-left: 0; white-space: normal; line-height: 1.35; letter-spacing: 0; padding: .15em .4em; }
+#tools-table td small { color: var(--bk-muted); }
+#tools-table { table-layout: fixed; }
+#tools-table { display: table; min-width: 46rem; }
+@media (min-width: 992px) { #tools-table { min-width: 0; } }
+#tools-table thead th { overflow-wrap: normal; }
+#tools-table thead th:nth-child(n+2):nth-child(-n+5) { width: 5.6rem; text-align: center; }
+/* the table stays inside the page column (not over the right margin, where the theme control sticks); on a phone the box scrolls sideways */
+.table-outset { grid-column: body-content-start / body-content-end; overflow-x: auto;
+  background: linear-gradient(to right, var(--bs-body-bg) 30%, transparent), linear-gradient(to left, var(--bs-body-bg) 30%, transparent) 100% 0,
+    radial-gradient(farthest-side at 0 50%, rgba(0,0,0,.35), transparent), radial-gradient(farthest-side at 100% 50%, rgba(0,0,0,.35), transparent) 100% 0;
+  background-repeat: no-repeat; background-size: 2.4rem 100%, 2.4rem 100%, .8rem 100%, .8rem 100%; background-attachment: local, local, scroll, scroll; }
+
+/* the top bar on a phone: the breadcrumb gives way (and is cut with an ellipsis) so the theme button and the search stay visible */
+.quarto-secondary-nav .quarto-page-breadcrumbs { min-width: 0; flex: 0 1 auto; }
+.quarto-secondary-nav .breadcrumb { min-width: 0; }
+.quarto-secondary-nav .breadcrumb-item:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.quarto-secondary-nav .breadcrumb-item:last-child a { display: block; overflow: hidden; text-overflow: ellipsis; }
+.quarto-secondary-nav .container-fluid { min-width: 0; }
+.theme-bar .theme-opt { white-space: nowrap; }
+/* on a phone the bar shows only where the page sits ("Chapter 1 \00b7 1.3"; written by theme-toggle.html), not the whole breadcrumb */
+.quarto-secondary-nav .where { display: none; }
+@media (max-width: 575.98px) {
+  .quarto-secondary-nav .where { display: block; font-size: .85rem; color: var(--bk-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; align-self: center; }
+  .quarto-secondary-nav .has-where .quarto-page-breadcrumbs { display: none; }
+}
+@media (max-width: 575.98px) { h1.title { font-size: 1.8rem; } main h2 { font-size: 1.3rem; } }
