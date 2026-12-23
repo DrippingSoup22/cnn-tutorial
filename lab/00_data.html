@@ -606,9 +606,21 @@ window.Quarto = {
 <section id="chapter-0-data-and-tools" class="level2">
 <h2 class="anchored" data-anchor-id="chapter-0-data-and-tools">CHAPTER 0: DATA AND TOOLS</h2>
 <p>This tutorial trains convolutional neural networks (CNNs) on image classification and asks one question again and again: <strong>did this change really help?</strong> We start from a very small network and add one idea per step: more depth, batch normalization, a better learning rate, data augmentation, residual connections, transfer learning. After every step we look at the numbers and keep the change only if it beats the noise.</p>
-<p>The tutorial grew out of an exam project on a grocery-store dataset. That project taught us three things the hard way: - Our validation set was so small that one image moved the accuracy by a third of a point, so many “improvements” were noise. - We reported the <em>best epoch</em> of a run instead of the model we actually kept. - We normalized the test images but not the training images, so the test score was lower than the validation score for a reason that was, at least in part, not overfitting.</p>
+<p>The tutorial grew out of an exam project on a grocery-store dataset. That project taught us three things the hard way:</p>
+<ul>
+<li>Our validation set was so small that one image moved the accuracy by a third of a point, so many “improvements” were noise.</li>
+<li>We reported the <em>best epoch</em> of a run instead of the model we actually kept.</li>
+<li>We normalized the test images but not the training images, so the test score was lower than the validation score for a reason that was, at least in part, not overfitting.</li>
+</ul>
 <p>This chapter fixes all three before we train anything. We use <strong>CIFAR-100</strong> (Krizhevsky, 2009, <em>Learning Multiple Layers of Features from Tiny Images</em>, University of Toronto technical report; <a href="https://www.cs.toronto.edu/~kriz/cifar.html" class="uri">https://www.cs.toronto.edu/~kriz/cifar.html</a>) and keep the idea of the old project: every image has two labels, so every model is trained twice, once on the <strong>coarse</strong> labels (20 superclasses) and once on the <strong>fine</strong> labels (100 classes).</p>
-<p>In this chapter we do not train a real model. We build the tools that every later part uses: 1. the dataset and its split into training, validation and test images; 2. the normalization of the images; 3. the data augmentation; 4. the data loaders; 5. the training harness: it trains a model with several seeds on both label sets, saves the results to disk and plots them.</p>
+<p>In this chapter we do not train a real model. We build the tools that every later part uses:</p>
+<ol type="1">
+<li>the dataset and its split into training, validation and test images;</li>
+<li>the normalization of the images;</li>
+<li>the data augmentation;</li>
+<li>the data loaders;</li>
+<li>the training harness: it trains a model with several seeds on both label sets, saves the results to disk and plots them.</li>
+</ol>
 <p>The code lives in the small package <code>cnn_tutorial</code>, in the folder above this notebook’s folder. Here we explain it and run it.</p>
 </section>
 <section id="setup" class="level2">
@@ -771,7 +783,12 @@ fine classes: 100 | coarse classes: 20</code></pre>
 </section>
 <section id="splits" class="level2">
 <h2 class="anchored" data-anchor-id="splits">SPLITS</h2>
-<p>We need three sets of images, and each has a different job: - the <strong>training set</strong> is what the network learns from; - the <strong>validation set</strong> is what we use to compare models and choose between changes; - the <strong>test set</strong> is used once at the end of a chapter, to report how well the final model does on images it never influenced.</p>
+<p>We need three sets of images, and each has a different job:</p>
+<ul>
+<li>the <strong>training set</strong> is what the network learns from;</li>
+<li>the <strong>validation set</strong> is what we use to compare models and choose between changes;</li>
+<li>the <strong>test set</strong> is used once at the end of a chapter, to report how well the final model does on images it never influenced.</li>
+</ul>
 <p>CIFAR-100 comes with a training set (50,000) and a test set (10,000). The validation set must come out of the training set: if we chose models by looking at the test set, we would slowly fit our decisions to it, and its score would no longer be an honest estimate. So the test set waits until the end of a chapter.</p>
 <p>We take 50 images of each fine class out of the training set, which gives <strong>5,000 validation images</strong> and <strong>45,000 training images</strong>. The split is <strong>stratified</strong>: we take the same number of images from every class instead of drawing 5,000 images at random, so each class is equally present in the validation set and the coarse classes are balanced too (each has 5 fine classes, so 250 images). The split uses its own random generator with a fixed seed, so it is the same in every run and every chapter.</p>
 <div id="142119ec" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:14:36.120380Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:14:36.120316Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:14:36.132651Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:14:36.132374Z&quot;}}" data-execution_count="5">
@@ -885,7 +902,12 @@ validation: mean [-0.002  0.002  0.004]  std [1.006 1.004 1.004]
 </div>
 </div>
 </div>
-<p>Every try gives a different crop and, sometimes, a mirror image. Three things to remember about how this works in our code: - It happens <strong>per image</strong>, and every time the image is fetched from the dataset: in epoch 1 the network sees one version, in epoch 2 another. - It runs in the <strong>loader workers</strong>, which are separate CPU processes, while the GPU trains on the previous batch. Keras’s <code>RandomCrop</code> layer (version 3.16) cuts the same window from every image of a batch, which is why we use torchvision here. - It is applied to <strong>training images only</strong>. Validation and test images pass through <code>build_evaluation_transform</code>, which only converts them to floats in <code>[0, 1]</code>.</p>
+<p>Every try gives a different crop and, sometimes, a mirror image. Three things to remember about how this works in our code:</p>
+<ul>
+<li>It happens <strong>per image</strong>, and every time the image is fetched from the dataset: in epoch 1 the network sees one version, in epoch 2 another.</li>
+<li>It runs in the <strong>loader workers</strong>, which are separate CPU processes, while the GPU trains on the previous batch. Keras’s <code>RandomCrop</code> layer (version 3.16) cuts the same window from every image of a batch, which is why we use torchvision here.</li>
+<li>It is applied to <strong>training images only</strong>. Validation and test images pass through <code>build_evaluation_transform</code>, which only converts them to floats in <code>[0, 1]</code>.</li>
+</ul>
 <p>From here on, a “transform” is the whole chain: the augmentation steps (possibly none), then the conversion to <code>float32</code> in <code>[0, 1]</code>.</p>
 </section>
 <section id="data-loaders" class="level2">
@@ -898,7 +920,13 @@ validation: mean [-0.002  0.002  0.004]  std [1.006 1.004 1.004]
   fine: 100 classes, images per split: {'train': 45000, 'validation': 5000, 'test': 10000}</code></pre>
 </div>
 </div>
-<p><code>build_data_loaders</code> makes the three loaders. The choices: - <strong>Batch size 128.</strong> The weights are updated once per batch, so with 45,000 images an epoch is 351 updates. A bigger batch gives a more accurate gradient (the direction in which the weights are changed) but fewer updates per epoch; we use 128 for every experiment, so that it is never a hidden change. - <strong>The training loader shuffles</strong> the images in a new order every epoch, and <strong>drops the last incomplete batch</strong> (<code>drop_last=True</code>), because a tiny batch gives noisy statistics to batch normalization (a layer, introduced in chapter 1, that computes statistics over each batch). The 45,000 images do not divide by 128, so each epoch leaves out the last 72 images of the shuffled order, a different 72 each time. - <strong>Evaluation loaders do not shuffle and keep every image.</strong> The score of a model must not depend on the order of the images or lose any. - <strong>8 worker processes</strong> load and augment the training batches in parallel with the GPU. The evaluation loaders use none (they do no augmentation, so workers would only cost memory, and workers that are not persistent would restart at every validation pass). <code>pin_memory=True</code> puts batches in page-locked memory, which speeds up the copy to the GPU (PyTorch documentation, <code>torch.utils.data.DataLoader</code>).</p>
+<p><code>build_data_loaders</code> makes the three loaders. The choices:</p>
+<ul>
+<li><strong>Batch size 128.</strong> The weights are updated once per batch, so with 45,000 images an epoch is 351 updates. A bigger batch gives a more accurate gradient (the direction in which the weights are changed) but fewer updates per epoch; we use 128 for every experiment, so that it is never a hidden change.</li>
+<li><strong>The training loader shuffles</strong> the images in a new order every epoch, and <strong>drops the last incomplete batch</strong> (<code>drop_last=True</code>), because a tiny batch gives noisy statistics to batch normalization (a layer, introduced in chapter 1, that computes statistics over each batch). The 45,000 images do not divide by 128, so each epoch leaves out the last 72 images of the shuffled order, a different 72 each time.</li>
+<li><strong>Evaluation loaders do not shuffle and keep every image.</strong> The score of a model must not depend on the order of the images or lose any.</li>
+<li><strong>8 worker processes</strong> load and augment the training batches in parallel with the GPU. The evaluation loaders use none (they do no augmentation, so workers would only cost memory, and workers that are not persistent would restart at every validation pass). <code>pin_memory=True</code> puts batches in page-locked memory, which speeds up the copy to the GPU (PyTorch documentation, <code>torch.utils.data.DataLoader</code>).</li>
+</ul>
 <p>We build the loaders for the fine labels and look at one batch. We also time the start of the workers: the first batch of a training loader includes the start-up of the worker processes, later batches and later epochs do not, because the workers are kept alive (<code>persistent_workers=True</code>).</p>
 <div id="7bf38436" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:14:37.067999Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:14:37.067936Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:14:38.642937Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:14:38.642526Z&quot;}}" data-execution_count="12">
 <div class="cell-output cell-output-stdout">
@@ -913,7 +941,11 @@ time to the first batch of the second pass: 0.04 s</code></pre>
 <section id="why-the-dataset-class-lives-in-the-package" class="level3">
 <h3 class="anchored" data-anchor-id="why-the-dataset-class-lives-in-the-package">WHY THE DATASET CLASS LIVES IN THE PACKAGE</h3>
 <p>The workers are started with <strong><code>forkserver</code></strong>, the default way Python 3.14 starts processes on Linux (Python documentation, <code>multiprocessing</code>, “Contexts and start methods”). A helper process is started once, and it creates each worker from a clean state. The objects the worker needs (our dataset and its transform) are sent to it by <strong>pickling</strong>, Python’s way of turning an object into bytes. Pickling a class that was defined in a notebook cell does not work, because the worker cannot find that class by name. This is why the dataset and the transforms are defined in the package <code>cnn_tutorial</code>, and why you should not write a lambda or a class for the workers in a cell.</p>
-<p>Two consequences: - <strong>A plain Python script</strong> (not a notebook) that builds loaders with workers must put its code under <code>if __name__ == "__main__":</code>. The <code>forkserver</code> imports the main script again, and without the guard that import tries to build the loaders again, so Python stops with <code>RuntimeError: An attempt has been made to start a new process before the current process has finished its bootstrapping phase</code>. - <strong>The loaders are built fresh for every run</strong> (<code>train_one_run</code> does it). A worker takes its random seed from the loader’s generator when it starts, so a loader reused across runs would carry the augmentation randomness of the earlier runs, and the result of a seed would depend on what ran before it.</p>
+<p>Two consequences:</p>
+<ul>
+<li><strong>A plain Python script</strong> (not a notebook) that builds loaders with workers must put its code under <code>if __name__ == "__main__":</code>. The <code>forkserver</code> imports the main script again, and without the guard that import tries to build the loaders again, so Python stops with <code>RuntimeError: An attempt has been made to start a new process before the current process has finished its bootstrapping phase</code>.</li>
+<li><strong>The loaders are built fresh for every run</strong> (<code>train_one_run</code> does it). A worker takes its random seed from the loader’s generator when it starts, so a loader reused across runs would carry the augmentation randomness of the earlier runs, and the result of a seed would depend on what ran before it.</li>
+</ul>
 </section>
 </section>
 <section id="the-training-harness" class="level2">

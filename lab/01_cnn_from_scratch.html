@@ -597,7 +597,20 @@ updates per epoch: 351 | total updates per run: 14040</code></pre>
 </section>
 <section id="the-plan-and-the-rules" class="level2">
 <h2 class="anchored" data-anchor-id="the-plan-and-the-rules">THE PLAN AND THE RULES</h2>
-<p>We start from a small baseline and change one thing at a time: 1. depth: a third block of convolutions; 2. global average pooling instead of a flatten layer; 3. batch normalization; 4. a higher learning rate; 5. a cosine learning-rate schedule; 6. two convolutions per block; 7. wider layers; 8. data augmentation; 9. label smoothing; 10. dropout; 11. weight decay.</p>
+<p>We start from a small baseline and change one thing at a time:</p>
+<ol type="1">
+<li>depth: a third block of convolutions;</li>
+<li>global average pooling instead of a flatten layer;</li>
+<li>batch normalization;</li>
+<li>a higher learning rate;</li>
+<li>a cosine learning-rate schedule;</li>
+<li>two convolutions per block;</li>
+<li>wider layers;</li>
+<li>data augmentation;</li>
+<li>label smoothing;</li>
+<li>dropout;</li>
+<li>weight decay.</li>
+</ol>
 <p>The rule is the one of chapter 0 (see “The rule to keep or drop a change”). Every experiment is trained with 3 seeds on both label sets, and a change is compared with the last change we kept, not with the baseline. We keep a change if it is better than the noise on at least one label set and worse on none. Otherwise we drop it, and the next step builds on the unchanged network. About a dozen decisions share one validation set, so the validation score of the final model is a little optimistic: the honest number is the test score, which we use once, at the end.</p>
 <p>Some things are fixed before we look at any result. Every experiment trains for 40 epochs with no early stopping, and we score the last epoch, not the best one: choosing the best epoch with the validation set would make the score optimistic. This is hard on a network that overfits early, on purpose. The budget is fixed, so a change that needs more epochs is at a disadvantage. The values of the learning rate and of the weight decay are chosen by us, not tuned (the learning rate with a tiny pilot, shown in step 4), so a dropped change might work at another value.</p>
 </section>
@@ -893,7 +906,14 @@ fine_as_coarse   67.2 ± 0.2  67.1 ± 0.8                        -0.1</code></pr
 <section id="summary" class="level2">
 <h2 class="anchored" data-anchor-id="summary">SUMMARY</h2>
 <p>The table below has one row per step, and the figure after it shows the validation accuracy of every step, filled for the kept changes and hollow for the dropped ones. We started at 43.6% (coarse) and 30.9% (fine) and ended at 67.4% and 53.9% on the validation set, and 66.9% and 54.5% on the test set. Six changes were kept (depth, global average pooling, double convolutions, width, augmentation, label smoothing) and five were dropped (batch normalization, a higher learning rate, the cosine schedule, dropout, weight decay).</p>
-<p>What we learned: 1. The curves tell us what to do next. The gap between training and validation accuracy says whether the network lacks capacity or memorizes. 2. A technique fixes a specific problem and helps only when the network has that problem. Batch normalization and a higher rate made the network learn faster and it ended no better; the cosine schedule only slowed the end. This small network was not limited by how it learned, and it gained when we gave it more room. 3. Capacity and regularization work as a pair. Width brought the overfitting back, and augmentation took it away. 4. “Dropped” means not shown to help, with 3 seeds, one value and 40 epochs. Dropout and weight decay came out the same once augmentation was in place. Batch normalization and a higher rate may well help a bigger network or a longer budget, but we have not shown it. 5. The budget is part of every verdict, and the test set is the honest number: ours is within a point of validation.</p>
+<p>What we learned:</p>
+<ol type="1">
+<li>The curves tell us what to do next. The gap between training and validation accuracy says whether the network lacks capacity or memorizes.</li>
+<li>A technique fixes a specific problem and helps only when the network has that problem. Batch normalization and a higher rate made the network learn faster and it ended no better; the cosine schedule only slowed the end. This small network was not limited by how it learned, and it gained when we gave it more room.</li>
+<li>Capacity and regularization work as a pair. Width brought the overfitting back, and augmentation took it away.</li>
+<li>“Dropped” means not shown to help, with 3 seeds, one value and 40 epochs. Dropout and weight decay came out the same once augmentation was in place. Batch normalization and a higher rate may well help a bigger network or a longer budget, but we have not shown it.</li>
+<li>The budget is part of every verdict, and the test set is the honest number: ours is within a point of validation.</li>
+</ol>
 <p>The biggest single jump came from augmentation (+8.5 and +9.6 points), aimed at the overfitting that the width step had just shown. The other large gains came from giving the network more room (and, with global average pooling, fewer weights where they were memorizing). These verdicts come from the saved runs; another GPU could move a borderline one.</p>
 <p>Our network has six convolutions. Far deeper plain stacks, of 20 layers and more, become harder to train as they grow (He et al.&nbsp;2016). In chapter 2 we add residual connections, which let a network go much deeper, and we test them with the same rule. Batch normalization comes back there, inside residual networks, where it is part of the design.</p>
 <div id="ch1-steps-table" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-21T11:34:17.155297Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-21T11:34:17.155212Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-21T11:34:17.157856Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-21T11:34:17.157641Z&quot;}}" data-execution_count="21">
