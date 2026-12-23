@@ -29,12 +29,14 @@ BANNER = ("> **Raw lab record: not part of the reading path.** The text keeps th
 
 # the notebooks start lists right after a sentence, as Jupyter and GitHub allow; Pandoc needs this extension for it
 LISTS = "from: markdown+lists_without_preceding_blankline\n"
+# the book hides code by default; the notebook pages show it, in closed boxes
+CODE = "execute:\n  echo: true\nformat:\n  html:\n    code-fold: true\n"
 
 root = Path(__file__).resolve().parent.parent
 (root / "lab").mkdir(exist_ok=True)
 for path in sorted((root / "chapters").glob("*.ipynb")):
     notebook = json.loads(path.read_text())
-    front_matter = {"cell_type": "raw", "metadata": {}, "source": ["---\nsearch: false\n", LISTS, "---\n"]}
+    front_matter = {"cell_type": "raw", "metadata": {}, "source": ["---\nsearch: false\n", LISTS, CODE, "---\n"]}
     title = {"cell_type": "markdown", "metadata": {}, "source": [f"# {TITLES.get(path.stem, path.stem)} {{.unnumbered}}"]}
     banner = {"cell_type": "markdown", "metadata": {},
               "source": [BANNER.format(links=BOOK_LINKS.get(path.stem, "see the chapters"))]}
