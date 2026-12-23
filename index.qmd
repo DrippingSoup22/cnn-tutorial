@@ -97,3 +97,9 @@ Everything here comes from one small family of networks, trained on one GPU, wit
 seeds per experiment. Small differences can be noise, which is why a threshold is set before a
 change is called better. A change that is "not used" in the example says only that the tool did not improve the result in this setting. It may help in
 a bigger network, a different dataset or a different recipe.
+
+## How this book was made
+
+The book was made with Claude, Anthropic's AI assistant, which wrote most of the code and the text under the direction of the author. It is based on
+an earlier project of the author, a classifier of grocery products ([grocery-cnn](https://github.com/DrippingSoup22/grocery-cnn)).
+The code, the notebooks and the results are in the [repository of the book](https://github.com/DrippingSoup22/cnn-tutorial).

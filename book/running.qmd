@@ -5,7 +5,7 @@ C · setup, commands and costs · about 6 minutes
 :::
 
 Everything in the book can be rerun. This page says what the code is, which commands run it, where the data and the
-results are kept, and what each script costs. The README of the repository is the reference for the
+results are kept, and what each script costs. The README of the [repository](https://github.com/DrippingSoup22/cnn-tutorial) is the reference for the
 setup; the commands below are the same ones, kept short.
 
 ## What the code is {#code}
@@ -22,6 +22,7 @@ The scripts share a small package, `cnn_tutorial/`:
 | `training.py` | seeds, the training harness with its on-disk cache, result tables |
 | `plotting.py` | image grids, training curves, comparison of experiments |
 | `evaluation.py` | the rule that decides whether a change is used, the starting loss, the accuracy of saved models on any split |
+| `transfer.py` | the ResNet-50 classifier on CIFAR images (pretrained or not) and the optimizer with two speeds |
 
 Every training run is saved. A run that already exists on disk is **not trained again**: the harness loads it instead.
 This is why executing a finished script again takes seconds or minutes and not hours, and why the book can be built
@@ -57,7 +58,7 @@ pip install quarto-cli
 book/build.sh
 ```
 
-The build script (`book/build.sh`, not described in the README) copies the executed notebooks to `lab/` and renders the
+The build script (`book/build.sh`) copies the executed notebooks to `lab/` and renders the
 book with Quarto, which it calls as `.venv/bin/quarto`. That program comes from the pip package `quarto-cli`, which is
 **not** in `requirements.txt`: on a fresh clone it must be installed into the virtual environment first, as above (`pip show quarto-cli` reports the installed version; without the package, the build fails at once).
 

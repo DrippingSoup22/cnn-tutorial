@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from check_numbers import ROOT, prose_of  # noqa: E402
 
 PERSONAL = re.compile(r"\b(we|we're|we've|we'll|us|our|ours|ourselves|you|you're|you've|you'll|your|yours|yourself|"
-                      r"let's|i|i'm|i've|my|mine|me)\b|\bat home\b|\bhome (gpu|machine|computer)\b|Daniele|Magagnoli",
+                      r"let's|i|i'm|i've|my|mine|me)\b|\bat home\b|\bhome (gpu|machine|computer)\b",
                       re.IGNORECASE)
 
 

@@ -5,16 +5,22 @@ checks, with several seeds, whether each change really helps. Every image has tw
 every model is trained twice: on the 20 coarse classes and on the 100 fine classes. Keras 3 on
 the PyTorch backend; each chapter is a Jupyter notebook generated from a Python script.
 
-It grew out of a university project on a grocery-store dataset (`legacy/`, kept for reference).
+**Read it online: <https://drippingsoup22.github.io/cnn-tutorial/>**
+
+## How it was made
+
+The tutorial was made with Claude, Anthropic's AI assistant, which wrote most of the code and the text under the author's
+direction. It is based on an earlier project of the author, a classifier of grocery products:
+[grocery-cnn](https://github.com/DrippingSoup22/grocery-cnn).
 
 ## Chapters
 
 | # | Chapter | Status |
 |---|---------|--------|
 | 0 | `chapters/00_data.py`: data and tools: dataset, splits, normalization, augmentation, data loaders, the training harness | written |
-| 1 | `chapters/01_cnn_from_scratch.py`: a CNN from scratch, one change per step, each used or not used in the example by the rule | written |
+| 1 | `chapters/01_cnn_from_scratch.py`: a CNN from scratch, one change per step, each used or not used in the example by the rule (book sections 1.1 to 1.4) | written |
 | 1.5 | `chapters/01b_training_toolkit.py`: the training toolkit on the same plain CNN, each tool tuned by a pilot and judged by the rule (book sections 1.5 to 1.10) | written |
-| 2 | `chapters/02_resnet.py`: ResNet from scratch: the degradation problem shown on 20 and 56 layers, then residual networks built up to the size cap and compared with chapter 1.5's network (book sections 1.5 to 1.10) | written |
+| 2 | `chapters/02_resnet.py`: ResNet from scratch: the degradation problem shown on 20 and 56 layers, then residual networks built up to the size cap and compared with chapter 1.5's network (book chapter 2) | written |
 | 3 | `chapters/03_fine_tuning.py`: fine-tuning a ResNet-50 pretrained on ImageNet: a frozen head, every layer, a faster head, a control from random weights, compared with chapter 2's network (book chapter 3) | written |
 
 ## Layout
@@ -29,7 +35,6 @@ cnn_tutorial/      the package the chapters use
 chapters/          one jupytext script (.py) per chapter, and the executed notebook (.ipynb)
 book/, index.qmd    the Quarto book: pages, figure helpers, results files (book/data), checks
 tests/             pytest tests of the package
-legacy/            the original notebook
 ```
 
 The package must hold everything the data loader workers receive (datasets, transforms),
@@ -37,7 +42,7 @@ because workers are started with `forkserver`, which pickles what it sends.
 
 ## Setup
 
-You need Python 3.14.
+The setup needs Python 3.14.
 
 ```bash
 python -m venv .venv
@@ -48,9 +53,9 @@ pip install -e . --no-deps
 
 `requirements.txt` pins `torch==2.15.0+cu132` and `torchvision==0.29.2+cu132`. The `+cu132`
 builds (CUDA 13.2) are not on PyPI; they are on PyTorch's own wheel index
-(`https://download.pytorch.org/whl/cu132`), which is why the install line above names it. We checked that this
-index lists these versions for Python 3.14 on Linux and Windows, but we did not repeat a clean
-install from scratch, so treat that line as the expected procedure, not a tested one.
+(`https://download.pytorch.org/whl/cu132`), which is why the install line above names it. That
+index lists these versions for Python 3.14 on Linux and Windows, but a clean install from scratch
+was not repeated, so the line is the expected procedure, not a tested one.
 A GPU is needed for the real training runs (the tutorial was written on an RTX 5080), and the
 NVIDIA driver must support CUDA 13.2.
 The `cuda-*` and `nvidia-*` packages in `requirements.txt` are the CUDA libraries that these
@@ -61,7 +66,7 @@ torch wheels depend on.
 Everything outside the repository lives in one folder, `~/data/cnn-tutorial` by default. Set
 `CNN_TUTORIAL_DATA_DIR` to use another one.
 
-- `downloads/`: the CIFAR-100 archive and its extracted files (about 340 MB: the 169 MB archive and its extracted files, downloaded once).
+- `downloads/`: the CIFAR-100 archive (169 MB, downloaded once) and its extracted files, about 340 MB together.
 - `runs/<experiment>/<label type>/seed_<n>/`: the saved runs (history, result, weights). A run
   that exists is not trained again; see chapter 0.
 
@@ -77,9 +82,16 @@ to diff. Execute one into a notebook with
 and open the result (`chapters/00_data.ipynb`) in Jupyter (`.venv/bin/jupyter lab`). The script
 names the kernel `python3`, which is the one installed in `.venv`; `jupytext --set-kernel -`
 does not work here, because it cannot match the venv's Python to a kernel. Chapter 0 runs in
-under a minute when the data is already downloaded. Chapter 1 trains 78 runs, about 70
-minutes on an RTX 5080, chapter 1.5 (book sections 1.5 to 1.10) about 106 runs, about 8 h 40 min, and chapter 2 47 runs, about 8 h with compiled training, and chapter 3 42 runs, about 3 h (an estimate); because finished runs are cached, executing a chapter again does not
-train again (chapter 1 then takes under a minute).
+under a minute when the data is already downloaded. The training times on an RTX 5080:
+
+| Chapter | Runs | Time |
+|---|---|---|
+| 1 | 78 | about 70 minutes |
+| 1.5 | about 106 | about 8 h 40 min |
+| 2 | 47 | about 8 h, with compiled training |
+| 3 | 42 | about 3 h, with compiled training (an estimate) |
+
+Finished runs are cached, so executing a chapter again does not train again (chapter 1 then takes under a minute).
 
 ## The book
 
@@ -107,7 +119,7 @@ The data tests use the real CIFAR-100 files, so they download it the first time.
 ## Troubleshooting
 
 - **The first run is slow at "Downloading data".** The archive is 169 MB, and the
-  server at the University of Toronto can be slow (we saw about 75 KB/s). Wait; the download
+  server at the University of Toronto can be slow (about 75 KB/s was seen). Wait; the download
   happens once and its checksum is verified.
 - **Keras uses the wrong backend.** Keras needs `KERAS_BACKEND=torch` before it is imported.
   Importing `cnn_tutorial` first does it (and stops with an error if Keras already uses
