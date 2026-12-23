@@ -27,11 +27,14 @@ BOOK_LINKS = {
 BANNER = ("> **Raw lab record: not part of the reading path.** The text keeps the first person of the working notebook; "
           "its step numbers are the notebook's own. The book text for this notebook: {links}.")
 
+# the notebooks start lists right after a sentence, as Jupyter and GitHub allow; Pandoc needs this extension for it
+LISTS = "from: markdown+lists_without_preceding_blankline\n"
+
 root = Path(__file__).resolve().parent.parent
 (root / "lab").mkdir(exist_ok=True)
 for path in sorted((root / "chapters").glob("*.ipynb")):
     notebook = json.loads(path.read_text())
-    front_matter = {"cell_type": "raw", "metadata": {}, "source": ["---\nsearch: false\n---\n"]}
+    front_matter = {"cell_type": "raw", "metadata": {}, "source": ["---\nsearch: false\n", LISTS, "---\n"]}
     title = {"cell_type": "markdown", "metadata": {}, "source": [f"# {TITLES.get(path.stem, path.stem)} {{.unnumbered}}"]}
     banner = {"cell_type": "markdown", "metadata": {},
               "source": [BANNER.format(links=BOOK_LINKS.get(path.stem, "see the chapters"))]}
